@@ -85,6 +85,8 @@
             <div class="index-actions">
               <button id="autoCalculateBtn" class="btn btn-primary" type="button">Auto Proposed</button>
               <button id="followProposedBtn" class="btn" type="button" aria-pressed="false">Follow Proposed: OFF</button>
+              <button id="importMidspansBtn" class="btn" type="button" title="Update matching O-CALC MS values from the plugin Midspans JSON">Update O-CALC MS</button>
+              <input id="midspansFileInput" type="file" accept=".json,application/json" hidden />
               <button id="exportDebugJsonBtn" class="btn" type="button">Export Debug</button>
               <button id="toggleMobileKeyboardBtn" class="btn mobile-keyboard-toggle" type="button" aria-pressed="false">Keyboard Off</button>
             </div>
@@ -259,6 +261,7 @@
   <script src="js/rules/mr-logic.js"></script>
   <script src="js/rules/validations.js"></script>
   <script src="js/import/import-normalizers.js"></script>
+  <script src="js/import/midspan-json-import.js?v=1.8.268"></script>
   <script src="js/import/excel-import.js?v=1.8.268"></script>
   <script src="js/import/update-data-reconciler.js?v=1.8.268"></script>
   <script src="js/import/excel-review-wire-checks.js?v=1.8.268"></script>

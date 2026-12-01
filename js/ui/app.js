@@ -874,9 +874,56 @@
     }
   }
 
+  async function handleMidspansImport(file) {
+    if (!file) return;
+    try {
+      const payload = JSON.parse(await file.text());
+      const plan = global.MidspanJsonImport?.buildPlan?.(payload, S.getState());
+      if (!plan?.ok) throw new Error(plan?.reason || "Midspans JSON import is unavailable.");
+      if (!plan.assignments.length) {
+        const skipped = plan.unmatched.length + plan.unavailable.length + plan.invalid.length + plan.ambiguous.length;
+        toast(skipped
+          ? `No O-CALC MS updated. ${skipped} Midspans JSON record(s) did not produce a calculator match.`
+          : "No available Midspans JSON values matched calculator spans.", "warning");
+        return;
+      }
+
+      recordUndoSnapshot();
+      plan.assignments.forEach(assignment => {
+        global.Calculations.updateOcalcValue(
+          assignment.poleId,
+          "",
+          assignment.spanId,
+          "ocalcMS",
+          assignment.value
+        );
+      });
+      render();
+      markDirty();
+
+      const skipped = plan.unmatched.length + plan.unavailable.length + plan.invalid.length + plan.ambiguous.length;
+      const details = [];
+      if (plan.unmatched.length) details.push(`${plan.unmatched.length} span(s) not in calculator`);
+      if (plan.unavailable.length) details.push(`${plan.unavailable.length} unavailable`);
+      if (plan.invalid.length) details.push(`${plan.invalid.length} without a valid midspan`);
+      if (plan.ambiguous.length) details.push(`${plan.ambiguous.length} ambiguous match(es)`);
+      toast(
+        `Updated O-CALC MS on ${plan.assignments.length} span(s)${details.length ? `; skipped ${details.join(", ")}` : ""}.`,
+        skipped ? "warning" : "success"
+      );
+    } catch (error) {
+      console.error(error);
+      toast(`Error importing Midspans JSON: ${error.message}`, "error");
+    } finally {
+      els.midspansFileInput.value = "";
+    }
+  }
+
   function bindEvents() {
     els.excelFileInput.addEventListener("change", event => handleExcelImport(event.target.files[0]));
     els.updateExcelFileInput.addEventListener("change", event => handleExcelUpdate(event.target.files[0]));
+    els.importMidspansBtn.addEventListener("click", () => els.midspansFileInput.click());
+    els.midspansFileInput.addEventListener("change", event => handleMidspansImport(event.target.files[0]));
     els.exportProposedJsonBtn.addEventListener("click", () => {
       if (els.exportProposedJsonBtn.disabled) return;
       global.ProjectExport.exportProposedJson();
@@ -1065,6 +1112,8 @@
     Object.assign(els, {
       excelFileInput: qs("excelFileInput"),
       updateExcelFileInput: qs("updateExcelFileInput"),
+      importMidspansBtn: qs("importMidspansBtn"),
+      midspansFileInput: qs("midspansFileInput"),
       exportProposedJsonBtn: qs("exportProposedJsonBtn"),
       followProposedBtn: qs("followProposedBtn"),
       exportDebugJsonBtn: qs("exportDebugJsonBtn"),

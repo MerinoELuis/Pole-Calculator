@@ -191,7 +191,7 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 
 ## PLA Existing / AutoExisting Cases
 
-1. The tab is between Pole Type Check and Fiber and is disabled outside INTEC.
+1. The tab is between Pole Type Check and PLA Proposed and is disabled outside INTEC.
 2. PLA Existing and PLA Proposed tabs and panels are hidden outside INTEC; leaving one open resets the view to Calculator.
 3. PLA Existing includes only Collection poles. Pole Type Check retains its prior columns; Year Installed and its warning appear only in PLA Existing.
 4. A 2018+ year has the existing warning icon without changing Pole Type Check status.
@@ -202,6 +202,10 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 9. A >100 mph case requires a pole-specific wind speed strictly above 100 mph.
 10. AutoExisting carries year and loading cases on each pole and downloads separately from AutoProposed.
 11. Update Data preserves the job-wide principal loading and manually entered per-pole year/wind speed.
+
+## Plugin Midspans JSON Import Cases
+
+1. Update O-CALC MS matches plugin Midspans JSON to existing calculator spans by endpoint pair, skips unavailable/unmatched/ambiguous values, and leaves imported values editable.
 
 ## UI Runtime Cases
 

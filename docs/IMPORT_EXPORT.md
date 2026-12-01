@@ -297,6 +297,15 @@ The INTEC-only `PLA Existing` tab downloads a separate `AutoExisting.json`; it d
 - A year from 2018 gets the job-wide Medium or Light Grade C base. Medium adds 250C (>100 mph) and 250D Grade C (30 mph, 0.25-inch radial ice); Light adds only the 250C case.
 - The Grade C 250D definition is explicit in the export because the supplied PPLU/PPLE preset is Grade B or unconfigured and must not be substituted.
 
+## Plugin Midspans JSON
+
+The Calculator toolbar's **Update O-CALC MS** action imports the plugin's Midspans JSON. It matches each `Pole` → `To` pair to one physical span already present in the current calculator state and writes that row's `MsFeet` value (rounded to three decimal feet) into the O-CALC MS field for the source pole. If `MsFeet` is absent, it converts the formatted `Ms` value to decimal feet. The fields remain editable after import, and the import can be repeated to apply a refreshed plugin file.
+
+- The action never creates a span, infers a connection, or fills a value for a pair not present in both the file and the calculator.
+- `Available: false`, invalid midspan values, unmatched pairs, and ambiguous matches are skipped and included in the result message.
+- The app's current physical span orientation may be reversed; an unambiguous reversed endpoint pair still matches, while the value remains attached to the pole named by `Pole` in the plugin file.
+- A span present in the calculator but absent from the Midspans JSON remains unchanged.
+
 ## Debug JSON
 
 Export Debug is intentionally verbose and is available only in the local app
