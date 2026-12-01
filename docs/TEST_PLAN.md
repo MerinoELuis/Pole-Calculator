@@ -192,7 +192,7 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 ## PLA Existing / AutoExisting Cases
 
 1. The tab is between Pole Type Check and Fiber and is disabled outside INTEC.
-2. PLA Existing and Fiber tabs and panels are hidden outside INTEC; leaving one open resets the view to Calculator.
+2. PLA Existing and PLA Proposed tabs and panels are hidden outside INTEC; leaving one open resets the view to Calculator.
 3. PLA Existing includes only Collection poles. Pole Type Check retains its prior columns; Year Installed and its warning appear only in PLA Existing.
 4. A 2018+ year has the existing warning icon without changing Pole Type Check status.
 5. A missing year selects no loading and can be entered per pole; export remains blocked while any Collection pole year is missing.
