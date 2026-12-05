@@ -18,6 +18,9 @@ assert.deepEqual(
   JSON.parse(JSON.stringify(FiberTabRenderer.parseFiberComponent("MST 8 Port (E/W)"))),
   { raw: "MST 8 Port (E/W)", fiberType: "MST", directions: ["E", "W"], mstPorts: "8" }
 );
+assert.equal(FiberTabRenderer.isFiberRowAssigned({ poleId: "P1", spanId: "S1", fiberType: "24CT Fiber" }), true);
+assert.equal(FiberTabRenderer.isFiberRowAssigned({ poleId: "P1", spanId: "", fiberType: "MST" }), false,
+  "a fiber row without a selected physical span should not unlock Midspan import");
 
 const baseState = {
   settings: {

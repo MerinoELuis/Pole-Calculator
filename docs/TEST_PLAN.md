@@ -205,7 +205,7 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 
 ## Plugin Midspans JSON Import Cases
 
-1. Update O-CALC MS matches plugin Midspans JSON to existing calculator spans by endpoint pair, skips unavailable/unmatched/ambiguous values, and leaves imported values editable.
+1. Update O-CALC MS stays disabled until at least one PLA Proposed fiber is assigned to a physical span; then it matches plugin Midspans JSON to existing calculator spans by endpoint pair, skips unavailable/unmatched/ambiguous values, and leaves imported values editable.
 
 ## UI Runtime Cases
 

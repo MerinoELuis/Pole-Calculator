@@ -189,6 +189,13 @@
     return "";
   }
 
+  function isFiberRowAssigned(row) {
+    const fiberType = text(row?.fiberType);
+    return FIBER_TYPES.includes(fiberType)
+      && Boolean(text(row?.poleId))
+      && Boolean(text(row?.spanId));
+  }
+
   function buildRows(state) {
     const assignments = Array.isArray(state?.fiberAssignments) ? state.fiberAssignments : [];
     const overrides = new Map(assignments
@@ -535,6 +542,7 @@
     buildRows,
     collectFiberTypes,
     create,
+    isFiberRowAssigned,
     parseFiberComponent,
     splitFiberComponents
   };

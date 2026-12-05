@@ -11,7 +11,12 @@ const state = {
 };
 let hasProposedFiber = true;
 let hasOverlashFiberPlan = false;
+let fiberPlanRows = [];
 const window = {
+  FiberTabRenderer: {
+    buildRows: () => fiberPlanRows,
+    isFiberRowAssigned: row => row?.assigned === true
+  },
   CompactAutoProposed: {
     hasProposedFiber: () => hasProposedFiber,
     hasOverlashFiberPlan: () => hasOverlashFiberPlan,
@@ -35,15 +40,25 @@ vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), { window }, { filename: 
 const button = () => ({ disabled: false, textContent: "", title: "", attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, classList: { toggle() {} } });
 const autoCalculateBtn = button();
 const exportProposedJsonBtn = button();
+const importMidspansBtn = button();
 const renderer = window.PoleWorkspaceRenderer.create({
   S: { getState: () => state },
-  els: { autoCalculateBtn, exportProposedJsonBtn },
+  els: { autoCalculateBtn, exportProposedJsonBtn, importMidspansBtn },
   autoCalculateRunning: false
 });
 
 renderer.updateAutoCalculateButtonState();
 assert.equal(autoCalculateBtn.title, "Auto Proposed", "icon-only Auto Proposed should retain a tooltip label");
 assert.equal(autoCalculateBtn.attributes["aria-label"], "Auto Proposed", "icon-only Auto Proposed should retain an accessible label");
+assert.equal(importMidspansBtn.disabled, true, "Update O-CALC MS should stay disabled until a ready fiber row exists");
+assert.match(importMidspansBtn.title, /assign at least one fiber to a physical span/i);
+fiberPlanRows = [{ assigned: false }];
+renderer.updateAutoCalculateButtonState();
+assert.equal(importMidspansBtn.disabled, true, "a fiber row without a physical span assignment should not unlock Update O-CALC MS");
+fiberPlanRows = [{ assigned: true }];
+renderer.updateAutoCalculateButtonState();
+assert.equal(importMidspansBtn.disabled, false, "a fiber assigned to a physical span should unlock Update O-CALC MS");
+assert.match(importMidspansBtn.title, /Update matching O-CALC MS values/i);
 assert.equal(exportProposedJsonBtn.disabled, true, "MetroNet must disable AutoProposed export until plugin support exists");
 assert.match(exportProposedJsonBtn.title, /INTEC and Olsson OPPD only/i);
 

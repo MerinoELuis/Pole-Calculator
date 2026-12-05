@@ -142,6 +142,16 @@
         els.autoCalculateBtn.title = autoCalculateLabel;
         els.autoCalculateBtn.setAttribute("aria-label", autoCalculateLabel);
 
+        if (els.importMidspansBtn) {
+          const fiberRows = global.FiberTabRenderer?.buildRows?.(state) || [];
+          const hasAssignedFiber = fiberRows.some(row => global.FiberTabRenderer?.isFiberRowAssigned?.(row) === true);
+          els.importMidspansBtn.disabled = !hasAssignedFiber;
+          els.importMidspansBtn.classList.toggle("btn-disabled", !hasAssignedFiber);
+          els.importMidspansBtn.title = hasAssignedFiber
+            ? "Update matching O-CALC MS values from the plugin Midspans JSON."
+            : "Assign at least one fiber to a physical span in PLA Proposed first.";
+        }
+
         if (els.exportProposedJsonBtn) {
           const canExportProposed = hasPoleData && (hasProposedFiber || allowsOverlashWithoutFiber) && supportedExportProject;
           els.exportProposedJsonBtn.disabled = !canExportProposed;

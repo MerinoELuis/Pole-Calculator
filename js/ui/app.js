@@ -922,7 +922,10 @@
   function bindEvents() {
     els.excelFileInput.addEventListener("change", event => handleExcelImport(event.target.files[0]));
     els.updateExcelFileInput.addEventListener("change", event => handleExcelUpdate(event.target.files[0]));
-    els.importMidspansBtn.addEventListener("click", () => els.midspansFileInput.click());
+    els.importMidspansBtn.addEventListener("click", () => {
+      if (els.importMidspansBtn.disabled) return;
+      els.midspansFileInput.click();
+    });
     els.midspansFileInput.addEventListener("change", event => handleMidspansImport(event.target.files[0]));
     els.exportProposedJsonBtn.addEventListener("click", () => {
       if (els.exportProposedJsonBtn.disabled) return;

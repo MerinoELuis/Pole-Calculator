@@ -28,6 +28,8 @@ const autoProposedButtonMarkup = indexSource.match(/<button id="autoCalculateBtn
 assert.ok(autoProposedButtonMarkup, "Auto Proposed should retain its action button");
 assert.match(autoProposedButtonMarkup, /aria-label="Auto Proposed"[\s\S]*?<svg class="auto-proposed-robot-icon"/,
   "Auto Proposed should show the approved robot-head icon with an accessible name");
+assert.match(autoProposedButtonMarkup, /auto-proposed-robot-accent[^>]*fill="var\(--auto-proposed-robot-accent\)"/,
+  "robot accent colors should adapt to the light and dark themes");
 const autoProposedButtonCss = stylesSource.match(/#topIndexPanel \.index-actions #autoCalculateBtn\.auto-proposed-icon-btn\s*\{([^}]+)\}/)?.[1];
 assert.ok(autoProposedButtonCss, "Auto Proposed should have dedicated icon-only button styling");
 assert.match(autoProposedButtonCss, /width:\s*50px/);
@@ -37,8 +39,18 @@ assert.match(stylesSource, /#autoCalculateBtn\.auto-proposed-icon-btn:focus-visi
   "keyboard focus styling for the icon-only action should remain available");
 assert.match(stylesSource, /auto-proposed-icon-btn \.auto-proposed-robot-icon\s*\{\s*width:\s*48px;\s*height:\s*48px;/,
   "the robot should be enlarged enough to read without a surrounding button box");
+assert.match(stylesSource, /--auto-proposed-robot-accent:\s*#1d4ed8/,
+  "the light theme should use a saturated blue robot accent");
+assert.match(stylesSource, /html\[data-theme="dark"\][\s\S]*?--auto-proposed-robot-accent:\s*#00d1ff/,
+  "the dark theme should use a bright cyan robot accent");
+assert.match(stylesSource, /auto-proposed-icon-btn:disabled\s*\{\s*opacity:\s*1;/,
+  "the robot should remain vivid while the Auto Proposed action is disabled");
 assert.match(stylesSource, /#topIndexPanel \.index-actions #followProposedBtn\s*\{\s*display:\s*none\s*!important;/,
   "Follow Proposed should be hidden visually while keeping its existing state logic");
+assert.match(indexSource, /id="importMidspansBtn"[^>]*disabled/,
+  "Update O-CALC MS should start disabled until a fiber is assigned to a physical span");
+assert.match(appSource, /importMidspansBtn\.addEventListener\("click", \(\) => \{\s*if \(els\.importMidspansBtn\.disabled\) return;/,
+  "the Midspan import handler should ignore activation while its fiber prerequisite is unmet");
 
 const reviewMarkup = excelReviewRendererSource.match(/return `<div class="excel-review-pole-entry">([\s\S]*?)`;/)?.[1];
 assert.ok(reviewMarkup, "Excel review pole rows should keep the pole-opening action outside the disclosure summary");
