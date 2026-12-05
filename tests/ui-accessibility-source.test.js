@@ -28,6 +28,15 @@ const autoProposedButtonMarkup = indexSource.match(/<button id="autoCalculateBtn
 assert.ok(autoProposedButtonMarkup, "Auto Proposed should retain its action button");
 assert.match(autoProposedButtonMarkup, /aria-label="Auto Proposed"[\s\S]*?<svg class="auto-proposed-robot-icon"/,
   "Auto Proposed should show the approved robot-head icon with an accessible name");
+const autoProposedButtonCss = stylesSource.match(/#topIndexPanel \.index-actions #autoCalculateBtn\.auto-proposed-icon-btn\s*\{([^}]+)\}/)?.[1];
+assert.ok(autoProposedButtonCss, "Auto Proposed should have dedicated icon-only button styling");
+assert.match(autoProposedButtonCss, /width:\s*50px/);
+assert.match(autoProposedButtonCss, /background:\s*transparent/);
+assert.match(autoProposedButtonCss, /border:\s*0/);
+assert.match(stylesSource, /#autoCalculateBtn\.auto-proposed-icon-btn:focus-visible/,
+  "keyboard focus styling for the icon-only action should remain available");
+assert.match(stylesSource, /auto-proposed-icon-btn \.auto-proposed-robot-icon\s*\{\s*width:\s*48px;\s*height:\s*48px;/,
+  "the robot should be enlarged enough to read without a surrounding button box");
 assert.match(stylesSource, /#topIndexPanel \.index-actions #followProposedBtn\s*\{\s*display:\s*none\s*!important;/,
   "Follow Proposed should be hidden visually while keeping its existing state logic");
 
