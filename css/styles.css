@@ -534,6 +534,27 @@ button:disabled { cursor: not-allowed; }
   padding: 9px 14px;
   text-align: center;
 }
+#topIndexPanel .index-actions #autoCalculateBtn.auto-proposed-icon-btn {
+  display: inline-flex;
+  flex: 0 0 42px;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 8px;
+  line-height: 1;
+}
+#topIndexPanel .index-actions #autoCalculateBtn .auto-proposed-robot-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+#topIndexPanel .index-actions #followProposedBtn {
+  display: none !important;
+}
 .mobile-keyboard-toggle { display: none; }
 .job-name-field {
   display: flex;

@@ -32,7 +32,7 @@ const settingsRendererPath = path.join(__dirname, "..", "js", "ui", "settings-re
 vm.runInNewContext(fs.readFileSync(settingsRendererPath, "utf8"), { window }, { filename: settingsRendererPath });
 vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), { window }, { filename: modulePath });
 
-const button = () => ({ disabled: false, textContent: "", title: "", classList: { toggle() {} } });
+const button = () => ({ disabled: false, textContent: "", title: "", attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, classList: { toggle() {} } });
 const autoCalculateBtn = button();
 const exportProposedJsonBtn = button();
 const renderer = window.PoleWorkspaceRenderer.create({
@@ -42,6 +42,8 @@ const renderer = window.PoleWorkspaceRenderer.create({
 });
 
 renderer.updateAutoCalculateButtonState();
+assert.equal(autoCalculateBtn.title, "Auto Proposed", "icon-only Auto Proposed should retain a tooltip label");
+assert.equal(autoCalculateBtn.attributes["aria-label"], "Auto Proposed", "icon-only Auto Proposed should retain an accessible label");
 assert.equal(exportProposedJsonBtn.disabled, true, "MetroNet must disable AutoProposed export until plugin support exists");
 assert.match(exportProposedJsonBtn.title, /INTEC and Olsson OPPD only/i);
 

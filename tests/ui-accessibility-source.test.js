@@ -24,6 +24,12 @@ const excelReviewRendererSource = fs.readFileSync(excelReviewRendererPath, "utf8
 const stylesSource = fs.readFileSync(stylesPath, "utf8");
 
 assert.doesNotMatch(appSource, /setAttribute\(["']pattern["']/i, "height fields should not set an HTML pattern rejected by modern browsers");
+const autoProposedButtonMarkup = indexSource.match(/<button id="autoCalculateBtn"[\s\S]*?<\/button>/)?.[0];
+assert.ok(autoProposedButtonMarkup, "Auto Proposed should retain its action button");
+assert.match(autoProposedButtonMarkup, /aria-label="Auto Proposed"[\s\S]*?<svg class="auto-proposed-robot-icon"/,
+  "Auto Proposed should show the approved robot-head icon with an accessible name");
+assert.match(stylesSource, /#topIndexPanel \.index-actions #followProposedBtn\s*\{\s*display:\s*none\s*!important;/,
+  "Follow Proposed should be hidden visually while keeping its existing state logic");
 
 const reviewMarkup = excelReviewRendererSource.match(/return `<div class="excel-review-pole-entry">([\s\S]*?)`;/)?.[1];
 assert.ok(reviewMarkup, "Excel review pole rows should keep the pole-opening action outside the disclosure summary");

@@ -130,7 +130,7 @@
         els.autoCalculateBtn.disabled = disableAuto;
         els.autoCalculateBtn.classList.toggle("btn-disabled", disableAuto);
         els.autoCalculateBtn.classList.toggle("btn-primary", !disableAuto);
-        els.autoCalculateBtn.textContent = context.autoCalculateRunning
+        const autoCalculateLabel = context.autoCalculateRunning
           ? "Auto Proposed · Processing"
           : !hasPoleData
             ? "Auto Proposed · Import Data First"
@@ -139,6 +139,8 @@
               : isOverlash
                 ? "Auto Proposed · Manual Overlash"
                 : "Auto Proposed";
+        els.autoCalculateBtn.title = autoCalculateLabel;
+        els.autoCalculateBtn.setAttribute("aria-label", autoCalculateLabel);
 
         if (els.exportProposedJsonBtn) {
           const canExportProposed = hasPoleData && (hasProposedFiber || allowsOverlashWithoutFiber) && supportedExportProject;
