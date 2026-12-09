@@ -32,7 +32,7 @@
         position: "TOP_COMM",
         mrCase: "LOWER",
         proposedOwner: "Wecom",
-        proposedOwners: ["Wecom", "CenturyLink", "Cable One", "Cox", "Fatbeam", "Vexus", "MCI Metro", "Zayo"],
+        proposedOwners: ["Wecom", "CenturyLink", "Cable One", "Cox", "Fatbeam", "Vexus", "MCI Metro", "Zayo", "Zona Wyyerd"],
         primaryPowerCommsClearance: "43\"",
         // INTEC requires 33 inches from a Primary midspan to communications.
         midspanPrimaryPowerCommClearance: "33\"",

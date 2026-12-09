@@ -535,7 +535,8 @@ button:disabled { cursor: not-allowed; }
   text-align: center;
 }
 #topIndexPanel .index-actions #autoCalculateBtn.auto-proposed-icon-btn {
-  --auto-proposed-robot-accent: #1d4ed8;
+  --auto-proposed-robot-accent: #0785ff;
+  --auto-proposed-robot-outline: #111827;
   display: inline-flex;
   flex: 0 0 50px;
   align-items: center;
@@ -575,7 +576,7 @@ button:disabled { cursor: not-allowed; }
   display: block;
 }
 html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-proposed-icon-btn {
-  --auto-proposed-robot-accent: #00d1ff;
+  --auto-proposed-robot-outline: #fff;
   color: #fff;
 }
 #topIndexPanel .index-actions #followProposedBtn {
