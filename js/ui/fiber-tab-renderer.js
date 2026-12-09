@@ -490,7 +490,7 @@
       rows.forEach(row => rowsPerPole.set(row.poleId, (rowsPerPole.get(row.poleId) || 0) + 1));
       let renderedPoleId = "";
       const table = rows.length ? `<div class="table-wrap fiber-plan-table-wrap"><table class="fiber-plan-table">
-        <thead><tr><th>POLE</th><th>FIBER</th><th>DIAMETER</th><th>MST PORTS</th><th>INSTALL</th><th>DIRECTION</th><th>SPAN</th><th>SOURCE</th><th>ACTIONS</th></tr></thead>
+        <thead><tr><th>POLE</th><th>FIBER</th><th>DIAMETER</th>${hasMst ? "<th>MST PORTS</th>" : ""}<th>INSTALL</th><th>DIRECTION</th><th>SPAN</th><th>SOURCE</th><th>ACTIONS</th></tr></thead>
         <tbody>${rows.map(row => {
           const mst = row.fiberType === "MST";
           const isFirstPoleRow = row.poleId !== renderedPoleId;
@@ -505,7 +505,7 @@
             ${poleCell}
             <td class="fiber-type-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="fiberType">${types.map(type => `<option value="${escapeHtml(type)}" ${row.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></td>
             <td class="fiber-diameter-cell"><span class="fiber-global-size-value">${escapeHtml(row.diameter || "Set globally")}</span></td>
-            <td class="fiber-ports-cell">${mst ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="mstPorts"><option value="">Select</option><option value="8" ${row.mstPorts === "8" ? "selected" : ""}>8 Port</option><option value="16" ${row.mstPorts === "16" ? "selected" : ""}>16 Port</option></select>` : `<span class="fiber-not-applicable">—</span>`}</td>
+            ${hasMst ? `<td class="fiber-ports-cell">${mst ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="mstPorts"><option value="">Select</option><option value="8" ${row.mstPorts === "8" ? "selected" : ""}>8 Port</option><option value="16" ${row.mstPorts === "16" ? "selected" : ""}>16 Port</option></select>` : `<span class="fiber-not-applicable">—</span>`}</td>` : ""}
             <td class="fiber-install-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="installType"><option value="">Select</option><option value="NEW" ${row.installType === "NEW" ? "selected" : ""}>New</option><option value="OVERLASH" ${row.installType === "OVERLASH" ? "selected" : ""}>Overlash</option></select></td>
             <td class="fiber-direction-cell">${escapeHtml(row.spanDirection || row.direction || "—")}</td>
             <td class="fiber-span-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="spanId"><option value="">Select span</option>${spanOptions}</select></td>

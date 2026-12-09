@@ -145,6 +145,8 @@ const staleFiberSettingsHtml = renderFiberView(staleFiberSettingsState);
 assert.match(staleFiberSettingsHtml, /data-fiber-default="size:144CT Fiber"/);
 assert.doesNotMatch(staleFiberSettingsHtml, /data-fiber-default="size:(?:24CT Fiber|48CT Fiber|MST)"/);
 assert.doesNotMatch(staleFiberSettingsHtml, /<option value="(?:24CT Fiber|48CT Fiber|MST)"/);
+assert.doesNotMatch(staleFiberSettingsHtml, /<th>MST PORTS<\/th>|class="fiber-ports-cell"/,
+  "MST Ports column and cells are hidden when no MST fiber is planned");
 
 function renderFiberView(state) {
   const container = { innerHTML: "", addEventListener() {} };
@@ -162,6 +164,8 @@ assert.doesNotMatch(renderFiberView({ ...noImportedFiberState, fiberAssignments:
 assert.match(renderFiberView(noImportedFiberState), /data-fiber-default="mstPorts"/, "global MST ports control appears when an MST row exists");
 assert.doesNotMatch(renderFiberView(noImportedFiberState), /data-fiber-field="diameter"/, "individual spans do not override the global diameter");
 const groupedRowsHtml = renderFiberView(baseState);
+assert.match(groupedRowsHtml, /<th>MST PORTS<\/th>/, "MST Ports column appears when the plan includes MST");
+assert.match(groupedRowsHtml, /data-fiber-field="mstPorts"/, "MST row exposes its port selector when MST exists");
 assert.match(groupedRowsHtml, /class="fiber-pole-cell" rowspan="3"><strong>P1<\/strong><\/td>/, "consecutive rows for one pole share a row-spanning pole cell");
 assert.equal((groupedRowsHtml.match(/class="fiber-pole-cell"/g) || []).length, 1, "the repeated pole label is rendered once per pole group");
 assert.match(groupedRowsHtml, /class="fiber-actions-cell"/, "Actions remains a per-fiber row so manual fibers can be removed individually");
