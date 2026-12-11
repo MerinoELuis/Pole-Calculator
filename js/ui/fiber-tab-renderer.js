@@ -166,6 +166,18 @@
     }) || `${Number(count)}CT Fiber`;
   }
 
+  function isFullyUgPole(state, poleId) {
+    const id = text(poleId);
+    if (!id) return false;
+    const poles = state?.poles || {};
+    const pole = poles[id] || Object.values(poles).find(candidate =>
+      text(candidate?.poleId).toLocaleLowerCase() === id.toLocaleLowerCase());
+    if (!pole) return false;
+    const resolution = text(pole.poleResolution).toUpperCase();
+    if (resolution) return resolution === "UG";
+    return pole.ugActive === true;
+  }
+
   function collectFiberTypes(state) {
     // A saved project can retain diameter settings from a previous job. Those
     // settings must not make unrelated fiber types appear in the current job.
@@ -173,13 +185,13 @@
     // the plan. Keep explicitly assigned types as well so an operator's
     // intentional row edit remains selectable after a re-render.
     const values = new Set();
-    (state?.makeReadyReferences || []).forEach(reference => {
+    (state?.makeReadyReferences || []).filter(reference => !isFullyUgPole(state, reference?.poleId)).forEach(reference => {
       splitFiberComponents(reference?.attachmentSizeRaw || reference?.attachmentFiber || "")
         .map(parseFiberComponent)
         .filter(Boolean)
         .forEach(component => values.add(component.fiberType));
     });
-    (state?.fiberAssignments || []).forEach(assignment => {
+    (state?.fiberAssignments || []).filter(assignment => !isFullyUgPole(state, assignment?.poleId)).forEach(assignment => {
       const fiberType = text(assignment?.fiberType);
       if (fiberType === "MST" || /^(?:\d+)CT Fiber$/i.test(fiberType)) values.add(fiberType);
     });
@@ -214,7 +226,7 @@
     const rows = [];
     (state?.makeReadyReferences || []).forEach((reference, referenceIndex) => {
       const poleId = text(reference?.poleId);
-      if (!poleId) return;
+      if (!poleId || isFullyUgPole(state, poleId)) return;
       const raw = text(reference?.attachmentSizeRaw || reference?.attachmentFiber);
       const parsedComponents = splitFiberComponents(raw).map(parseFiberComponent).filter(Boolean);
       const components = parsedComponents.length
@@ -288,7 +300,7 @@
     });
     assignments.filter(row => row?.manual === true && row.id).forEach(assignment => {
       const poleId = text(assignment.poleId);
-      if (!poleId) return;
+      if (!poleId || isFullyUgPole(state, poleId)) return;
       const spans = connectedPhysicalSpans(state, poleId);
       const selectedSpanId = text(assignment.spanId);
       const selectedSpan = spans.find(span => text(span.spanId) === selectedSpanId) || null;
@@ -497,12 +509,18 @@
       const rows = buildRows(state);
       const unassignedCount = rows.filter(row => !row.spanId).length;
       const hasMst = rows.some(row => row.fiberType === "MST");
-      if (!draft.poleId || !state.poles?.[draft.poleId]) draft.poleId = Object.keys(state.poles || {})[0] || "";
+      const allPoleIds = Object.keys(state.poles || {}).sort(comparePoleIds);
+      const fullUgPoleIds = allPoleIds.filter(poleId => isFullyUgPole(state, poleId));
+      const availablePoleIds = allPoleIds.filter(poleId => !isFullyUgPole(state, poleId));
+      if (!availablePoleIds.includes(draft.poleId)) draft.poleId = availablePoleIds[0] || "";
       const newSpans = connectedPhysicalSpans(state, draft.poleId);
       if (!newSpans.some(span => text(span.spanId) === text(draft.spanId))) draft.spanId = text(newSpans[0]?.spanId);
-      const poleOptions = Object.keys(state.poles || {}).sort(comparePoleIds).map(poleId =>
+      const poleOptions = availablePoleIds.map(poleId =>
         `<option value="${escapeHtml(poleId)}" ${draft.poleId === poleId ? "selected" : ""}>${escapeHtml(poleId)}</option>`
       ).join("");
+      const emptyRowsMessage = allPoleIds.length > 0 && fullUgPoleIds.length === allPoleIds.length
+        ? "All poles are fully UG; no attachment rows are needed."
+        : "No fiber rows yet. Add a fiber below, or import Make Ready fiber references to populate the plan automatically.";
       const newSpanOptions = newSpans.map(span =>
         `<option value="${escapeHtml(span.spanId)}" ${text(draft.spanId) === text(span.spanId) ? "selected" : ""}>${escapeHtml(spanLabel(state, draft.poleId, span))}</option>`
       ).join("");
@@ -548,7 +566,7 @@
             <td class="fiber-actions-cell">${row.manual ? `<button class="btn fiber-remove-btn" type="button" title="Remove manual fiber" aria-label="Remove ${escapeHtml(row.fiberType)} on ${escapeHtml(row.poleId)}" data-fiber-action="remove" data-fiber-assignment="${escapeHtml(row.id)}">×</button>` : `<span class="fiber-not-applicable">—</span>`}</td>
           </tr>`;
         }).join("")}</tbody>
-      </table></div>` : `<div class="detail-placeholder">No fiber rows yet. Add a fiber below, or import Make Ready fiber references to populate the plan automatically.</div>`;
+      </table></div>` : `<div class="detail-placeholder">${escapeHtml(emptyRowsMessage)}</div>`;
 
       container.innerHTML = `<div class="fiber-plan-content">
         <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Fiber planning</p><h2>Fiber by Pole and Span</h2><p class="muted">Fiber diameters are global by type; messenger size is configured above. Edit each attachment type, installation type, and span. New / Overlash starts from Excel and can be changed per row.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
@@ -559,12 +577,12 @@
           <button class="btn btn-primary fiber-apply-all-btn" type="button" data-fiber-action="apply-all">Apply to all rows</button>
         </div></section>
         <section class="fiber-add-panel" aria-labelledby="fiberAddTitle"><div class="fiber-section-heading"><h3 id="fiberAddTitle">Add a fiber or messenger</h3><span>Use this when an attachment is not listed in the imported Make Ready data.</span></div><div class="fiber-add-grid">
-          <label class="fiber-default-field"><span>Pole</span><select class="input" data-fiber-new="poleId"><option value="">Select pole</option>${poleOptions}</select></label>
+          <label class="fiber-default-field"><span>Pole</span><select class="input" data-fiber-new="poleId"><option value="">${availablePoleIds.length ? "Select pole" : "No aerial pole available"}</option>${poleOptions}</select></label>
           <label class="fiber-default-field"><span>Attachment</span><select class="input" data-fiber-new="fiberType">${addTypes.map(type => `<option value="${escapeHtml(type)}" ${draft.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></label>
           <label class="fiber-default-field"><span>Span</span><select class="input" data-fiber-new="spanId" ${newSpans.length ? "" : "disabled"}><option value="">${newSpans.length ? "Select span" : "No connected span"}</option>${newSpanOptions}</select></label>
           <button class="btn btn-primary" type="button" data-fiber-action="add" ${!draft.poleId || !draft.spanId ? "disabled" : ""}>Add attachment</button>
         </div></section>
-        <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Each row refers to one fiber component and one connected physical span.</span></div>${table}</section>
+        <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Full-pole UG poles are omitted; each row refers to one fiber component and one connected physical span.</span></div>${table}</section>
       </div>`;
       const exportAction = container.querySelector?.(".fiber-plan-export-action");
       if (exportAction && els.exportProposedJsonBtn) exportAction.append(els.exportProposedJsonBtn);

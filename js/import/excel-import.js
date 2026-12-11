@@ -281,7 +281,7 @@
   function normalizeOwner(rawOwner, size) {
     const text = `${rawOwner || ""} ${size || ""}`.toLowerCase();
     if (/century\s*link|centurylink|\bctl\b|telco/.test(text)) return "CTL";
-    if (/cable\s*one|cox|catv/.test(text)) return "CATV";
+    if (/cable\s*one|cablevision|cox|catv/.test(text)) return "CATV";
     if (/vexus/.test(text)) return "Vexus";
     if (/wecom/.test(text)) return "Wecom";
     if (/fiber/.test(text)) return "FIBER";
@@ -394,7 +394,7 @@
     const text = `${rawOwner} ${size}`.toLowerCase();
     if (/^utility\s*>/i.test(rawOwner)) return false;
     if (/primary|neutral|secondary|transformer|service\s+drop|street\s*light/i.test(size)) return false;
-    return /communication|catv|telco|fiber|cable\s*one|century\s*link|centurylink|cox|vexus|wecom/i.test(text);
+    return /communication|catv|telco|fiber|cable\s*one|cablevision|century\s*link|centurylink|cox|vexus|wecom/i.test(text);
   }
 
   function isPowerWire(row) {

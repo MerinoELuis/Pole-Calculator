@@ -131,6 +131,41 @@ assert.equal(
   1,
   "duplicate state-side references must not create duplicate Make Ready comparisons"
 );
+
+const p1AttachmentSize = state.excelReviewSource.makeReady.rows[0]["Attachment Size"];
+const p1SpanDirection = state.spans.F1.direction;
+state.spans.F1.direction = "N";
+state.excelReviewSource.makeReady.rows[0]["Attachment Size"] = "6.6M 24CT Fiber (S)";
+review.runReview();
+const wrongAttachmentDirection = review.reviewPole("P1").checks.find(item => item.code === "ATTACHMENT_DIRECTION_MISMATCH");
+assert.equal(wrongAttachmentDirection?.expected, "N", "the Calculator's physical span direction remains the expected direction");
+assert.equal(wrongAttachmentDirection?.actual, "S", "a single conflicting Excel direction must still be reported");
+state.excelReviewSource.makeReady.rows[0]["Attachment Size"] = "6.6M 24CT Fiber (N) / 6.6M 72CT Fiber (S)";
+review.runReview();
+assert.equal(
+  review.reviewPole("P1").checks.some(item => item.code === "ATTACHMENT_DIRECTION_MISMATCH"),
+  false,
+  "all direction groups in Attachment Size must count, including N before a final (S) group"
+);
+state.excelReviewSource.makeReady.rows[0]["Attachment Size"] = p1AttachmentSize;
+state.spans.F1.direction = p1SpanDirection;
+review.runReview();
+
+const originalP1SpanSides = state.spanSides;
+state.spanSides = {
+  F1__P1: { spanId: "F1", poleId: "P1", proposedHOA: "23'2\"", finalMidspan: "20'1\"" },
+  M1__P1: { spanId: "M1", poleId: "P1", proposedHOA: "22'", isManualProposed: true }
+};
+review.runReview();
+const singleAttachmentReview = review.reviewPole("P1");
+assert.equal(
+  singleAttachmentReview.checks.some(item => item.code === "MISSING_PROPOSED_ATTACHMENT"),
+  false,
+  "one Excel Make Ready attachment must satisfy a pole with multiple Calculator proposals while IO allows only one attachment"
+);
+state.spanSides = originalP1SpanSides;
+review.runReview();
+
 assert.ok(p2.checks.some(item => item.code === "MISSING_LOW_POWER"), "Low Power fallback columns must not satisfy the exact display check");
 assert.ok(p2.checks.some(item => item.code === "CALCULATOR_WORK_EXCEL_EMPTY"), "generated MR must count as Calculator final work");
 assert.equal(p1.checks.some(item => item.code === "MISSING_DRIVABLE_ACCESS_MID_SPAN"), false,
@@ -555,6 +590,27 @@ output = review.runReview();
 const noteChecks = review.reviewPole("PNOTE").checks;
 assert.equal(noteChecks.some(item => item.code === "ADDITIONAL_MR_INSTRUCTION"), false, "duplicate and model-only MR instructions must not warn");
 assert.equal(noteChecks.some(item => ["MISSING_COMM_TRANSFER", "TRANSFER_HEIGHT_MISMATCH", "UNEXPECTED_COMM_TRANSFER"].includes(item.code)), false, "TELCO must match CenturyLink/CTL transfers");
+
+state.spanComms = {
+  T1: {
+    poleId: "PNOTE",
+    spanId: "",
+    owner: "Cablevision of Sedona",
+    ownerBase: "Cablevision of Sedona",
+    rawOwner: "COMMUNICATION > Cablevision of Sedona",
+    existingHOA: "21'",
+    transferToNewPole: true
+  }
+};
+state.excelReviewSource.commTransfers.rows = [{ Id: "PNOTE", Owner: "CATV", "Height.display": "21'" }];
+
+output = review.runReview();
+const cablevisionTransferChecks = review.reviewPole("PNOTE").checks;
+assert.equal(
+  cablevisionTransferChecks.some(item => ["MISSING_COMM_TRANSFER", "TRANSFER_HEIGHT_MISMATCH", "UNEXPECTED_COMM_TRANSFER"].includes(item.code)),
+  false,
+  "Cablevision owners must match the CATV selector category for transfers"
+);
 
 state.poles = { PANC: { poleId: "PANC", metadata: { anchors: [{ groundlineViolation: true }] } } };
 state.spans = {};

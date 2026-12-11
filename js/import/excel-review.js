@@ -71,7 +71,7 @@
     const clean = normalizedText(value).replace(/^communication\s*>\s*/i, "").trim();
     if (/century\s*link|centurylink|\bctl\b|\btelco\b/.test(clean)) return "ctl";
     if (/cable\s*one/.test(clean)) return clean.includes("show low") ? "cable one show low" : "cable one";
-    if (/cox/.test(clean)) return "cox";
+    if (/cablevision|cox/.test(clean)) return "catv";
     if (/\bcatv\b/.test(clean)) return "catv";
     if (/\btelco\b/.test(clean)) return "telco";
     if (/fiber/.test(clean)) return "fiber";
@@ -1067,8 +1067,12 @@
   }
 
   function attachmentDirection(value) {
-    const match = text(value).match(/\(([^)]+)\)\s*$/);
-    return match ? match[1].toUpperCase().split(/[\s/,;]+/).filter(Boolean) : [];
+    const validDirections = new Set(["N", "NE", "E", "SE", "S", "SW", "W", "NW"]);
+    return Array.from(new Set(
+      Array.from(text(value).matchAll(/\(([^)]+)\)/g))
+        .flatMap(match => match[1].toUpperCase().split(/[\s/,;]+/))
+        .filter(direction => validDirections.has(direction))
+    ));
   }
 
   function selectMakeReadyRow(expected, candidates, used) {
@@ -1149,14 +1153,11 @@
   function addProposedComparisons(result, poleId, makeReadyRows) {
     const expected = proposedExpectations(poleId);
     const used = new Set();
+    const missing = [];
     expected.forEach(item => {
       const selected = selectMakeReadyRow(item, makeReadyRows, used);
       if (!selected) {
-        add(result, {
-          phase: "FINAL", section: "Make Ready", code: "MISSING_PROPOSED_ATTACHMENT", status: "ERROR",
-          title: "Proposed HOA", message: `Expected Proposed HOA ${item.proposedHOA} was not found in Excel Make Ready.`,
-          expected: item.proposedHOA, actual: "Missing"
-        });
+        missing.push(item);
         return;
       }
       used.add(selected.index);
@@ -1199,6 +1200,20 @@
         });
       }
     });
+
+    // The IO form currently accepts only one attachment row per pole. When
+    // Calculator has multiple proposed attachments, one valid Excel match is
+    // therefore sufficient; the remaining Calculator proposals cannot be
+    // represented in that form and must not become false missing-attachment
+    // errors. If no row matched at all, retain the existing errors for every
+    // expected attachment so a genuinely empty Make Ready remains visible.
+    if (!used.size) {
+      missing.forEach(item => add(result, {
+        phase: "FINAL", section: "Make Ready", code: "MISSING_PROPOSED_ATTACHMENT", status: "ERROR",
+        title: "Proposed HOA", message: `Expected Proposed HOA ${item.proposedHOA} was not found in Excel Make Ready.`,
+        expected: item.proposedHOA, actual: "Missing"
+      }));
+    }
 
     makeReadyRows.forEach((row, index) => {
       if (used.has(index)) return;

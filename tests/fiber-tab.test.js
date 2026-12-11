@@ -82,6 +82,47 @@ assert.equal(messengerOnlyRows[0].installType, "NEW");
 assert.equal(FiberTabRenderer.isFiberRowAssigned(messengerOnlyRows[0]), false,
   "messenger-only plans do not unlock the O-CALC Midspan fiber import");
 
+const fullyUgPoleState = {
+  settings: { attachmentMessengerSize: "0.242", fiberSizes: { "24CT Fiber": "0.44" } },
+  poles: { "P1-F739640 STEEL UG": { poleId: "P1-F739640 STEEL UG", ugActive: true, ugSpanId: "ALL" }, P2: {} },
+  spans: {},
+  makeReadyReferences: [{
+    makeReadyId: "MR-UG-MESSENGER", poleId: "P1-F739640 STEEL UG", attachmentSizeRaw: "6.6M",
+    attachmentMessenger: "6.6M", attachmentFiber: "", attachmentType: "New"
+  }, {
+    makeReadyId: "MR-UG-FIBER", poleId: "P1-F739640 STEEL UG", attachmentSizeRaw: "6.6M 24CT Fiber (N)",
+    attachmentFiber: "24CT Fiber", attachmentType: "New"
+  }],
+  fiberAssignments: [{
+    id: "manual-ug-fiber", manual: true, poleId: "P1-F739640 STEEL UG", fiberType: "24CT Fiber", installType: "NEW"
+  }]
+};
+assert.equal(FiberTabRenderer.buildRows(fullyUgPoleState).length, 0,
+  "an explicitly full-pole UG pole must not require fiber, messenger, install type, or span assignments");
+assert.deepEqual(Array.from(FiberTabRenderer.collectFiberTypes(fullyUgPoleState)), [],
+  "fiber types referenced only on full-pole UG poles do not populate the fiber plan");
+const fullyUgHtml = renderFiberView(fullyUgPoleState);
+assert.doesNotMatch(fullyUgHtml, /P1-F739640 STEEL UG/,
+  "full-pole UG poles are omitted from the assignment table and Add pole selector");
+assert.match(fullyUgHtml, /No fiber rows yet\. Add a fiber below/,
+  "aerial poles that can still receive assignments keep the standard empty-state prompt");
+const onlyUgHtml = renderFiberView({
+  ...fullyUgPoleState,
+  poles: { "P1-F739640 STEEL UG": fullyUgPoleState.poles["P1-F739640 STEEL UG"] }
+});
+assert.match(onlyUgHtml, /All poles are fully UG; no attachment rows are needed/,
+  "when every pole is UG, the empty state explains that no fiber data is required");
+assert.match(onlyUgHtml, /No aerial pole available/,
+  "a fully UG pole cannot be selected for a manual fiber assignment");
+
+const spanOnlyUgPoleState = {
+  ...fullyUgPoleState,
+  poles: { "P1-F739640 STEEL UG": { poleId: "P1-F739640 STEEL UG", ugActive: false, ugSpanId: "ALL" } },
+  fiberAssignments: []
+};
+assert.equal(FiberTabRenderer.buildRows(spanOnlyUgPoleState).length, 2,
+  "span-only UG work does not hide an otherwise aerial pole's fiber assignment");
+
 const outOfOrderPolesState = {
   settings: baseState.settings,
   poles: { P1: {}, P10: {}, P2: {}, P3: {} },
