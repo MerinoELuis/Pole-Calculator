@@ -2,6 +2,7 @@
   "use strict";
 
   const FIBER_TYPES = ["24CT Fiber", "48CT Fiber", "MST"];
+  const MESSENGER_ONLY = "Messenger only";
   const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const OPPOSITE = { N: "S", NE: "SW", E: "W", SE: "NW", S: "N", SW: "NE", W: "E", NW: "SE" };
   const DIRECTION_BEARING = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
@@ -67,6 +68,15 @@
       directions,
       mstPorts: portsMatch ? portsMatch[1] : ""
     };
+  }
+
+  function messengerOnlyComponent(reference, raw) {
+    const source = text(raw || reference?.attachmentMessenger);
+    const messenger = text(reference?.attachmentMessenger)
+      || source.match(/\b\d+(?:\.\d+)?\s*M\b/i)?.[0]
+      || "";
+    if (!messenger || /\b(?:fiber|\d+\s*CT|MST)\b/i.test(source)) return null;
+    return { raw: source || messenger, fiberType: MESSENGER_ONLY, directions: [], mstPorts: "" };
   }
 
   function normalizedDirection(value) {
@@ -206,7 +216,10 @@
       const poleId = text(reference?.poleId);
       if (!poleId) return;
       const raw = text(reference?.attachmentSizeRaw || reference?.attachmentFiber);
-      const components = splitFiberComponents(raw).map(parseFiberComponent).filter(Boolean);
+      const parsedComponents = splitFiberComponents(raw).map(parseFiberComponent).filter(Boolean);
+      const components = parsedComponents.length
+        ? parsedComponents
+        : [messengerOnlyComponent(reference, raw)].filter(Boolean);
       if (!components.length) return;
       const spans = connectedPhysicalSpans(state, poleId);
       const sourceKey = referenceKey(reference, referenceIndex);
@@ -238,7 +251,8 @@
           const id = `${sourceKey}|${componentIndex}|${slot.direction || "any"}|${slot.matchIndex}`;
           const override = overrides.get(id) || {};
           const fiberType = text(override.fiberType || component.fiberType);
-          const key = sizeSettingKey(state?.settings, fiberType);
+          const messengerOnly = fiberType === MESSENGER_ONLY;
+          const key = messengerOnly ? "" : sizeSettingKey(state?.settings, fiberType);
           const portDefault = text(state?.settings?.fiberPlanDefaults?.mstPorts);
           const selectedSpanId = Object.prototype.hasOwnProperty.call(override, "spanId")
             ? text(override.spanId)
@@ -256,7 +270,9 @@
             fiberType,
             // Fiber size is configured once per fiber type and exported in
             // sizes.fiber. Do not keep a per-span diameter override.
-            diameter: text(state?.settings?.fiberSizes?.[key]),
+            diameter: messengerOnly
+              ? text(state?.settings?.attachmentMessengerSize)
+              : text(state?.settings?.fiberSizes?.[key]),
             mstPorts: Object.prototype.hasOwnProperty.call(override, "mstPorts")
               ? text(override.mstPorts)
               : (component.mstPorts || portDefault),
@@ -276,8 +292,12 @@
       const spans = connectedPhysicalSpans(state, poleId);
       const selectedSpanId = text(assignment.spanId);
       const selectedSpan = spans.find(span => text(span.spanId) === selectedSpanId) || null;
-      const fiberType = FIBER_TYPES.includes(text(assignment.fiberType)) ? text(assignment.fiberType) : FIBER_TYPES[0];
-      const sizeKey = sizeSettingKey(state?.settings, fiberType);
+      const assignmentType = text(assignment.fiberType);
+      const fiberType = assignmentType === MESSENGER_ONLY || FIBER_TYPES.includes(assignmentType)
+        ? assignmentType
+        : FIBER_TYPES[0];
+      const messengerOnly = fiberType === MESSENGER_ONLY;
+      const sizeKey = messengerOnly ? "" : sizeSettingKey(state?.settings, fiberType);
       rows.push({
         id: text(assignment.id),
         poleId,
@@ -287,7 +307,9 @@
         sourceInstallType: "",
         direction: "",
         fiberType,
-        diameter: text(state?.settings?.fiberSizes?.[sizeKey]),
+        diameter: messengerOnly
+          ? text(state?.settings?.attachmentMessengerSize)
+          : text(state?.settings?.fiberSizes?.[sizeKey]),
         mstPorts: Object.prototype.hasOwnProperty.call(assignment, "mstPorts")
           ? text(assignment.mstPorts)
           : text(state?.settings?.fiberPlanDefaults?.mstPorts),
@@ -468,7 +490,9 @@
       const settings = state.settings || {};
       const defaults = settings.fiberPlanDefaults || {};
       const types = collectFiberTypes(state);
-      const addTypes = types.length ? types : FIBER_TYPES;
+      const availableTypes = types.length ? types : FIBER_TYPES;
+      const rowTypes = Array.from(new Set([...availableTypes, MESSENGER_ONLY]));
+      const addTypes = rowTypes;
       if (!addTypes.includes(draft.fiberType)) draft.fiberType = addTypes[0];
       const rows = buildRows(state);
       const unassignedCount = rows.filter(row => !row.spanId).length;
@@ -499,14 +523,25 @@
             ? `<td class="fiber-pole-cell" rowspan="${rowsPerPole.get(row.poleId)}"><strong>${escapeHtml(row.poleId)}</strong></td>`
             : "";
           const spanOptions = row.spans.map(span => `<option value="${escapeHtml(span.spanId)}" ${row.spanId === span.spanId ? "selected" : ""}>${escapeHtml(spanLabel(state, row.poleId, span))}</option>`).join("");
-          const needsAttention = !row.spanId || !row.installType || !row.diameter || (mst && !row.mstPorts);
-          const status = !row.spanId ? "Select span" : !row.installType ? "Select New / Overlash" : !row.diameter ? "Set global diameter" : (mst && !row.mstPorts) ? "Select port count" : "Ready";
+          const messengerOnly = row.fiberType === MESSENGER_ONLY;
+          const needsAttention = !row.spanId || !row.installType || (messengerOnly && row.installType !== "NEW") || !row.diameter || (mst && !row.mstPorts);
+          const status = !row.spanId
+            ? "Select span"
+            : messengerOnly && row.installType === "OVERLASH"
+              ? "Messenger only must be New"
+              : !row.installType
+                ? (messengerOnly ? "Select New" : "Select install type")
+                : !row.diameter
+                  ? (messengerOnly ? "Set Messenger Size" : "Set global diameter")
+                  : (mst && !row.mstPorts)
+                    ? "Select port count"
+                    : "Ready";
           return `<tr data-fiber-plan-row="${escapeHtml(row.id)}">
             ${poleCell}
-            <td class="fiber-type-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="fiberType">${types.map(type => `<option value="${escapeHtml(type)}" ${row.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></td>
+            <td class="fiber-type-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="fiberType">${rowTypes.map(type => `<option value="${escapeHtml(type)}" ${row.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></td>
             <td class="fiber-diameter-cell"><span class="fiber-global-size-value">${escapeHtml(row.diameter || "Set globally")}</span></td>
             ${hasMst ? `<td class="fiber-ports-cell">${mst ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="mstPorts"><option value="">Select</option><option value="8" ${row.mstPorts === "8" ? "selected" : ""}>8 Port</option><option value="16" ${row.mstPorts === "16" ? "selected" : ""}>16 Port</option></select>` : `<span class="fiber-not-applicable">—</span>`}</td>` : ""}
-            <td class="fiber-install-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="installType"><option value="">Select</option><option value="NEW" ${row.installType === "NEW" ? "selected" : ""}>New</option><option value="OVERLASH" ${row.installType === "OVERLASH" ? "selected" : ""}>Overlash</option></select></td>
+            <td class="fiber-install-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="installType"><option value="">Select</option><option value="NEW" ${row.installType === "NEW" ? "selected" : ""}>New</option>${messengerOnly ? "" : `<option value="OVERLASH" ${row.installType === "OVERLASH" ? "selected" : ""}>Overlash</option>`}</select></td>
             <td class="fiber-direction-cell">${escapeHtml(row.spanDirection || row.direction || "—")}</td>
             <td class="fiber-span-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="spanId"><option value="">Select span</option>${spanOptions}</select></td>
             <td class="fiber-source-column"><div class="fiber-source-cell"><span>${escapeHtml(row.sourceLabel)}</span><small class="${needsAttention ? "fiber-row-status needs-attention" : "fiber-row-status"}">${escapeHtml(status)}</small></div></td>
@@ -516,18 +551,18 @@
       </table></div>` : `<div class="detail-placeholder">No fiber rows yet. Add a fiber below, or import Make Ready fiber references to populate the plan automatically.</div>`;
 
       container.innerHTML = `<div class="fiber-plan-content">
-        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Fiber planning</p><h2>Fiber by Pole and Span</h2><p class="muted">Fiber diameters are global by type. Edit each fiber's type, MST ports, installation type, and span. New / Overlash starts from Excel and can be changed per row.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} fiber entries</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
+        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Fiber planning</p><h2>Fiber by Pole and Span</h2><p class="muted">Fiber diameters are global by type; messenger size is configured above. Edit each attachment type, installation type, and span. New / Overlash starts from Excel and can be changed per row.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
         <section class="fiber-defaults-panel" aria-labelledby="fiberDefaultsTitle"><div class="fiber-section-heading"><h3 id="fiberDefaultsTitle">Global defaults</h3><span>Diameter is shared by every span using that fiber type.</span></div><div class="fiber-defaults-grid">
           <label class="fiber-default-field"><span>Messenger Size</span><input class="input" type="number" min="0" step="0.001" data-fiber-default="messenger" value="${escapeHtml(settings.attachmentMessengerSize || "")}" /></label>
           ${sizeInputs}
           ${hasMst ? `<label class="fiber-default-field"><span>MST ports for Apply All</span><select class="input" data-fiber-default="mstPorts"><option value="">Keep current / select per row</option><option value="8" ${defaults.mstPorts === "8" ? "selected" : ""}>8 Port</option><option value="16" ${defaults.mstPorts === "16" ? "selected" : ""}>16 Port</option></select></label>` : ""}
           <button class="btn btn-primary fiber-apply-all-btn" type="button" data-fiber-action="apply-all">Apply to all rows</button>
         </div></section>
-        <section class="fiber-add-panel" aria-labelledby="fiberAddTitle"><div class="fiber-section-heading"><h3 id="fiberAddTitle">Add a fiber</h3><span>Use this when a fiber is not listed in the imported Make Ready data.</span></div><div class="fiber-add-grid">
+        <section class="fiber-add-panel" aria-labelledby="fiberAddTitle"><div class="fiber-section-heading"><h3 id="fiberAddTitle">Add a fiber or messenger</h3><span>Use this when an attachment is not listed in the imported Make Ready data.</span></div><div class="fiber-add-grid">
           <label class="fiber-default-field"><span>Pole</span><select class="input" data-fiber-new="poleId"><option value="">Select pole</option>${poleOptions}</select></label>
-          <label class="fiber-default-field"><span>Fiber</span><select class="input" data-fiber-new="fiberType">${addTypes.map(type => `<option value="${escapeHtml(type)}" ${draft.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></label>
+          <label class="fiber-default-field"><span>Attachment</span><select class="input" data-fiber-new="fiberType">${addTypes.map(type => `<option value="${escapeHtml(type)}" ${draft.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></label>
           <label class="fiber-default-field"><span>Span</span><select class="input" data-fiber-new="spanId" ${newSpans.length ? "" : "disabled"}><option value="">${newSpans.length ? "Select span" : "No connected span"}</option>${newSpanOptions}</select></label>
-          <button class="btn btn-primary" type="button" data-fiber-action="add" ${!draft.poleId || !draft.spanId ? "disabled" : ""}>Add fiber</button>
+          <button class="btn btn-primary" type="button" data-fiber-action="add" ${!draft.poleId || !draft.spanId ? "disabled" : ""}>Add attachment</button>
         </div></section>
         <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Each row refers to one fiber component and one connected physical span.</span></div>${table}</section>
       </div>`;

@@ -41,6 +41,11 @@ The formal structural contract is `schemas/autoproposed.schema.json`. This docum
 - `hoa` plus `fiber`: explicit aerial proposal for New fiber. For Overlash,
   `hoa` is the selected owner's existing messenger HOA at that pole, so no
   separate Proposed HOA is required.
+- Messenger-only exception: a new messenger with no carried fiber exports its
+  proposed `hoa` without a `fiber` property and uses the global
+  `sizes.messenger`. It is not counted as a proposed fiber for the whole-job
+  export gate. This relies on the plugin interpreting an HOA-only span as a
+  messenger installation; verify this against the plugin before production use.
 - `fiber`: a positive CT count or the string `MST`. MST spans also require `ports` set to `8` or `16`; its diameter is read from the global `sizes.fiber.MST` value, not repeated per span.
 - `overlash: true`: reuse the selected owner's existing messenger and its
   current on-pole HOA; do not require a separately proposed HOA or create a new

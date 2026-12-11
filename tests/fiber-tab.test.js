@@ -61,6 +61,27 @@ assert.equal(initialMst.installType, "OVERLASH");
 assert.equal(initial48.spanId, "", "a direction without a matching span remains unassigned for manual selection");
 assert.equal(initial48.installType, "NEW");
 
+const messengerOnlyState = {
+  settings: { attachmentMessengerSize: "0.242", fiberSizes: {} },
+  poles: { P32: {}, P33: {} },
+  spans: {
+    p32ToP33: { spanId: "p32ToP33", fromPole: "P32", toPole: "P33", type: "Fore Span", bearingDegrees: 135, lengthDisplay: "100'" }
+  },
+  makeReadyReferences: [{
+    makeReadyId: "MR-P32", poleId: "P32", attachmentSizeRaw: "6.6M (SE)",
+    attachmentMessenger: "6.6M", attachmentFiber: "", attachmentDirectionTokens: ["SE"], attachmentType: "New"
+  }],
+  fiberAssignments: []
+};
+const messengerOnlyRows = FiberTabRenderer.buildRows(messengerOnlyState);
+assert.equal(messengerOnlyRows.length, 1, "a Make Ready messenger reference without CT/MST still gets a plan row");
+assert.equal(messengerOnlyRows[0].fiberType, "Messenger only", "6.6M (SE) is represented explicitly without inventing a fiber type");
+assert.equal(messengerOnlyRows[0].spanId, "p32ToP33", "messenger-only direction maps to its connected physical span");
+assert.equal(messengerOnlyRows[0].diameter, "0.242", "messenger-only row displays the global messenger size");
+assert.equal(messengerOnlyRows[0].installType, "NEW");
+assert.equal(FiberTabRenderer.isFiberRowAssigned(messengerOnlyRows[0]), false,
+  "messenger-only plans do not unlock the O-CALC Midspan fiber import");
+
 const outOfOrderPolesState = {
   settings: baseState.settings,
   poles: { P1: {}, P10: {}, P2: {}, P3: {} },
@@ -118,6 +139,18 @@ const manualWithoutExcelType = FiberTabRenderer.buildRows({
 });
 assert.equal(manualWithoutExcelType[0].installType, "", "New/Overlash is not inherited from a global default for manual fibers");
 
+const manuallyAddedMessengerOnly = FiberTabRenderer.buildRows({
+  ...noImportedFiberState,
+  settings: { ...baseState.settings, attachmentMessengerSize: "0.242" },
+  fiberAssignments: [{
+    id: "manual-messenger:1", manual: true, poleId: "P1", spanId: "east",
+    fiberType: "Messenger only", installType: "NEW"
+  }]
+});
+assert.equal(manuallyAddedMessengerOnly[0].fiberType, "Messenger only");
+assert.equal(manuallyAddedMessengerOnly[0].diameter, "0.242", "manual Messenger only assignment uses the global messenger size");
+assert.equal(manuallyAddedMessengerOnly[0].installType, "NEW");
+
 const staleFiberSettingsState = {
   ...baseState,
   settings: {
@@ -162,7 +195,11 @@ function renderFiberView(state) {
 
 assert.doesNotMatch(renderFiberView({ ...noImportedFiberState, fiberAssignments: [] }), /data-fiber-default="mstPorts"/);
 assert.match(renderFiberView(noImportedFiberState), /data-fiber-default="mstPorts"/, "global MST ports control appears when an MST row exists");
+assert.match(renderFiberView(noImportedFiberState), /<option value="Messenger only"/, "an operator can manually add a messenger-only attachment");
 assert.doesNotMatch(renderFiberView(noImportedFiberState), /data-fiber-field="diameter"/, "individual spans do not override the global diameter");
+const messengerOnlyHtml = renderFiberView(messengerOnlyState);
+assert.match(messengerOnlyHtml, /<option value="Messenger only" selected>Messenger only<\/option>/,
+  "messenger-only Make Ready rows are labeled explicitly in PLA Proposed");
 const groupedRowsHtml = renderFiberView(baseState);
 assert.match(groupedRowsHtml, /<th>MST PORTS<\/th>/, "MST Ports column appears when the plan includes MST");
 assert.match(groupedRowsHtml, /data-fiber-field="mstPorts"/, "MST row exposes its port selector when MST exists");

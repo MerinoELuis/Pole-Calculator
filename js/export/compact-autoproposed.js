@@ -385,6 +385,10 @@
     return count ? Number(count) : null;
   }
 
+  function isMessengerOnlyPlan(row) {
+    return text(row?.fiberType).toLowerCase() === "messenger only";
+  }
+
   function fiberPlanRows(state) {
     const buildRows = global.FiberTabRenderer?.buildRows;
     if (typeof buildRows !== "function") return null;
@@ -412,7 +416,8 @@
       const localDiff = Number(right.row.poleId === span.fromPole) - Number(left.row.poleId === span.fromPole);
       return localDiff || text(left.row.id).localeCompare(text(right.row.id));
     });
-    return { rows, fibers };
+    const messengerOnlyRows = rows.filter(isMessengerOnlyPlan);
+    return { rows, fibers, messengerOnlyRows };
   }
 
   function normalizedOwnerToken(value) {
@@ -626,33 +631,50 @@
     const fiberPlan = fiberPlanForSpan(state, span, fiberRows);
     const reference = fiberPlan === null ? preferredReferenceForSpan(state, poleId, span) : null;
     const plannedFiber = fiberPlan?.fibers?.[0] || null;
+    // A messenger-only Make Ready belongs to the pole that carries the
+    // attachment, not to whichever endpoint happens to own this span record.
+    // The Fiber tab can map a direction to an inbound reciprocal span (for
+    // example, P32's SE reference may resolve to the P30→P32 record).  Do not
+    // borrow the other endpoint's proposed HOA while compacting that record.
+    const messengerOnlyRow = fiberPlan?.fibers?.length ? null : fiberPlan?.messengerOnlyRows?.find(row =>
+      normalizedPhysicalPoleId(row.poleId) === normalizedPhysicalPoleId(poleId)) || null;
+    const messengerOnly = Boolean(messengerOnlyRow && text(messengerOnlyRow.installType).toUpperCase() === "NEW");
     const fiber = plannedFiber ? plannedFiber.fiber : reference ? Number(fiberCountForReference(reference, span, poleId)) : null;
     // When the Fiber plan is loaded it owns cable-to-span matching. An
     // unassigned row must not be guessed onto every direction of that pole.
-    if (fiber === null || fiber === 0 || fiberPlan && !plannedFiber) return item;
+    if ((fiber === null || fiber === 0 || fiberPlan && !plannedFiber) && !messengerOnly) return item;
 
     const outgoingSpanCount = Object.values(state?.spans || {})
       .filter(candidate => candidate?.fromPole === poleId && hasSpanGeometry(candidate))
       .length;
-    const proposal = inches(exactSide?.proposedHOA) !== null
-      ? exactSide
-      : primaryProposal || (outgoingSpanCount === 1 ? {
-        // A Make Ready attachment on a one-span/terminal pole is imported as
-        // standaloneProposedHOA.  It still belongs on that outgoing fiber
-        // span and must not be exported as geometry-only.
-        proposedHOA: findPole(state, poleId)?.standaloneProposedHOA || ""
-      } : null);
-    const isOverlash = fiberPlan === null
+    const proposal = messengerOnly
+      ? (inches(exactSide?.proposedHOA) !== null
+        ? exactSide
+        : outgoingSpanCount === 1 ? {
+          // A Make Ready attachment on a one-span/terminal pole is imported
+          // as standaloneProposedHOA.  It belongs to that pole's outgoing
+          // span; never substitute the opposite endpoint's side proposal.
+          proposedHOA: findPole(state, poleId)?.standaloneProposedHOA || ""
+        } : null)
+      : inches(exactSide?.proposedHOA) !== null
+        ? exactSide
+        : primaryProposal || (outgoingSpanCount === 1 ? {
+          // A Make Ready attachment on a one-span/terminal pole is imported as
+          // standaloneProposedHOA.  It still belongs on that outgoing fiber
+          // span and must not be exported as geometry-only.
+          proposedHOA: findPole(state, poleId)?.standaloneProposedHOA || ""
+        } : null);
+    const isOverlash = !messengerOnly && (fiberPlan === null
       ? isDirectionalFiberOnlyOverlash(reference, span)
-      : plannedFiber?.installType === "OVERLASH";
+      : plannedFiber?.installType === "OVERLASH");
     const hoa = isOverlash
       ? existingJobMessengerHoa(state, span, poleId, state.settings?.proposedOwner || "")
       : inches(proposal?.proposedHOA);
     if (hoa === null) return item;
 
     item.hoa = hoa;
-    item.fiber = fiber;
-    if (fiber === "MST") {
+    if (!messengerOnly) item.fiber = fiber;
+    if (!messengerOnly && fiber === "MST") {
       const ports = Number(plannedFiber?.ports);
       if (ports === 8 || ports === 16) item.ports = ports;
     }
@@ -1030,17 +1052,44 @@
       errors.push("No proposed fiber to export");
     }
     if (usedFibers.size) {
-      if (numericSize(payload?.sizes?.messenger) === null) errors.push("Missing Messenger Size");
       Array.from(usedFibers).sort((a, b) => a === "MST" ? 1 : b === "MST" ? -1 : Number(a) - Number(b)).forEach(fiberType => {
         if (numericSize(payload?.sizes?.fiber?.[fiberType]) === null) {
           errors.push(fiberType === "MST" ? "Missing MST Diameter" : `Missing ${fiberType}CT Fiber Size`);
         }
       });
     }
+    const messengerOnlySpans = (payload?.poles || []).flatMap(pole => (pole.spans || []).map(span => ({ pole, span })))
+      .filter(({ span }) => !span.ug && !("fiber" in span) && Number.isFinite(Number(span.hoa)) && Number(span.hoa) > 0);
+    const hasMessengerOnlyProposal = messengerOnlySpans.length > 0;
+    if ((usedFibers.size || hasMessengerOnlyProposal) && numericSize(payload?.sizes?.messenger) === null) {
+      errors.push("Missing Messenger Size");
+    }
     if (state && typeof global.FiberTabRenderer?.buildRows === "function") {
       const fiberRows = fiberPlanRows(state);
+      (fiberRows || []).filter(isMessengerOnlyPlan).forEach(row => {
+        const assignment = text(row.installType).toUpperCase();
+        if (!row.spanId) errors.push(`Select a physical span for the messenger-only attachment on ${row.poleId}`);
+        else if (assignment !== "NEW") errors.push(`Messenger-only attachment on ${row.poleId} must be marked New`);
+        else {
+          const sourceSpan = state.spans?.[row.spanId];
+          const hasMessengerOnlyOutput = sourceSpan && (payload?.poles || []).some(pole =>
+            normalizedPhysicalPoleId(pole.id) === normalizedPhysicalPoleId(row.poleId)
+            && (pole.spans || []).some(span => samePhysicalSpan(sourceSpan, {
+              fromPole: pole.id,
+              toPole: span.to,
+              length: Number.isFinite(Number(span.length)) ? Number(span.length) / 12 : undefined,
+              bearingDegrees: span.bearing
+            }) && "hoa" in span && !("fiber" in span))
+          );
+          if (!hasMessengerOnlyOutput) {
+            errors.push(`Enter a Proposed HOA for the messenger-only attachment on ${row.poleId}`);
+          }
+        }
+      });
       (payload?.poles || []).forEach(pole => (pole.spans || []).forEach(span => {
-        if (span.ug || !isProposedFiberSpan(span)) return;
+        const messengerOnly = !span.ug && !("fiber" in span)
+          && Number.isFinite(Number(span.hoa)) && Number(span.hoa) > 0;
+        if (span.ug || (!isProposedFiberSpan(span) && !messengerOnly)) return;
         const sourceSpan = Object.values(state.spans || {}).find(candidate =>
           candidate.fromPole === pole.id
           && normalizedPhysicalPoleId(candidate.toPole) === normalizedPhysicalPoleId(span.to)
@@ -1053,7 +1102,9 @@
         );
         if (!sourceSpan) return;
         const plan = fiberPlanForSpan(state, sourceSpan, fiberRows);
-        if (plan?.rows.some(row => !["NEW", "OVERLASH"].includes(text(row.installType).toUpperCase()))) {
+        if (messengerOnly && plan?.messengerOnlyRows?.some(row => text(row.installType).toUpperCase() !== "NEW")) {
+          errors.push(`Messenger-only attachment on ${pole.id} must be marked New`);
+        } else if (!messengerOnly && plan?.rows.some(row => !isMessengerOnlyPlan(row) && !["NEW", "OVERLASH"].includes(text(row.installType).toUpperCase()))) {
           errors.push(`Select New or Overlash for the fiber on ${pole.id} to ${span.to}`);
         }
       }));

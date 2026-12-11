@@ -881,6 +881,10 @@
       const plan = global.MidspanJsonImport?.buildPlan?.(payload, S.getState());
       if (!plan?.ok) throw new Error(plan?.reason || "Midspans JSON import is unavailable.");
       if (!plan.assignments.length) {
+        if (!plan.hasSourceSpanRecords) {
+          toast("No O-CALC MS updated. The Midspans JSON contains no pole/span records.", "warning");
+          return;
+        }
         const skipped = plan.unmatched.length + plan.unavailable.length + plan.invalid.length + plan.ambiguous.length;
         toast(skipped
           ? `No O-CALC MS updated. ${skipped} Midspans JSON record(s) did not produce a calculator match.`

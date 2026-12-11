@@ -56,10 +56,12 @@
     const unavailable = [];
     const invalid = [];
     const ambiguous = [];
+    let sourceSpanRecordCount = 0;
 
     poleRows.forEach(poleRow => {
       const sourcePoleId = text(poleRow?.Pole ?? poleRow?.pole);
       const sourceSpans = poleRow?.Spans ?? poleRow?.spans;
+      if (Array.isArray(sourceSpans)) sourceSpanRecordCount += sourceSpans.length;
       if (!sourcePoleId || !Array.isArray(sourceSpans)) return;
 
       sourceSpans.forEach(sourceSpan => {
@@ -132,6 +134,7 @@
 
     return {
       ok: true,
+      hasSourceSpanRecords: sourceSpanRecordCount > 0,
       assignments: Array.from(assignmentsBySide.values()),
       unmatched,
       unavailable,

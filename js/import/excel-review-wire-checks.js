@@ -13,6 +13,7 @@
         "commnet",
         "cox communications",
         "cablevision of flagstaff",
+        "cablevision of sedona",
         "eagle west llc",
         "mci metro",
         "wecom inc",

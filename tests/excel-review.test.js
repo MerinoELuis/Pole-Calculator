@@ -440,6 +440,21 @@ assert.equal(
   false,
   "Cablevision of Flagstaff must remain an accepted INTEC communication owner"
 );
+state.excelReviewSource.spanWires.rows.push({
+  Id: "P3",
+  Owner: "COMMUNICATION > Cablevision of Sedona",
+  Size: "Fiber",
+  Construction: "ON_POLE",
+  Insulator: "Single Bolt"
+});
+review.runReview();
+assert.equal(
+  review.reviewPole("P3").checks.some(item => item.code === "UNKNOWN_COMM_OWNER" && /Cablevision of Sedona/i.test(item.actual)),
+  false,
+  "Cablevision of Sedona must be accepted as an INTEC communication owner"
+);
+state.excelReviewSource.spanWires.rows.pop();
+review.runReview();
 assert.equal(
   review.reviewPole("P3").checks.some(item => item.code === "UNKNOWN_COMM_OWNER" && /Zayo Group\.2/i.test(item.actual)),
   false,

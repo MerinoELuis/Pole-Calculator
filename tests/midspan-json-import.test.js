@@ -52,6 +52,21 @@ assert.equal(plan.assignments[1].poleId, "P2", "Store the value on the Pole endp
 assert.equal(plan.unmatched.length, 1);
 assert.equal(plan.unavailable.length, 1);
 assert.equal(plan.invalid.length, 1);
+assert.equal(plan.hasSourceSpanRecords, true, "records exist even if some fail to match");
+
+const emptyPlan = importer.buildPlan({ Job: "Empty", Poles: [] }, state);
+assert.equal(emptyPlan.ok, true);
+assert.equal(emptyPlan.assignments.length, 0);
+assert.equal(emptyPlan.hasSourceSpanRecords, false, "an empty Poles array has no source span records");
+
+const polesWithoutSpansPlan = importer.buildPlan({ Poles: [{ Pole: "P1", Spans: [] }] }, state);
+assert.equal(polesWithoutSpansPlan.hasSourceSpanRecords, false, "pole entries with empty Spans arrays still have no span records");
+
+const appSource = fs.readFileSync(path.join(__dirname, "..", "js", "ui", "app.js"), "utf8");
+assert.match(appSource, /if \(!plan\.hasSourceSpanRecords\)\s*\{\s*toast\("No O-CALC MS updated\. The Midspans JSON contains no pole\/span records\.", "warning"\);/,
+  "an empty Midspans file should report that nothing was updated because it contains no pole/span records");
+assert.ok(appSource.includes("No O-CALC MS updated. ${skipped} Midspans JSON record(s) did not produce a calculator match."),
+  "files with records that do not map must retain the existing no-match warning");
 
 const fallbackPlan = importer.buildPlan({
   Poles: [{ Pole: "P3", Spans: [{ To: "P4", Ms: "12'7\"", Available: true }] }]

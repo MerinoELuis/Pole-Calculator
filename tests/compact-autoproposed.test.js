@@ -480,6 +480,91 @@ const p18Directional = directionalPayload.poles.find(pole => pole.id === "P18");
 assert.equal(p18Directional.spans.find(span => span.to === "P19").fiber, 24, "North fiber must remain 24CT");
 assert.equal(p18Directional.spans.find(span => span.to === "P9").fiber, 72, "South fiber must be exported as 72CT");
 
+const messengerOnlyState = baseState("INTEC");
+messengerOnlyState.settings.attachmentMessengerSize = "0.242";
+messengerOnlyState.settings.fiberSizes = { "24CT Fiber": "0.44" };
+messengerOnlyState.poles = { P32: { poleId: "P32" }, P33: { poleId: "P33" }, P40: { poleId: "P40" }, P41: { poleId: "P41" } };
+messengerOnlyState.spans = {
+  p32ToP33: { spanId: "p32ToP33", fromPole: "P32", toPole: "P33", type: "Fore Span", direction: "SE", bearingDegrees: 135, lengthDisplay: "100'" },
+  p40ToP41: { spanId: "p40ToP41", fromPole: "P40", toPole: "P41", type: "Fore Span", direction: "E", bearingDegrees: 90, lengthDisplay: "120'" }
+};
+messengerOnlyState.spanSides = {
+  p32Proposal: { spanId: "p32ToP33", poleId: "P32", proposedHOA: "20'" },
+  p40Proposal: { spanId: "p40ToP41", poleId: "P40", proposedHOA: "21'" }
+};
+messengerOnlyState.makeReadyReferences = [
+  { poleId: "P32", attachmentSizeRaw: "6.6M (SE)", attachmentMessenger: "6.6M", attachmentFiber: "", attachmentDirectionTokens: ["SE"], attachmentType: "New" },
+  { poleId: "P40", attachmentSizeRaw: "6.6M 24CT Fiber (E)", attachmentFiber: "24CT Fiber", attachmentDirectionTokens: ["E"], attachmentType: "New" }
+];
+const messengerOnlyPayload = api.buildCompactPayload(messengerOnlyState);
+const p32MessengerSpan = messengerOnlyPayload.poles.find(pole => pole.id === "P32").spans.find(span => span.to === "P33");
+assert.equal(p32MessengerSpan.hoa, 240, "messenger-only attachment exports the proposed HOA");
+assert.equal("fiber" in p32MessengerSpan, false, "messenger-only attachment does not invent a CT fiber");
+assert.equal("ports" in p32MessengerSpan, false, "messenger-only attachment does not export fiber port data");
+assert.equal(api.hasProposedFiber(messengerOnlyState), true, "messenger-only span can coexist with a fiber proposal elsewhere in the job");
+assert.deepEqual(JSON.parse(JSON.stringify(api.validationErrors(messengerOnlyPayload, messengerOnlyState))), [],
+  "mixed jobs validate messenger-only HOA proposals without requiring a per-span fiber type");
+const missingMessengerSizeOnly = structuredClone(messengerOnlyPayload);
+missingMessengerSizeOnly.sizes.messenger = null;
+assert.deepEqual(JSON.parse(JSON.stringify(api.validationErrors(missingMessengerSizeOnly, messengerOnlyState))), ["Missing Messenger Size"],
+  "a messenger-only HOA proposal still requires the global messenger size");
+const missingMessengerProposalState = structuredClone(messengerOnlyState);
+missingMessengerProposalState.spanSides.p32Proposal.proposedHOA = "";
+const missingMessengerProposalPayload = api.buildCompactPayload(missingMessengerProposalState);
+assert.ok(api.validationErrors(missingMessengerProposalPayload, missingMessengerProposalState)
+  .includes("Enter a Proposed HOA for the messenger-only attachment on P32"),
+"a messenger-only assignment without a proposed height cannot be silently omitted");
+
+const reverseMessengerOnlyState = baseState("INTEC");
+reverseMessengerOnlyState.settings.attachmentMessengerSize = "0.242";
+reverseMessengerOnlyState.settings.fiberSizes = { "24CT Fiber": "0.44" };
+reverseMessengerOnlyState.poles = {
+  "P30-505934": { poleId: "P30-505934" },
+  "P32-719913": { poleId: "P32-719913", standaloneProposedHOA: "22'2\"" },
+  P40: { poleId: "P40" },
+  P41: { poleId: "P41" }
+};
+reverseMessengerOnlyState.spans = {
+  JkdVskftjn: {
+    spanId: "JkdVskftjn", fromPole: "P30-505934", toPole: "P32-719913",
+    type: "Other", direction: "NW", bearingDegrees: 332.6, lengthDisplay: "28'1\"", spanIndex: "24"
+  },
+  "0naWyGnTSi": {
+    spanId: "0naWyGnTSi", fromPole: "P32-719913", toPole: "P30-505934",
+    type: "Other", direction: "SE", bearingDegrees: 152.6, lengthDisplay: "28'1\"", spanIndex: "30"
+  },
+  p40ToP41: { spanId: "p40ToP41", fromPole: "P40", toPole: "P41", type: "Fore Span", direction: "E", bearingDegrees: 90, lengthDisplay: "120'" }
+};
+reverseMessengerOnlyState.spanSides = {
+  "JkdVskftjn__P30-505934": { spanId: "JkdVskftjn", poleId: "P30-505934", proposedHOA: "22'10\"" },
+  "0naWyGnTSi__P32-719913": { spanId: "0naWyGnTSi", poleId: "P32-719913", proposedHOA: "" },
+  "p40ToP41__P40": { spanId: "p40ToP41", poleId: "P40", proposedHOA: "21'" }
+};
+reverseMessengerOnlyState.makeReadyReferences = [
+  {
+    poleId: "P32-719913", makeReadyId: "1b6Rajto1o", attachmentSizeRaw: "6.6M (SE)",
+    attachmentMessenger: "6.6M", attachmentFiber: "", attachmentDirection: "SE",
+    attachmentDirectionTokens: ["SE"], attachmentType: "New"
+  },
+  { poleId: "P40", attachmentSizeRaw: "6.6M 24CT Fiber (E)", attachmentFiber: "24CT Fiber", attachmentDirectionTokens: ["E"], attachmentType: "New" }
+];
+const reverseMessengerRow = window.FiberTabRenderer.buildRows(reverseMessengerOnlyState)
+  .find(row => row.poleId === "P32-719913" && row.fiberType === "Messenger only");
+assert.equal(reverseMessengerRow.spanId, "JkdVskftjn",
+  "the P32 SE reference can map to the reciprocal P30→P32 source span, as in the imported Debug");
+const reverseMessengerPayload = api.buildCompactPayload(reverseMessengerOnlyState);
+const p30ToP32 = reverseMessengerPayload.poles.find(pole => pole.id === "P30-505934").spans
+  .find(span => span.to === "P32-719913");
+const p32ToP30 = reverseMessengerPayload.poles.find(pole => pole.id === "P32-719913").spans
+  .find(span => span.to === "P30-505934");
+assert.equal("hoa" in p30ToP32, false,
+  "the opposite endpoint's 22'10\" proposal must not be borrowed for P32's messenger-only row");
+assert.equal(p32ToP30.hoa, 266,
+  "the messenger-only proposal must use P32's standalone 22'2\" HOA on P32's outgoing reciprocal span");
+assert.equal("fiber" in p32ToP30, false);
+assert.deepEqual(JSON.parse(JSON.stringify(api.validationErrors(reverseMessengerPayload, reverseMessengerOnlyState))), [],
+  "reverse-oriented imported spans validate when the row's own endpoint has a matching HOA-only output");
+
 const p10 = payload.poles.find(pole => pole.id === "P10");
 const p10ToP11 = p10.spans.find(span => span.to === "P11");
 const p10ToP12 = p10.spans.find(span => span.to === "P12");
