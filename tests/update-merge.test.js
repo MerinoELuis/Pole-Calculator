@@ -298,6 +298,24 @@ assert.deepEqual(Object.keys(revisionResult.poles).sort(), ["P3-313602", "P4-313
 assert.equal(Object.values(revisionResult.spanComms).filter(row => row.spanId === "S34" && row.poleId === "P4-313603 RECOLLECT").length, 1, "aliased duplicate endpoint cables must reconcile to one row");
 assert.equal(Object.values(revisionResult.spanComms).find(row => row.wireId === "WIRE-P34")?.existingHOAChange, "22'", "Update Data must retain movement from the old suffix variant when merging duplicate pole rows");
 
+// A manually copied comm has no imported identity and must not claim the
+// refreshed source row that belongs to the original physical cable.
+const copiedCommPrevious = JSON.parse(JSON.stringify(previous));
+copiedCommPrevious.spanComms = {
+  ORIGINAL_TELCO: { spanId: "S1", poleId: "P1", owner: "CTL", ownerBase: "CTL", wireId: "WIRE-CTL", existingHOA: "20'", midspan: "16'", size: "0.5in Telco" },
+  MANUAL_COPY: { spanId: "S1", poleId: "P1", owner: "CTL", ownerBase: "CTL", wireId: "manual-copy-test", existingHOA: "18'6\"", midspan: "14'6\"", size: "0.5in Telco", transferToNewPole: true }
+};
+const copiedCommImport = JSON.parse(JSON.stringify(imported));
+copiedCommImport.spanComms = {
+  REFRESHED_TELCO: { spanId: "S1", poleId: "P1", owner: "CTL", ownerBase: "CTL", wireId: "WIRE-CTL", existingHOA: "20'2\"", midspan: "16'1\"", size: "0.5in Telco" }
+};
+const copiedCommResult = merge(copiedCommPrevious, copiedCommImport);
+const copiedCommRows = Object.values(copiedCommResult.spanComms);
+assert.equal(copiedCommRows.length, 2, "Update Data must retain both the refreshed source comm and the manual copy");
+assert.equal(copiedCommRows.find(row => row.wireId === "WIRE-CTL")?.existingHOA, "20'2\"", "the imported source cable must keep its own refreshed row");
+assert.equal(copiedCommRows.find(row => row.wireId === "manual-copy-test")?.existingHOA, "18'6\"", "the manual copy must retain its separate height");
+assert.equal(copiedCommResult.updateDiagnostics.staleDuplicateCommsDiscarded, 0, "a manual copy must not be counted as a stale imported duplicate");
+
 const renamedPrevious = JSON.parse(JSON.stringify(previous));
 renamedPrevious.poleIdAliases = { P1: "P1-RENAMED" };
 renamedPrevious.poles["P1-RENAMED"] = { ...renamedPrevious.poles.P1, poleId: "P1-RENAMED" };

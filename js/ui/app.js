@@ -386,9 +386,27 @@
     renderAffectedPoles([poleId]);
   }
 
-  function copyCommGroup(poleId, groupKey) {
+  async function copyCommGroup(poleId, groupKey) {
     const group = groupedCommsForPole(poleId).find(item => item.key === groupKey);
     if (!group?.rows?.length) return;
+
+    const values = await openAppDialog({
+      title: "Duplicate Comm at New Height",
+      description: `${group.owner} · current HOA ${group.existingHOA || "not set"}`,
+      fields: [{ name: "existingHOA", label: "New Existing HOA", placeholder: "e.g. 18'6\"" }],
+      confirmLabel: "Duplicate"
+    });
+    if (!values) return;
+    const newHeightInches = H.parseHeight(values.existingHOA || "");
+    if (newHeightInches === null) return toast("Enter a valid new comm height.", "warning");
+    const sameOwnerAtHeight = groupedCommsForPole(poleId).some(candidate => (
+      candidate.owner.toLowerCase() === group.owner.toLowerCase()
+      && H.parseHeight(candidate.existingHOA || "") === newHeightInches
+    ));
+    if (sameOwnerAtHeight) {
+      return toast("That owner already has a comm at this height. Choose a different height to keep the copy separate.", "warning");
+    }
+    const newExistingHOA = H.formatHeight(newHeightInches);
 
     recordUndoSnapshot();
     const copiedWireIds = new Map();
@@ -413,11 +431,11 @@
       const ownerImported = S.getOwnerImported?.(row) || row.ownerImported || row.rawOwner || "";
       const wireId = newWireIdFor(row);
 
-      S.upsertComm(poleId, ownerDisplay, row.existingHOA || group.existingHOA || "", row.notes || "", {
+      S.upsertComm(poleId, ownerDisplay, newExistingHOA, row.notes || "", {
         ownerCanonical,
         ownerDisplay,
         ownerImported,
-        existingHOAChange: row.existingHOAChange || "",
+        existingHOAChange: "",
         otherHOA: row.otherHOA || "",
         pofActive: Boolean(row.pofActive),
         unknownOwner: Boolean(row.unknownOwner),
@@ -432,6 +450,8 @@
         ownerDisplay,
         ownerImported,
         wireId,
+        existingHOA: newExistingHOA,
+        existingHOAChange: "",
         wireIndex: "",
         isEndpointPlaceholder: false,
         remotePoleId: "",
@@ -457,7 +477,7 @@
     global.Calculations.recalculateSpansForPole(poleId);
     renderAffectedPoles(Array.from(affectedPoles));
     markDirty();
-    toast("Comm duplicated on this pole.", "success");
+    toast(`Comm duplicated at ${newExistingHOA} on this pole.`, "success");
   }
 
   async function editCommPairing(poleId, warningIndex = null) {

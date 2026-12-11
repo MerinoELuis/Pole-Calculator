@@ -56,6 +56,13 @@
       return { key: oldKey, row: spanComms[oldKey], hadCandidates: true, matchType: "exact" };
     }
 
+    // Manual rows (including Copy Comm) do not represent an imported cable
+    // identity. Do not let one consume an imported row by owner/span alone;
+    // otherwise the real imported comm can be discarded as a stale duplicate.
+    if (String(oldRow?.wireId || "").startsWith("manual-")) {
+      return { key: "", row: null, hadCandidates: false, matchType: "" };
+    }
+
     const owner = normalizedCommOwner(ownerCanonicalOf(oldRow));
     const logicalCandidates = Object.entries(spanComms).filter(([, row]) =>
       row.spanId === oldRow.spanId &&

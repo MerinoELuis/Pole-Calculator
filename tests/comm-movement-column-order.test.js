@@ -46,7 +46,7 @@ assertInOrder(body, [
   "group.pofEligible",
   "<div class=\"row-actions\">"
 ], "communication movement table cells");
-assert.match(body, /data-copy-comm[^>]*aria-label="Duplicate comm"[\s\S]*?<svg[\s\S]*?<\/svg>/,
-  "each grouped communication should expose an accessible copy-icon action");
+assert.match(body, /data-copy-comm[^>]*aria-label="Copy comm to a new height"[\s\S]*?<svg[\s\S]*?<\/svg>/,
+  "each grouped communication should expose an accessible copy-to-new-height icon");
 
 console.log("Communication movement column order tests passed");
