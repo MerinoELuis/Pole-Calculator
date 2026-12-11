@@ -20,7 +20,7 @@ vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), { window }, { filename: 
 let pole = { poleId: "P1", ugActive: false, pcoActive: false };
 let undoCount = 0;
 let recalculationCount = 0;
-const listeners = { toggle: {}, match: {}, add: {}, remove: {}, cancel: {} };
+const listeners = { toggle: {}, match: {}, copy: {}, add: {}, remove: {}, cancel: {} };
 const ugScopeListeners = [];
 const span = { spanId: "S1", fromPole: "P1", toPole: "P2", ugActive: false, ugReason: "", ugSourcePoleId: "" };
 const span2 = { spanId: "S2", fromPole: "P1", toPole: "P3", ugActive: false, ugReason: "", ugSourcePoleId: "" };
@@ -31,6 +31,10 @@ const button = {
 const matchButton = {
   dataset: { pole: "P1" },
   addEventListener(eventName, callback) { listeners.match[eventName] = callback; }
+};
+const copyButton = {
+  dataset: { pole: "P1", groupKey: "uniti|18'" },
+  addEventListener(eventName, callback) { listeners.copy[eventName] = callback; }
 };
 const firstUGScope = {
   dataset: { pole: "P1", currentSpan: "ALL" },
@@ -67,6 +71,7 @@ const cancelUGButton = {
 };
 addUGScope.focus = () => { focusedAddSelect = true; };
 let matchPole = "";
+let copiedComm = [];
 let dirtyCount = 0;
 let renderedPoleIds = [];
 let spanMRRefreshCount = 0;
@@ -86,6 +91,7 @@ const context = {
   },
   poleResolutionOf: selectedPole => selectedPole?.ugActive ? "UG" : "AERIAL",
   editCommPairing(poleId) { matchPole = poleId; },
+  copyCommGroup(poleId, groupKey) { copiedComm = [poleId, groupKey]; },
   recordUndoSnapshot() { undoCount += 1; },
   renderAffectedPoles(poleIds) { renderedPoleIds = poleIds; },
   markDirty() { dirtyCount += 1; },
@@ -102,6 +108,7 @@ actions.bindLocalActions({
     if (selector === "[data-remove-ug-span]") return [removeUGButton];
     if (selector === "[data-cancel-ug-span]") return [cancelUGButton];
     if (selector === "[data-match-pole]") return [matchButton];
+    if (selector === "[data-copy-comm]") return [copyButton];
     return [];
   }
 });
@@ -114,6 +121,9 @@ assert.equal(recalculationCount, 1, "the extracted action should recalculate aft
 assert.equal(typeof listeners.match.click, "function", "the pole-header Match icon should be bound");
 listeners.match.click();
 assert.equal(matchPole, "P1", "the Match icon should open cable matching for its pole");
+assert.equal(typeof listeners.copy.click, "function", "the comm copy icon should be bound");
+listeners.copy.click();
+assert.deepEqual(copiedComm, ["P1", "uniti|18'"], "the copy icon should duplicate the selected comm group");
 ugScopeListeners[0]();
 assert.equal(span.ugActive, true, "choosing a connected dropdown option should activate only that UG span");
 assert.equal(pole.ugActive, false, "selecting a specific span should keep the pole itself aerial");

@@ -386,6 +386,80 @@
     renderAffectedPoles([poleId]);
   }
 
+  function copyCommGroup(poleId, groupKey) {
+    const group = groupedCommsForPole(poleId).find(item => item.key === groupKey);
+    if (!group?.rows?.length) return;
+
+    recordUndoSnapshot();
+    const copiedWireIds = new Map();
+    const occupiedWireIds = new Set(Object.values(S.getState().spanComms || {}).map(row => row.wireId).filter(Boolean));
+    let nextId = 1;
+    const newWireIdFor = row => {
+      const sourceKey = row.wireId ? `wire:${row.wireId}` : `row:${row.spanId}:${nextId}`;
+      if (copiedWireIds.has(sourceKey)) return copiedWireIds.get(sourceKey);
+      let wireId = "";
+      do {
+        wireId = `manual-copy-${Date.now()}-${nextId++}`;
+      } while (occupiedWireIds.has(wireId));
+      occupiedWireIds.add(wireId);
+      copiedWireIds.set(sourceKey, wireId);
+      return wireId;
+    };
+
+    const affectedPoles = new Set([poleId]);
+    group.rows.forEach(row => {
+      const ownerCanonical = S.getOwnerCanonical?.(row) || row.ownerCanonical || row.ownerBase || row.owner || group.owner;
+      const ownerDisplay = S.getOwnerDisplay?.(row) || row.ownerDisplay || row.owner || group.owner;
+      const ownerImported = S.getOwnerImported?.(row) || row.ownerImported || row.rawOwner || "";
+      const wireId = newWireIdFor(row);
+
+      S.upsertComm(poleId, ownerDisplay, row.existingHOA || group.existingHOA || "", row.notes || "", {
+        ownerCanonical,
+        ownerDisplay,
+        ownerImported,
+        existingHOAChange: row.existingHOAChange || "",
+        otherHOA: row.otherHOA || "",
+        pofActive: Boolean(row.pofActive),
+        unknownOwner: Boolean(row.unknownOwner),
+        size: row.size || "",
+        wireId
+      });
+      S.upsertSpanComm({
+        ...row,
+        poleId,
+        owner: ownerDisplay,
+        ownerCanonical,
+        ownerDisplay,
+        ownerImported,
+        wireId,
+        wireIndex: "",
+        isEndpointPlaceholder: false,
+        remotePoleId: "",
+        remoteHOA: "",
+        manualRemoteMatch: null,
+        midspanMatchStatus: "",
+        calculatedMidspan: "",
+        msProposed: "",
+        finalMidspan: "",
+        clearanceMSStatus: "",
+        clearanceMSMessage: "",
+        clearanceMSIssue: false,
+        pendingMidspanFinal: "",
+        clearanceFixReadyAt: 0,
+        flaggingStatus: "",
+        flaggingMessage: "",
+        autoCalcStatus: "",
+        autoCalcMessage: ""
+      });
+      poleIdsForSpan(row.spanId).forEach(id => affectedPoles.add(id));
+    });
+
+    global.Calculations.recalculateSpansForPole(poleId);
+    renderAffectedPoles(Array.from(affectedPoles));
+    markDirty();
+    toast("Comm duplicated on this pole.", "success");
+  }
+
   async function editCommPairing(poleId, warningIndex = null) {
     const values = await commPairingDialog.open(poleId, warningIndex);
     if (!values?.length) return;
@@ -1248,6 +1322,7 @@
       clearCommMidspan,
       confirmInApp,
       connectedSpansSorted,
+      copyCommGroup,
       deleteCommGroup,
       deleteCommSpan,
       deletePole,
