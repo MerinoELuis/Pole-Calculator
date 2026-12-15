@@ -831,7 +831,10 @@
   }
 
   function importSpanWires(wireRows, rawSpanToSpanId) {
-    wireRows.forEach(row => {
+    // These IDs are local to the saved calculator state, not Excel wire IDs.
+    // A fresh import must not accidentally reuse an ID from an older workbook.
+    const importNonce = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    wireRows.forEach((row, rowIndex) => {
       const rawSpanId = String(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"])).trim();
       const spanId = rawSpanToSpanId[rawSpanId] || rawSpanId;
       if (!spanId) return;
@@ -851,7 +854,8 @@
       const size = String(pick(row, ["Size", "Size.display", "Wire Size"])).trim();
       const construction = String(pick(row, ["Construction"])).trim();
       const insulator = String(pick(row, ["Insulator"])).trim();
-      const wireId = String(pick(row, ["Wire Id", "Wire ID", "wireId"])).trim();
+      const importedWireId = String(pick(row, ["Wire Id", "Wire ID", "wireId"], { contains: false })).trim();
+      const wireId = importedWireId || `local-comm-${importNonce}-${rowIndex}`;
       const wireIndex = String(pick(row, ["Wire Index"])).trim();
       const attachmentHeight = heightFromRow(row, ["Attachment Height.display", "Attachment Height Display", "Existing HOA", "HOA"], ["Attachment Height", "Height", "Wire Height"]);
       const midspan = heightFromRow(row, ["Mid Span Height.display", "Midspan.display", "Midspan"], ["Mid Span Height", "Midspan"]);

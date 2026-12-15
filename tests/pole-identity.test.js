@@ -63,6 +63,25 @@ const workbook = {
 };
 
 const state = ExcelImport.importOriginalWorkbook(workbook, "identity-test.xlsx");
+const noIdWorkbook = {
+  ...workbook,
+  Sheets: {
+    ...workbook.Sheets,
+    "Span.Wire": [
+      ["Id", "Span Id", "Owner", "Size", "Attachment Height.display", "Mid Span Height.display", "Wire Index"],
+      ["P01-LX339927", "S1", "COMMUNICATION > Telco", "Telco Bundle", "20'", "16'", 1],
+      ["P01-LX339927", "S1", "COMMUNICATION > Telco", "Telco Bundle", "19'", "15'", 2]
+    ]
+  }
+};
+const noIdState = ExcelImport.importOriginalWorkbook(noIdWorkbook, "no-wire-id.xlsx");
+const noIdRows = Object.values(noIdState.spanComms).filter(row => row.poleId === "P01-LX339927 STEEL" && row.spanId === "S1");
+assert.equal(noIdRows.length, 2, "two wires without IDs must not overwrite each other");
+assert.notEqual(noIdRows[0].wireId, noIdRows[1].wireId, "missing wire IDs receive distinct local identities");
+AppStore.setState(JSON.parse(JSON.stringify(noIdState)));
+assert.equal(Object.values(AppStore.getState().spanComms).filter(row => row.poleId === "P01-LX339927 STEEL" && row.spanId === "S1").length, 2, "local identities survive save/load");
+// Restore the original fixture for the remaining assertions.
+AppStore.setState(state);
 assert.deepEqual(Object.keys(state.poles).sort(), ["P01-LX339927 STEEL", "P02-X339926 STEEL"]);
 assert.equal(state.poles["P01-LX339927 STEEL"].lowPower, "30'", "new MidAm Lowest Power.display must import");
 assert.equal(state.poles["P02-X339926 STEEL"].lowPower, "29'", "legacy Low Power Attachment.display must remain supported");

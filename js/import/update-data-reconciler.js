@@ -66,8 +66,8 @@
   // same-owner/span group can be refreshed only when no exact sibling already
   // accounts for one of the imported wires and cable attributes identify a
   // unique pairing. Ambiguous wires are retained, never guessed away.
-  function findImportedCommMatch(spanComms, oldKey, oldRow, claimedKeys, oldGroupSizes, newGroupSizes, groupsWithExactMatches, ownerCanonicalOf) {
-    if (spanComms[oldKey] && !claimedKeys.has(oldKey)) {
+  function findImportedCommMatch(spanComms, oldKey, oldRow, claimedKeys, oldGroupSizes, newGroupSizes, groupsWithExactMatches, ownerCanonicalOf, previousRows) {
+    if (oldRow.wireId && spanComms[oldKey] && !claimedKeys.has(oldKey)) {
       return { key: oldKey, row: spanComms[oldKey], hadCandidates: true, matchType: "exact" };
     }
 
@@ -94,41 +94,29 @@
       };
     }
 
-    // A stable Wire Index can identify the same physical wire after its Wire
-    // ID changes. Otherwise, only use owner/span fallback when it is truly
-    // one old cable to one imported cable. Parallel Telcos often share owner,
-    // span, size, and even HOA; scoring those fields can silently swap or drop
-    // one cable when another was transferred out of the updated workbook.
-    if (oldRow.wireIndex) {
-      const sameWireIndex = candidates.filter(([, row]) => row.wireIndex && row.wireIndex === oldRow.wireIndex);
-      if (sameWireIndex.length === 1) {
-        return { key: sameWireIndex[0][0], row: sameWireIndex[0][1], hadCandidates: true, matchType: "logical" };
-      }
-      if (sameWireIndex.length > 1) {
-        return { key: "", row: null, hadCandidates: true, matchType: "ambiguous" };
-      }
+    const sameId = oldRow.wireId && !String(oldRow.wireId).startsWith("local-comm-")
+      ? candidates.filter(([, row]) => row.wireId === oldRow.wireId)
+      : [];
+    if (sameId.length === 1) {
+      return { key: sameId[0][0], row: sameId[0][1], hadCandidates: true, matchType: "exact" };
     }
 
-    const oldGroupSize = oldGroupSizes.get(commLogicalGroupKey(oldRow, ownerCanonicalOf)) || 1;
+    // Row indexes can be renumbered after a transfer. Require a unique,
+    // corroborated physical fingerprint; owner, count or index alone is not
+    // enough to move operator actions to another cable.
     const groupKey = commLogicalGroupKey(oldRow, ownerCanonicalOf);
-    const newGroupSize = newGroupSizes.get(groupKey) || 0;
-    const unambiguousSingleCable = oldGroupSize === 1 && newGroupSize === 1 && candidates.length === 1;
-    const completeGroupRefresh = oldGroupSize === newGroupSize
-      && candidates.length > 0
-      && !groupsWithExactMatches.has(groupKey);
-    if (unambiguousSingleCable || completeGroupRefresh) {
-      const score = row =>
-        (oldRow.existingHOA && row.existingHOA === oldRow.existingHOA ? 20 : 0) +
-        (oldRow.size && row.size === oldRow.size ? 10 : 0) +
-        (oldRow.midspan && row.midspan === oldRow.midspan ? 40 : 0) +
-        (oldRow.construction && row.construction === oldRow.construction ? 15 : 0) +
-        (oldRow.insulator && row.insulator === oldRow.insulator ? 5 : 0);
-      candidates.sort(([, a], [, b]) => score(b) - score(a));
-      const bestScore = score(candidates[0][1]);
-      const nextScore = candidates.length > 1 ? score(candidates[1][1]) : -1;
-      if (unambiguousSingleCable || bestScore > nextScore) {
-        return { key: candidates[0][0], row: candidates[0][1], hadCandidates: true, matchType: "logical" };
-      }
+    const sameFingerprint = row =>
+      oldRow.size && row.size === oldRow.size &&
+      oldRow.existingHOA && row.existingHOA === oldRow.existingHOA &&
+      oldRow.midspan && row.midspan === oldRow.midspan;
+    const matches = candidates.filter(([, row]) => sameFingerprint(row));
+    const oldFingerprintCount = previousRows.filter(row =>
+      commLogicalGroupKey(row, ownerCanonicalOf) === groupKey && sameFingerprint(row)
+    ).length;
+    if (!groupsWithExactMatches.has(groupKey)
+      && oldGroupSizes.get(groupKey) === newGroupSizes.get(groupKey)
+      && matches.length === 1 && oldFingerprintCount === 1) {
+      return { key: matches[0][0], row: matches[0][1], hadCandidates: true, matchType: "logical" };
     }
     return { key: "", row: null, hadCandidates: true, matchType: "ambiguous" };
   }
@@ -827,7 +815,8 @@
         oldCommGroupSizes,
         newCommGroupSizes,
         groupsWithExactMatches,
-        ownerCanonicalOf
+        ownerCanonicalOf,
+        previousCommRows
       );
       if (match.row) {
         if (match.matchType === "exact") reconciliation.exactCommMatches += 1;

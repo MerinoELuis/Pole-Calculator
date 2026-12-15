@@ -613,6 +613,11 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 .clearance-settings { display: grid; gap: 10px; }
 .clearance-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 8px; align-items: center; color: #475569; font-size: .78rem; font-weight: 800; }
 .clearance-panel .panel-header { margin-bottom: 10px; }
+.calculation-values-details > summary { cursor: pointer; list-style: none; margin-bottom: 0; }
+.calculation-values-details > summary::-webkit-details-marker { display: none; }
+.calculation-values-toggle::after { content: "Expand ▸"; }
+.calculation-values-details[open] .calculation-values-toggle::after { content: "Collapse ▾"; }
+.calculation-values-help { margin: 10px 0; }
 .clearance-settings.compact { grid-template-columns: 1fr; }
 .settings-section {
   display: grid;
@@ -1230,8 +1235,8 @@ td textarea.input { min-width: 160px; min-height: 42px; resize: vertical; }
 .mr-item { border-color: rgba(5,150,105,.25); background: #f0fdf4; }
 .span-item { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 
-.toast-host { position: fixed; right: 18px; bottom: 86px; z-index: 40; display: grid; gap: 10px; }
-.toast { max-width: 380px; border-radius: 14px; padding: 12px 14px; color: #fff; box-shadow: var(--shadow); animation: toastIn .2s ease; }
+.toast-host { position: fixed; right: 94px; bottom: 18px; z-index: 60; display: grid; gap: 10px; max-width: calc(100vw - 112px); pointer-events: none; }
+.toast { max-width: 380px; border-radius: 14px; padding: 12px 14px; color: #fff; box-shadow: var(--shadow); animation: toastIn .2s ease; pointer-events: auto; overflow-wrap: anywhere; }
 .toast.info { background: #2563eb; }
 .toast.success { background: #059669; }
 .toast.warning { background: #d97706; }
@@ -3049,8 +3054,9 @@ tr.span-color-row:not(.warning-row) td:first-child {
 
   .toast-host {
     right: 10px;
-    bottom: calc(70px + env(safe-area-inset-bottom));
+    bottom: calc(130px + env(safe-area-inset-bottom));
     left: 10px;
+    max-width: none;
   }
 
   .toast {

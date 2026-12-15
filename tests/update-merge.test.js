@@ -335,8 +335,7 @@ assert.equal(twoTelcoRows.find(row => row.wireId === "CTL-W1")?.transferToNewPol
 assert.equal(twoTelcoRows.find(row => row.wireId === "CTL-W2")?.existingHOA, "19'10\"", "the Telco still present in Excel must refresh normally");
 assert.equal(twoTelcoResult.updateDiagnostics.staleDuplicateCommsDiscarded, 0, "a different same-owner cable must not be discarded as a duplicate");
 
-// A Wire ID change is matched only by a unique stable Wire Index in a
-// multi-cable group; an ambiguous sibling must not consume that import.
+// A changed Wire ID and reused index do not establish physical identity.
 const changedTelcoIdUpdate = JSON.parse(JSON.stringify(oneTelcoUpdate));
 const refreshedTelco = Object.values(oneTelcoUpdate.spanComms)[0];
 const refreshedTelcoWithNewId = { ...refreshedTelco, wireId: "CTL-W2-NEW-ID" };
@@ -345,10 +344,10 @@ changedTelcoIdUpdate.spanComms = {
 };
 const changedTelcoIdResult = merge(twoTelcoPrevious, changedTelcoIdUpdate);
 const changedTelcoIdRows = Object.values(changedTelcoIdResult.spanComms);
-assert.equal(changedTelcoIdRows.length, 2, "an ambiguous same-owner import must not replace an omitted Telco");
+assert.equal(changedTelcoIdRows.length, 3, "an ambiguous new identity must not replace either old Telco");
 assert.equal(changedTelcoIdRows.find(row => row.wireId === "CTL-W1")?.existingHOA, "20'6\"", "the omitted cable must stay intact when its sibling ID changes");
-assert.equal(changedTelcoIdRows.find(row => row.wireId === "CTL-W2-NEW-ID")?.wireIndex, "2", "a unique Wire Index should reconnect the refreshed cable");
-assert.equal(changedTelcoIdResult.updateDiagnostics.ambiguousCommRowsPreserved, 1, "ambiguous same-owner rows should be reported as preserved");
+assert.equal(changedTelcoIdRows.find(row => row.wireId === "CTL-W2-NEW-ID")?.wireIndex, "2");
+assert.equal(changedTelcoIdResult.updateDiagnostics.ambiguousCommRowsPreserved, 2, "ambiguous same-owner rows should be reported as preserved");
 
 // An exact surviving sibling must prevent a same-size group from making a
 // guessed replacement match for a transferred cable that disappeared.
