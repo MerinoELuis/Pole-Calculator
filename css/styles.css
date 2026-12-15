@@ -850,7 +850,7 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 }
 
 .comm-match-dialog-wide {
-  width: min(1180px, 100%);
+  width: min(1416px, 100%);
   max-height: calc(100vh - 36px);
   display: flex;
   flex-direction: column;
@@ -859,6 +859,7 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 }
 
 .comm-match-dialog-wide .app-dialog-form {
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   overflow: auto;
 }
@@ -878,10 +879,11 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 }
 
 .comm-match-controls select {
-  min-width: min(420px, 70vw);
+  min-width: 0;
 }
 
 .comm-match-table-wrap {
+  container-type: inline-size;
   max-height: min(62vh, 650px);
   overflow: auto;
   border: 1px solid var(--line);
@@ -891,7 +893,8 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 .comm-match-table {
   width: 100%;
   min-width: 760px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
 }
 
@@ -903,10 +906,13 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
   vertical-align: middle;
 }
 
-.comm-match-table thead th {
+.comm-match-table thead {
   position: sticky;
   top: 0;
   z-index: 1;
+}
+
+.comm-match-table thead th {
   background: var(--panel, #111);
   color: var(--text);
   white-space: nowrap;
@@ -937,9 +943,13 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 }
 
 .comm-match-select {
+  display: block;
   width: 100%;
   min-width: 0;
-  max-width: none;
+  /* Keep the height visible at the right scroll limit, even on a phone. */
+  max-width: calc(100cqi - 20px);
+  margin-inline-start: auto;
+  text-overflow: ellipsis;
   text-align: center;
   text-align-last: center;
 }
@@ -3050,6 +3060,9 @@ tr.span-color-row:not(.warning-row) td:first-child {
   .app-dialog-backdrop {
     padding: 10px;
   }
+
+  /* Let the remote Match column fit inside a phone viewport when scrolled. */
+  .comm-match-table { min-width: 640px; }
 
   .app-dialog-form {
     padding: 14px;

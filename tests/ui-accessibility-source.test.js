@@ -100,8 +100,6 @@ assert.match(commPairingDialogSource, /cableParts\.length > 2 \? cableParts\.sli
 assert.match(commPairingDialogSource, /columnWidths\.map\(width => `<col style="width:\$\{width\}">`\)/,
   "the Match table should allocate the available width to its data columns");
 assert.doesNotMatch(commPairingDialogSource, /data-match-remote-hoa|<th>On pole<\/th>\$\{showRemoteMidspan/, "the matched endpoint's On-pole column should not duplicate the HOA already shown in each selector option");
-assert.match(commPairingDialogSource, /commPairingRowLabel\(remote\) \+ " · On pole " \+ \(remote\.existingHOA \|\| "—"\)/,
-  "remote On-pole height should remain visible in the cable selector options");
 assert.match(commPairingDialogSource, /data-match-span/, "the Match dialog should allow switching physical spans");
 assert.match(commPairingDialogSource, /spanRelationOf\(span\)/, "Match span selection should use the store's span-relation helper");
 assert.match(commPairingDialogSource, /\.filter\(span => span\.fromPole === poleId && !\/back\\s\*span\|backspan\/i\.test\(spanRelationOf\(span\)\)\)/,
@@ -113,6 +111,8 @@ assert.match(commPairingDialogSource, /renderCommPairingTable\(poleId, activeGro
 assert.doesNotMatch(commPairingDialogSource, /Calculations\.spanRelationOf/, "Match span selection must not call an unexposed calculation helper");
 assert.match(stylesSource, /\.mini-btn\.pole-header-match-btn\s*\{[^}]*background:\s*#15803d/s, "Match icon should use the requested green color");
 assert.match(stylesSource, /\.comm-match-dialog-wide\s*\{[^}]*place-self:\s*center/s, "Match Cables dialog should be centered in the viewport");
+assert.match(stylesSource, /\.comm-match-dialog-wide\s*\{[^}]*width:\s*min\(1416px,\s*100%\)/s, "Match Cables should grow 20% on wide screens without exceeding available width");
+assert.match(stylesSource, /\.comm-match-table thead\s*\{[^}]*position:\s*sticky/s, "the pole names and column labels should scroll as one header");
 assert.match(stylesSource, /\.comm-match-table\s*\{[^}]*table-layout:\s*fixed/s, "Match Cables columns should use a stable full-width layout");
 assert.match(stylesSource, /\.comm-match-select\s*\{[^}]*width:\s*100%/s, "Match cable selector should fill its column");
 assert.match(stylesSource, /\.comm-match-table\.has-local-midspan[\s\S]*?border-left:\s*1px solid var\(--line\)/s,

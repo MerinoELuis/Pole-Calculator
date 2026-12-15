@@ -116,7 +116,7 @@
           `<option value="">Do not pair</option>`,
           ...compatible.map(({ remote, remoteIndex }) => {
             const remoteMidspan = calculations().getCommMatchMidspanDisplay(remote);
-            const label = commPairingRowLabel(remote) + " · On pole " + (remote.existingHOA || "—")
+            const label = "On pole " + (remote.existingHOA || "—") + " · " + commPairingRowLabel(remote)
               + (remoteMidspan ? " · Midspan " + remoteMidspan : "");
             return `<option value="${remoteIndex}" ${String(remoteIndex) === selected ? "selected" : ""}>${escapeHtml(label)}</option>`;
           })

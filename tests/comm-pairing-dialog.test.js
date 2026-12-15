@@ -101,6 +101,8 @@ async function run() {
   assert.match(options.contentHtml, /Fore Span · P1 → P2/);
   assert.match(options.contentHtml, /Uniti · Telco &gt; 1&quot; Messenger/);
   assert.match(options.contentHtml, /Match cable/);
+  assert.match(options.contentHtml, /<option value="0"[^>]*>On pole 17&#039;4&quot; · Uniti · Telco &gt; 1&quot; Messenger · Midspan 16&#039;<\/option>/,
+    "each remote option must put its existing on-pole height before the owner and cable");
   assert.equal(remoteMidspan.textContent, remote.midspan, "changing a pairing should refresh the remote Midspan display");
   assert.deepEqual(JSON.parse(JSON.stringify(matches)), [{
     otherPoleId: "P2",
@@ -120,6 +122,13 @@ async function run() {
   });
   assert.equal(await noSpanDialog.open("P9"), null, "a pole without connected spans should not produce match data");
   assert.match(calls[1].contentHtml, /no connected spans yet/);
+
+  const noHeight = { ...remote, existingHOA: "", midspan: "", existingHOAChange: "18'" };
+  calculations.getCommPairingRows = () => ({ localRows: [local], remoteRows: [noHeight] });
+  calculations.getRemoteCommMatchResult = () => ({ status: "MATCHED", row: noHeight });
+  await dialog.open("P1");
+  assert.match(options.contentHtml, /<option value="0" selected>On pole — · Uniti · Telco &gt; 1&quot; Messenger<\/option>/,
+    "a missing existing height must not show the movement or the local height instead");
 
   console.log("Comm pairing dialog tests passed");
 }

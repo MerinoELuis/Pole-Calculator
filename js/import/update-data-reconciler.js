@@ -26,10 +26,20 @@
   }
 
   // Imported HOA and midspan values remain calculation inputs even when the
-  // user has not edited the row. Update Data must not delete those baselines
-  // merely because a later workbook omits the corresponding Span.Wire row.
+  // user has not edited the row. A real imported comm remains useful source
+  // data even when it has no HOA yet; an endpoint placeholder is not a cable.
   function spanCommHasCalculationData(row) {
+    if (!row || row.isEndpointPlaceholder) return false;
     return Boolean(
+      row.owner ||
+      row.ownerCanonical ||
+      row.ownerBase ||
+      row.rawOwner ||
+      row.wireId ||
+      row.wireIndex ||
+      row.size ||
+      row.construction ||
+      row.insulator ||
       row?.existingHOA ||
       row?.midspan ||
       row?.ocalcMS ||
@@ -47,11 +57,16 @@
       .toLowerCase();
   }
 
+  function commLogicalGroupKey(row, ownerCanonicalOf) {
+    return [row?.spanId || "", row?.poleId || "", normalizedCommOwner(ownerCanonicalOf(row))].join("__");
+  }
+
   // Excel updates can change Wire Id while describing the same physical comm.
-  // Match exact keys first, then reconcile by span, pole and owner so saved HOA
-  // movements are applied to the newly imported row instead of creating a stale
-  // duplicate beside it.
-  function findImportedCommMatch(spanComms, oldKey, oldRow, claimedKeys) {
+  // Match exact identities first, then use stable Wire Index. A complete
+  // same-owner/span group can be refreshed only when no exact sibling already
+  // accounts for one of the imported wires and cable attributes identify a
+  // unique pairing. Ambiguous wires are retained, never guessed away.
+  function findImportedCommMatch(spanComms, oldKey, oldRow, claimedKeys, oldGroupSizes, newGroupSizes, groupsWithExactMatches, ownerCanonicalOf) {
     if (spanComms[oldKey] && !claimedKeys.has(oldKey)) {
       return { key: oldKey, row: spanComms[oldKey], hadCandidates: true, matchType: "exact" };
     }
@@ -70,17 +85,52 @@
       normalizedCommOwner(ownerCanonicalOf(row)) === owner
     );
     const candidates = logicalCandidates.filter(([key]) => !claimedKeys.has(key));
-    if (!candidates.length) return { key: "", row: null, hadCandidates: logicalCandidates.length > 0, matchType: "" };
+    if (!candidates.length) {
+      return {
+        key: "",
+        row: null,
+        hadCandidates: logicalCandidates.length > 0,
+        matchType: logicalCandidates.length ? "claimed" : ""
+      };
+    }
 
-    candidates.sort(([, a], [, b]) => {
+    // A stable Wire Index can identify the same physical wire after its Wire
+    // ID changes. Otherwise, only use owner/span fallback when it is truly
+    // one old cable to one imported cable. Parallel Telcos often share owner,
+    // span, size, and even HOA; scoring those fields can silently swap or drop
+    // one cable when another was transferred out of the updated workbook.
+    if (oldRow.wireIndex) {
+      const sameWireIndex = candidates.filter(([, row]) => row.wireIndex && row.wireIndex === oldRow.wireIndex);
+      if (sameWireIndex.length === 1) {
+        return { key: sameWireIndex[0][0], row: sameWireIndex[0][1], hadCandidates: true, matchType: "logical" };
+      }
+      if (sameWireIndex.length > 1) {
+        return { key: "", row: null, hadCandidates: true, matchType: "ambiguous" };
+      }
+    }
+
+    const oldGroupSize = oldGroupSizes.get(commLogicalGroupKey(oldRow, ownerCanonicalOf)) || 1;
+    const groupKey = commLogicalGroupKey(oldRow, ownerCanonicalOf);
+    const newGroupSize = newGroupSizes.get(groupKey) || 0;
+    const unambiguousSingleCable = oldGroupSize === 1 && newGroupSize === 1 && candidates.length === 1;
+    const completeGroupRefresh = oldGroupSize === newGroupSize
+      && candidates.length > 0
+      && !groupsWithExactMatches.has(groupKey);
+    if (unambiguousSingleCable || completeGroupRefresh) {
       const score = row =>
-        (oldRow.wireId && row.wireId === oldRow.wireId ? 100 : 0) +
-        (oldRow.wireIndex && row.wireIndex === oldRow.wireIndex ? 40 : 0) +
         (oldRow.existingHOA && row.existingHOA === oldRow.existingHOA ? 20 : 0) +
-        (oldRow.size && row.size === oldRow.size ? 10 : 0);
-      return score(b) - score(a);
-    });
-    return { key: candidates[0][0], row: candidates[0][1], hadCandidates: true, matchType: "logical" };
+        (oldRow.size && row.size === oldRow.size ? 10 : 0) +
+        (oldRow.midspan && row.midspan === oldRow.midspan ? 40 : 0) +
+        (oldRow.construction && row.construction === oldRow.construction ? 15 : 0) +
+        (oldRow.insulator && row.insulator === oldRow.insulator ? 5 : 0);
+      candidates.sort(([, a], [, b]) => score(b) - score(a));
+      const bestScore = score(candidates[0][1]);
+      const nextScore = candidates.length > 1 ? score(candidates[1][1]) : -1;
+      if (unambiguousSingleCable || bestScore > nextScore) {
+        return { key: candidates[0][0], row: candidates[0][1], hadCandidates: true, matchType: "logical" };
+      }
+    }
+    return { key: "", row: null, hadCandidates: true, matchType: "ambiguous" };
   }
 
   function mergeCommUserWork(importedRow, oldRow) {
@@ -638,6 +688,7 @@
       exactCommMatches: 0,
       logicalCommMatches: 0,
       staleDuplicateCommsDiscarded: 0,
+      ambiguousCommRowsPreserved: 0,
       endpointPlaceholdersDiscarded: 0,
       unmatchedUserCommsPreserved: 0,
       baselineCommRowsPreserved: 0,
@@ -695,14 +746,20 @@
       spanId: String(row?.spanId || ""),
       poleId: String(row?.poleId || ""),
       ownerCanonical: String(S.getOwnerCanonical(row) || row?.ownerCanonical || row?.ownerBase || row?.owner || ""),
-      wireId: String(row?.wireId || "")
+      wireId: String(row?.wireId || ""),
+      wireIndex: String(row?.wireIndex || "")
     });
-    const commIdentityKey = identity => [
-      String(identity.spanId || ""),
-      String(identity.poleId || ""),
-      normalizedCommOwner(identity.ownerCanonical),
-      String(identity.wireId || "")
-    ].join("__");
+    const commIdentityKey = identity => {
+      const physicalWireId = identity.wireId
+        ? `wire:${identity.wireId}`
+        : identity.wireIndex ? `index:${identity.wireIndex}` : "";
+      return [
+        String(identity.spanId || ""),
+        String(identity.poleId || ""),
+        normalizedCommOwner(identity.ownerCanonical),
+        physicalWireId
+      ].join("__");
+    };
     const previousCommRows = Object.values(previous.spanComms || {}).map(oldRowSource => ({
         ...oldRowSource,
         poleId: remapPoleId(oldRowSource.poleId, poleAliases),
@@ -711,14 +768,67 @@
           ? { ...oldRowSource.manualRemoteMatch, poleId: remapPoleId(oldRowSource.manualRemoteMatch.poleId, poleAliases) }
           : null
       }));
-    // Several old Collection revisions can leave duplicate endpoint rows
-    // under suffix variants of the same pole ID. After alias remapping those
-    // rows share one identity; let the row with operator work claim the new
-    // imported cable first so its HOA movement is not discarded as stale.
-    previousCommRows.sort((a, b) => Number(spanCommHasUserWork(b)) - Number(spanCommHasUserWork(a)));
+    const oldCommGroupMembers = new Map();
+    previousCommRows.forEach((row, index) => {
+      const groupKey = commLogicalGroupKey(row, ownerCanonicalOf);
+      if (!oldCommGroupMembers.has(groupKey)) oldCommGroupMembers.set(groupKey, new Set());
+      const identity = row.wireId
+        ? `wire:${row.wireId}`
+        : row.wireIndex ? `index:${row.wireIndex}` : `row:${index}`;
+      oldCommGroupMembers.get(groupKey).add(identity);
+    });
+    const oldCommGroupSizes = new Map(Array.from(oldCommGroupMembers, ([key, members]) => [key, members.size]));
+    const newCommGroupSizes = new Map();
+    Object.values(merged.spanComms || {}).forEach(row => {
+      const groupKey = commLogicalGroupKey(row, ownerCanonicalOf);
+      newCommGroupSizes.set(groupKey, (newCommGroupSizes.get(groupKey) || 0) + 1);
+    });
+    const importedCommKeyFor = row => S.keyForSpanComm(
+      row.spanId,
+      row.poleId,
+      ownerCanonicalOf(row),
+      row.wireId || ""
+    );
+    const groupsWithExactMatches = new Set();
+    previousCommRows.forEach(row => {
+      if (merged.spanComms[importedCommKeyFor(row)]) {
+        groupsWithExactMatches.add(commLogicalGroupKey(row, ownerCanonicalOf));
+      }
+    });
+    // Match rows with the same imported Wire ID before considering any
+    // logical fallback. This prevents a transferred row that is now absent
+    // from claiming a sibling Telco's remaining imported row.
+    previousCommRows.sort((a, b) => {
+      const aExact = Boolean(merged.spanComms[importedCommKeyFor(a)]);
+      const bExact = Boolean(merged.spanComms[importedCommKeyFor(b)]);
+      if (aExact !== bExact) return Number(bExact) - Number(aExact);
+      return Number(spanCommHasUserWork(b)) - Number(spanCommHasUserWork(a));
+    });
+    const processedOldCommIdentities = new Set();
     previousCommRows.forEach(oldRow => {
-      const key = S.keyForSpanComm(oldRow.spanId, oldRow.poleId, oldRow.owner, oldRow.wireId || "");
-      const match = findImportedCommMatch(merged.spanComms || {}, key, oldRow, claimedImportedCommKeys);
+      const identity = commIdentity(oldRow);
+      const identityKey = commIdentityKey(identity);
+      const hasStableWireIdentity = Boolean(identity.wireId || identity.wireIndex);
+      if (hasStableWireIdentity && processedOldCommIdentities.has(identityKey)) {
+        // Canonical pole-ID remapping can expose the same imported wire more
+        // than once from old Collection revisions. Only these confirmed same-
+        // wire duplicates are safe to collapse.
+        reconciliation.staleDuplicateCommsDiscarded += 1;
+        return;
+      }
+      if (hasStableWireIdentity) processedOldCommIdentities.add(identityKey);
+
+      const key = importedCommKeyFor(oldRow);
+      const match = findImportedCommMatch(
+        merged.spanComms || {},
+        key,
+        oldRow,
+        claimedImportedCommKeys,
+        oldCommGroupSizes,
+        newCommGroupSizes,
+        groupsWithExactMatches,
+        ownerCanonicalOf
+      );
       if (match.row) {
         if (match.matchType === "exact") reconciliation.exactCommMatches += 1;
         else reconciliation.logicalCommMatches += 1;
@@ -730,13 +840,7 @@
         reconciledCommIdentities.set(commIdentityKey(commIdentity(oldRow)), commIdentity(merged.spanComms[match.key]));
         return;
       }
-      // A second old row with the same logical identity is stale data, not a
-      // separate cable. Truly unmatched rows are retained so Update Data does
-      // not silently delete a previously imported cable.
-      if (match.hadCandidates && !String(oldRow.wireId || "").startsWith("manual-")) {
-        reconciliation.staleDuplicateCommsDiscarded += 1;
-        return;
-      }
+      if (match.matchType === "ambiguous") reconciliation.ambiguousCommRowsPreserved += 1;
       const hasUserWork = spanCommHasUserWork(oldRow);
       const hasCalculationData = spanCommHasCalculationData(oldRow);
       if (!hasUserWork && !hasCalculationData) return;

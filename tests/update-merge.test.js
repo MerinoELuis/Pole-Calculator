@@ -307,7 +307,7 @@ copiedCommPrevious.spanComms = {
 };
 const copiedCommImport = JSON.parse(JSON.stringify(imported));
 copiedCommImport.spanComms = {
-  REFRESHED_TELCO: { spanId: "S1", poleId: "P1", owner: "CTL", ownerBase: "CTL", wireId: "WIRE-CTL", existingHOA: "20'2\"", midspan: "16'1\"", size: "0.5in Telco" }
+  [sandbox.window.AppStore.keyForSpanComm("S1", "P1", "CTL", "WIRE-CTL")]: { spanId: "S1", poleId: "P1", owner: "CTL", ownerBase: "CTL", wireId: "WIRE-CTL", existingHOA: "20'2\"", midspan: "16'1\"", size: "0.5in Telco" }
 };
 const copiedCommResult = merge(copiedCommPrevious, copiedCommImport);
 const copiedCommRows = Object.values(copiedCommResult.spanComms);
@@ -315,6 +315,65 @@ assert.equal(copiedCommRows.length, 2, "Update Data must retain both the refresh
 assert.equal(copiedCommRows.find(row => row.wireId === "WIRE-CTL")?.existingHOA, "20'2\"", "the imported source cable must keep its own refreshed row");
 assert.equal(copiedCommRows.find(row => row.wireId === "manual-copy-test")?.existingHOA, "18'6\"", "the manual copy must retain its separate height");
 assert.equal(copiedCommResult.updateDiagnostics.staleDuplicateCommsDiscarded, 0, "a manual copy must not be counted as a stale imported duplicate");
+
+// If a later workbook contains one of two same-owner Telcos, it updates only
+// that cable; the transferred Telco omitted from the workbook remains saved.
+const twoTelcoPrevious = JSON.parse(JSON.stringify(previous));
+twoTelcoPrevious.spanComms = {
+  TRANSFERRED_TELCO: { spanId: "S1", poleId: "P1", owner: "Century Link", ownerBase: "Century Link", wireId: "CTL-W1", wireIndex: "1", existingHOA: "20'6\"", midspan: "17'4\"", size: "0.5in Telco", transferToNewPole: true },
+  EXISTING_TELCO: { spanId: "S1", poleId: "P1", owner: "Century Link", ownerBase: "Century Link", wireId: "CTL-W2", wireIndex: "2", existingHOA: "19'8\"", midspan: "16'6\"", size: "0.5in Telco" }
+};
+const oneTelcoUpdate = JSON.parse(JSON.stringify(imported));
+oneTelcoUpdate.spanComms = {
+  [sandbox.window.AppStore.keyForSpanComm("S1", "P1", "Century Link", "CTL-W2")]: { spanId: "S1", poleId: "P1", owner: "Century Link", ownerBase: "Century Link", wireId: "CTL-W2", wireIndex: "2", existingHOA: "19'10\"", midspan: "16'8\"", size: "0.5in Telco" }
+};
+const twoTelcoResult = merge(twoTelcoPrevious, oneTelcoUpdate);
+const twoTelcoRows = Object.values(twoTelcoResult.spanComms);
+assert.equal(twoTelcoRows.length, 2, "Update Data must retain the transferred Telco omitted from the newer Excel");
+assert.equal(twoTelcoRows.find(row => row.wireId === "CTL-W1")?.existingHOA, "20'6\"", "the omitted transferred Telco must keep its old HOA");
+assert.equal(twoTelcoRows.find(row => row.wireId === "CTL-W1")?.transferToNewPole, true, "the omitted transfer instruction must remain with its cable");
+assert.equal(twoTelcoRows.find(row => row.wireId === "CTL-W2")?.existingHOA, "19'10\"", "the Telco still present in Excel must refresh normally");
+assert.equal(twoTelcoResult.updateDiagnostics.staleDuplicateCommsDiscarded, 0, "a different same-owner cable must not be discarded as a duplicate");
+
+// A Wire ID change is matched only by a unique stable Wire Index in a
+// multi-cable group; an ambiguous sibling must not consume that import.
+const changedTelcoIdUpdate = JSON.parse(JSON.stringify(oneTelcoUpdate));
+const refreshedTelco = Object.values(oneTelcoUpdate.spanComms)[0];
+const refreshedTelcoWithNewId = { ...refreshedTelco, wireId: "CTL-W2-NEW-ID" };
+changedTelcoIdUpdate.spanComms = {
+  [sandbox.window.AppStore.keyForSpanComm("S1", "P1", "Century Link", "CTL-W2-NEW-ID")]: refreshedTelcoWithNewId
+};
+const changedTelcoIdResult = merge(twoTelcoPrevious, changedTelcoIdUpdate);
+const changedTelcoIdRows = Object.values(changedTelcoIdResult.spanComms);
+assert.equal(changedTelcoIdRows.length, 2, "an ambiguous same-owner import must not replace an omitted Telco");
+assert.equal(changedTelcoIdRows.find(row => row.wireId === "CTL-W1")?.existingHOA, "20'6\"", "the omitted cable must stay intact when its sibling ID changes");
+assert.equal(changedTelcoIdRows.find(row => row.wireId === "CTL-W2-NEW-ID")?.wireIndex, "2", "a unique Wire Index should reconnect the refreshed cable");
+assert.equal(changedTelcoIdResult.updateDiagnostics.ambiguousCommRowsPreserved, 1, "ambiguous same-owner rows should be reported as preserved");
+
+// An exact surviving sibling must prevent a same-size group from making a
+// guessed replacement match for a transferred cable that disappeared.
+const replacementTelcoUpdate = JSON.parse(JSON.stringify(oneTelcoUpdate));
+const exactSurvivingTelco = Object.values(oneTelcoUpdate.spanComms)[0];
+const newlyImportedTelco = { ...exactSurvivingTelco, wireId: "CTL-W3", wireIndex: "3", existingHOA: "20'6\"", midspan: "17'4\"" };
+replacementTelcoUpdate.spanComms = {
+  [sandbox.window.AppStore.keyForSpanComm("S1", "P1", "Century Link", "CTL-W2")]: exactSurvivingTelco,
+  [sandbox.window.AppStore.keyForSpanComm("S1", "P1", "Century Link", "CTL-W3")]: newlyImportedTelco
+};
+const replacementTelcoResult = merge(twoTelcoPrevious, replacementTelcoUpdate);
+const replacementTelcoRows = Object.values(replacementTelcoResult.spanComms);
+assert.equal(replacementTelcoRows.length, 3, "a newly imported sibling must not replace an omitted old Telco when identity is ambiguous");
+assert.equal(replacementTelcoRows.find(row => row.wireId === "CTL-W1")?.transferToNewPole, true, "the transfer action must remain on the omitted original Telco");
+assert.equal(replacementTelcoRows.find(row => row.wireId === "CTL-W3")?.transferToNewPole, undefined, "a new Telco must not inherit another cable's transfer action");
+
+// If both Telcos are absent from a later workbook, both baselines remain.
+const noTelcosUpdate = JSON.parse(JSON.stringify(oneTelcoUpdate));
+noTelcosUpdate.spanComms = {};
+assert.equal(Object.keys(merge(twoTelcoPrevious, noTelcosUpdate).spanComms).length, 2, "omitting all Telco rows from the update must preserve both prior cables");
+const sparseTelcoPrevious = JSON.parse(JSON.stringify(previous));
+sparseTelcoPrevious.spanComms = {
+  TELCO_WITHOUT_HEIGHTS: { spanId: "S1", poleId: "P1", owner: "Century Link", ownerBase: "Century Link", wireId: "CTL-NO-HOA", size: "Telco" }
+};
+assert.equal(Object.keys(merge(sparseTelcoPrevious, noTelcosUpdate).spanComms).length, 1, "an omitted Telco with owner/type/ID but no height must still be retained");
 
 const renamedPrevious = JSON.parse(JSON.stringify(previous));
 renamedPrevious.poleIdAliases = { P1: "P1-RENAMED" };
