@@ -60,8 +60,8 @@ The `PLA Existing` and `Fiber` tabs are visible only for INTEC. `PLA Existing` a
 `AutoExisting` is a separate export from `AutoProposed`; each loading record is attached to a pole and its `Year Installed`.
 
 - Before 2018: use `NESC 23 Ext Wind (250C) Grade C (<= 100 mph)` at 90 mph.
-- 2018 or later: use the job-wide `Loading Principal` setting, which defaults to `NESC Medium (250B) Grade C` and may be switched once for the whole job to Light. Medium adds both the >100 mph 250C case and the 250D Ext Wind & Ice case; Light adds only the >100 mph 250C case.
-- The >100 mph 250C case requires a pole-specific user-entered wind speed strictly greater than 100 mph.
+- 2018 or later: use the job-wide `Loading Principal` setting, which defaults to `NESC Medium (250B) Grade C` and may be switched once for the whole job to Light. Medium adds both 250C and the 250D Ext Wind & Ice case; Light adds only 250C.
+- For 2018+, use the positive wind speed entered per pole: 250C Grade C <=100 mph through 100 inclusive, otherwise >100 mph.
 - The 250D case is explicitly Grade C with 30 mph wind and 0.25-inch radial ice. Do not substitute the available Grade B preset.
 - The Medium/Light principal is global to the job; year and wind speed remain associated with each pole.
 

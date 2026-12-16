@@ -78,8 +78,23 @@ assert.equal(lightPole.loadings[1].caseId, "NESC_23_EXT_WIND_250C_GRADE_C_GT_100
 state.poles.P3.metadata.plaExisting.yearInstalled = "2016";
 assert.equal(api.getYearInfo(state, "P3").year, 2016, "a year entered in PLA Existing is used when Excel is blank");
 assert.equal(api.inspect(state).canExport, true, "all known pole years and modern wind data allow export");
-state.poles.P2.metadata.plaExisting.windSpeedMph = "100";
-assert.equal(api.inspect(state).canExport, false, "the modern wind case requires a speed strictly greater than 100 mph");
+for (const speed of ["", "0", "-5", "invalid"]) {
+  state.poles.P2.metadata.plaExisting.windSpeedMph = speed;
+  assert.equal(api.inspect(state).canExport, false);
+}
+for (const profile of ["MEDIUM", "LIGHT"]) {
+  state.settings.plaExistingLoadingProfile = profile;
+  for (const speed of [95, 100, 100.5]) {
+    state.poles.P2.metadata.plaExisting.windSpeedMph = String(speed);
+    const checked = api.inspect(state);
+    assert.equal(checked.canExport, true);
+    const cases = checked.payload.poles.find(pole => pole.id === "P2").loadings;
+    assert.equal(cases.length, profile === "MEDIUM" ? 3 : 2);
+    assert.equal(cases[1].caseId, speed <= 100 ? oldPole.loadings[0].caseId : lightPole.loadings[1].caseId);
+    assert.equal(cases[1].role, "ADDITIONAL");
+    assert.equal(cases[1].windSpeedMph, speed);
+  }
+}
 state.poles.P2.metadata.plaExisting.windSpeedMph = "120";
 state.settings.projectProfile = "OLSSON_OPPD";
 assert.equal(api.inspect(state).canExport, false, "AutoExisting is INTEC-only");
@@ -101,7 +116,9 @@ const renderer = window.PlaExistingRenderer.create({
   escapeHtml: value => String(value ?? "").replace(/[&<>\"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[char]),
   wireEditableEvents() {}
 });
+state.poles.P2.metadata.plaExisting.windSpeedMph = "95";
 renderer.render();
+assert.match(results.innerHTML, /&lt;= 100 mph\) · 95 mph/);
 assert.match(results.innerHTML, /YEAR INSTALLED/);
 assert.match(results.innerHTML, /data-field="yearInstalled"/, "the operator can fill missing year in PLA Existing");
 assert.match(results.innerHTML, /pole-class-year-warning-icon/, "2018+ warning icon is shown in the new loading table");

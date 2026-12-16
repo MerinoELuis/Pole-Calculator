@@ -20,13 +20,12 @@
       windPressurePsf: 9,
       radialIceInches: 0
     },
-    PRE_2018: {
+    EXT_WIND_LE_100: {
       caseId: "NESC_23_EXT_WIND_250C_GRADE_C_LE_100_MPH",
       name: "NESC 23 Ext Wind (250C) Grade C (<= 100 mph)",
       rule: "250C",
       grade: "C",
-      role: "BASE",
-      windSpeedMph: 90,
+      role: "ADDITIONAL",
       radialIceInches: 0
     },
     EXT_WIND: {
@@ -157,7 +156,7 @@
         yearInputValue: String(yearInfo.year),
         loadingProfile: "PRE_2018",
         windSpeedMphInput: "",
-        loadings: [loadCase(CASES.PRE_2018)],
+        loadings: [loadCase(CASES.EXT_WIND_LE_100, { role: "BASE", windSpeedMph: 90 })],
         status: "READY"
       };
     }
@@ -165,9 +164,12 @@
     const loadingProfile = loadingPrincipal(state);
     const rawWindSpeed = text(settings.windSpeedMph);
     const parsedWindSpeed = rawWindSpeed ? Number(rawWindSpeed) : NaN;
-    const validWindSpeed = Number.isFinite(parsedWindSpeed) && parsedWindSpeed > 100;
+    const validWindSpeed = Number.isFinite(parsedWindSpeed) && parsedWindSpeed > 0;
     const loadings = [loadCase(loadingProfile === "LIGHT" ? CASES.LIGHT : CASES.MEDIUM)];
-    if (validWindSpeed) loadings.push(loadCase(CASES.EXT_WIND, { windSpeedMph: parsedWindSpeed }));
+    if (validWindSpeed) {
+      const windCase = parsedWindSpeed <= 100 ? CASES.EXT_WIND_LE_100 : CASES.EXT_WIND;
+      loadings.push(loadCase(windCase, { windSpeedMph: parsedWindSpeed }));
+    }
     if (loadingProfile === "MEDIUM") loadings.push(loadCase(CASES.EXT_WIND_ICE));
     return {
       id: pole.poleId,
@@ -191,7 +193,7 @@
     if (profile !== "INTEC") reason = "AutoExisting is available only for INTEC.";
     else if (!plans.length) reason = "Import existing pole data before exporting AutoExisting.";
     else if (missingYearPoleIds.length) reason = `Enter Year Installed for: ${missingYearPoleIds.join(", ")}.`;
-    else if (missingWindPoleIds.length) reason = `Enter a wind speed greater than 100 mph for: ${missingWindPoleIds.join(", ")}.`;
+    else if (missingWindPoleIds.length) reason = `Enter a wind speed above 0 mph for: ${missingWindPoleIds.join(", ")}.`;
     else if (!readyPoleCount) reason = "No poles are ready for AutoExisting export.";
 
     return {

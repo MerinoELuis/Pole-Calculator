@@ -11,18 +11,17 @@
     function caseLabel(loadCase) {
       if (loadCase.caseId === "NESC_MEDIUM_250B_GRADE_C") return `${escapeHtml(loadCase.name)} · 4 psf / 0.25" ice`;
       if (loadCase.caseId === "NESC_23_LIGHT_250B_GRADE_C") return escapeHtml(loadCase.name);
-      if (loadCase.caseId === "NESC_23_EXT_WIND_250C_GRADE_C_LE_100_MPH") return `${escapeHtml(loadCase.name)} · 90 mph`;
       if (loadCase.caseId === "NESC_23_EXT_WIND_ICE_250D_GRADE_C") return `${escapeHtml(loadCase.name)} · 30 mph / 0.25" ice`;
       return loadCase.windSpeedMph
         ? `${escapeHtml(loadCase.name)} · ${escapeHtml(loadCase.windSpeedMph)} mph`
-        : `${escapeHtml(loadCase.name)} · enter wind >100 mph`;
+        : `${escapeHtml(loadCase.name)} · enter wind speed`;
     }
 
     function renderLoadingList(plan) {
       if (plan.status === "YEAR_REQUIRED") return '<span class="pla-existing-empty">No loading selected until the year is known.</span>';
       const isModernPole = plan.yearInstalled >= 2018;
       const loadCases = plan.loadings.filter(loadCase => !isModernPole || loadCase.role === "ADDITIONAL");
-      if (plan.status === "WIND_SPEED_REQUIRED") loadCases.unshift(global.AutoExistingExport.CASES.EXT_WIND);
+      if (plan.status === "WIND_SPEED_REQUIRED") loadCases.unshift({ name: "NESC 23 Ext Wind (250C) Grade C" });
       return `<ul class="pla-existing-load-list">${loadCases.map(loadCase => `<li>${caseLabel(loadCase)}</li>`).join("")}</ul>`;
     }
 
@@ -62,19 +61,19 @@
           </select></label>
         </div>
         <div class="table-wrap pla-existing-table-wrap"><table class="pla-existing-table">
-        <thead><tr><th>POLE</th><th>YEAR INSTALLED</th><th>WIND SPEED (&gt;100 MPH)</th><th>LOADINGS</th><th>STATUS</th></tr></thead>
+        <thead><tr><th>POLE</th><th>YEAR INSTALLED</th><th>WIND SPEED (MPH)</th><th>LOADINGS</th><th>STATUS</th></tr></thead>
         <tbody>${result.plans.map(plan => {
           const isModern = plan.yearInstalled !== null && plan.yearInstalled >= 2018;
           const yearHtml = plan.yearInstalled === null
             ? `<input class="input pla-existing-year-input" type="number" min="1800" max="2100" step="1" inputmode="numeric" data-scope="plaExisting" data-pole="${escapeHtml(plan.id)}" data-field="yearInstalled" value="${escapeHtml(plan.yearInputValue)}" placeholder="Enter year" aria-label="Year Installed for ${escapeHtml(plan.id)}">`
             : `<span class="pla-existing-year-value">${isModern ? WARNING_ICON : ""}<span>${escapeHtml(plan.yearInstalled)}</span></span>`;
           const windHtml = isModern
-            ? `<label class="pla-existing-wind-field"><input class="input" type="number" min="101" step="1" inputmode="decimal" data-scope="plaExisting" data-pole="${escapeHtml(plan.id)}" data-field="windSpeedMph" value="${escapeHtml(plan.windSpeedMphInput)}" placeholder="&gt;100" aria-label="Wind speed in mph for ${escapeHtml(plan.id)}"><span>mph</span></label>`
+            ? `<label class="pla-existing-wind-field"><input class="input" type="number" min="0" step="any" inputmode="decimal" data-scope="plaExisting" data-pole="${escapeHtml(plan.id)}" data-field="windSpeedMph" value="${escapeHtml(plan.windSpeedMphInput)}" placeholder="Speed" aria-label="Wind speed in mph for ${escapeHtml(plan.id)}"><span>mph</span></label>`
             : '<span class="pla-existing-empty">—</span>';
           const status = plan.status === "YEAR_REQUIRED"
             ? '<span class="badge warning">Year required</span>'
             : plan.status === "WIND_SPEED_REQUIRED"
-              ? '<span class="badge warning">Enter &gt;100 mph</span>'
+              ? '<span class="badge warning">Enter wind speed</span>'
               : '<span class="badge changed">Ready</span>';
           return `<tr data-pla-existing-pole="${escapeHtml(plan.id)}">
             <td><strong>${escapeHtml(plan.id)}</strong></td>

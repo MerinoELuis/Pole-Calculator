@@ -198,8 +198,8 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 5. A missing year selects no loading and can be entered per pole; export remains blocked while any Collection pole year is missing.
 6. Pre-2018 uses 250C Grade C at 90 mph.
 7. 2018+ uses one job-wide Loading Principal selector, default Medium, with Light applying to every 2018+ Collection pole.
-8. Medium adds the >100 mph 250C case and Grade C 250D at 30 mph / 0.25-inch ice; Light adds only the >100 mph case.
-9. A >100 mph case requires a pole-specific wind speed strictly above 100 mph.
+8. Medium adds 250C and Grade C 250D at 30 mph / 0.25-inch ice; Light adds only 250C.
+9. Check 95 and 100 mph select 250C <=100, 100.5 selects >100, and each retains the input. Reject blank or nonpositive speeds.
 10. AutoExisting carries year and loading cases on each pole and downloads separately from AutoProposed.
 11. Update Data preserves the job-wide principal loading and manually entered per-pole year/wind speed.
 
