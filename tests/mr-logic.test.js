@@ -733,7 +733,7 @@ sandbox.window.MRLogic.generateMRForPole("P1");
 const midAmTransferText = state.mr.find(item => item.poleId === "P1")?.text || "";
 assert.doesNotMatch(midAmTransferText, /Transfer CATV|Transfer CTL/i, "MidAm transfer rows must not generate Transfer MR");
 
-// One violated imported anchor is enough to add one universal pole-level MR,
+// One violated power anchor is enough to add one pole-level MR,
 // regardless of how many Anchor rows exist; it must remain first in the block.
 state.settings = { projectProfile: "OLSSON_OPPD", mrTemplate: "OLSSON_OPPD", proposedOwner: "Wecom", mrCase: "LOWER" };
 state.poles.P4 = {
@@ -741,25 +741,29 @@ state.poles.P4 = {
   redTagActive: true,
   metadata: {
     anchors: [
-      { groundlineViolation: false },
-      { groundlineViolation: true },
-      { groundlineViolation: true },
-      { groundlineViolation: false },
-      { groundlineViolation: false }
+      { owner: "UTILITY > APS", groundlineViolation: false },
+      { owner: "UTILITY > APS (Joint use)", groundlineViolation: true },
+      { owner: "POWER > APS", groundlineViolation: true },
+      { owner: "COMMUNICATION > Century Link", groundlineViolation: true },
+      { groundlineViolation: true }
     ]
   }
 };
 sandbox.window.MRLogic.generateMRForPole("P4");
 const anchorViolationText = state.mr.find(item => item.poleId === "P4").text;
-assert.equal(anchorViolationText.split("\n")[0], "APS replacing the anchor due to it being set improperly.", "a Yes on any anchor must put the exact APS instruction first");
+assert.equal(anchorViolationText.split("\n")[0], "APS replacing the anchor due to it being set improperly.", "a Yes on a power anchor must put the exact APS instruction first");
 assert.equal(anchorViolationText.split("\n").filter(line => /APS replacing the anchor/i.test(line)).length, 1, "multiple violated anchors must still produce only one pole-level instruction");
 assert.match(anchorViolationText.split("\n")[1], /^RED TAG PRESENT/, "the groundline anchor instruction must precede other pole MR");
+
+state.poles.P4.metadata.anchors.splice(1, 2);
+sandbox.window.MRLogic.generateMRForPole("P4");
+assert.doesNotMatch(state.mr.find(item => item.poleId === "P4").text, /APS replacing the anchor/i, "a compliant power anchor cannot trigger replacement for a comm or unknown owner violation");
 
 state.poles.P4.metadata.anchors.forEach(anchor => { anchor.groundlineViolation = false; });
 sandbox.window.MRLogic.generateMRForPole("P4");
 assert.doesNotMatch(state.mr.find(item => item.poleId === "P4").text, /APS replacing the anchor/i, "no Yes groundline toggles means no anchor replacement MR");
 
-state.poles.P5 = { poleId: "P5", pcoActive: true, metadata: { anchors: [{ groundlineViolation: "Yes" }] } };
+state.poles.P5 = { poleId: "P5", pcoActive: true, metadata: { anchors: [{ owner: "UTILITY > APS", groundlineViolation: "Yes" }] } };
 sandbox.window.MRLogic.generateMRForPole("P5");
 assert.match(state.mr.find(item => item.poleId === "P5").text, /^APS replacing the anchor due to it being set improperly\./, "the anchor instruction must also lead PCO pole MR");
 
@@ -768,7 +772,7 @@ state.poles.P6 = {
   poleId: "P6",
   ugActive: true,
   ugMRText: "Unable to attach due to damaged pole.\nReplace pole as required.",
-  metadata: { anchors: [{ groundlineViolation: true }] }
+  metadata: { anchors: [{ owner: "UTILITY > APS", groundlineViolation: true }] }
 };
 sandbox.window.MRLogic.generateMRForPole("P6");
 const ugViolationText = state.mr.find(item => item.poleId === "P6").text;

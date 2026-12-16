@@ -31,10 +31,11 @@
   }
 
   function hasAnchorGroundlineViolation(pole) {
-    return (Array.isArray(pole?.metadata?.anchors) ? pole.metadata.anchors : []).some(anchor => (
-      anchor?.groundlineViolation === true
-      || /^(?:yes|true|1)$/i.test(String(anchor?.groundlineViolation ?? "").trim())
-    ));
+    return (Array.isArray(pole?.metadata?.anchors) ? pole.metadata.anchors : []).some(anchor => {
+      const owner = String(anchor?.owner ?? "").trim();
+      if (!/^(?:utility|power)(?:\s*>|$)|^APS(?:\s*\(joint use\))?$/i.test(owner)) return false;
+      return /^(?:yes|true|1)$/i.test(String(anchor.groundlineViolation ?? "").trim());
+    });
   }
 
   function generateAnchorGroundlineViolationMR(pole) {
