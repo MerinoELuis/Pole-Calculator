@@ -1339,7 +1339,51 @@
     return removed;
   }
 
+  // Scoped to a synchronous pass. Keep keys, not row references: derived
+  // values replace records while the physical connections stay unchanged.
+  let relations = null;
+  function withRelations(run) {
+    if (relations) return run();
+    relations = new Map();
+    try { return run(); } finally { relations = null; }
+  }
+
+  function physicalKey(span) {
+    return JSON.stringify([span?.fromPole, span?.toPole].filter(Boolean).sort());
+  }
+
+  function getPhysicalSpanComms(span) {
+    if (!span) return [];
+    if (!relations) {
+      const ids = new Set(getConnectedSpans(span.fromPole)
+        .filter(candidate => physicalKey(candidate) === physicalKey(span))
+        .map(candidate => candidate.spanId));
+      return Object.values(state.spanComms).filter(row => ids.has(row.spanId));
+    }
+    return related("spanComms", "physical", physicalKey(span));
+  }
+
+  function related(table, field, id, includeKey = false) {
+    const rows = state[table];
+    const name = table + ":" + field;
+    if (!relations.has(name)) {
+      const index = new Map();
+      for (const [key, row] of Object.entries(rows)) {
+        const ids = field === "endpoints" ? new Set([row.fromPole, row.toPole])
+          : field === "physical" ? [physicalKey(state.spans[row.spanId])] : [row[field]];
+        for (const value of ids) {
+          if (!index.has(value)) index.set(value, []);
+          index.get(value).push(key);
+        }
+      }
+      relations.set(name, index);
+    }
+    const keys = relations.get(name).get(id) || [];
+    return keys.filter(key => rows[key]).map(key => includeKey ? { ...rows[key], key } : rows[key]);
+  }
+
   function getConnectedSpans(poleId) {
+    if (relations) return related("spans", "endpoints", poleId);
     return Object.values(state.spans).filter(span => span.fromPole === poleId || span.toPole === poleId);
   }
 
@@ -1351,28 +1395,34 @@
   }
 
   function getSpanSidesForPole(poleId) {
+    if (relations) return related("spanSides", "poleId", poleId);
     return Object.values(state.spanSides).filter(side => side.poleId === poleId);
   }
 
   function getSpanSidesForSpan(spanId) {
+    if (relations) return related("spanSides", "spanId", spanId);
     return Object.values(state.spanSides).filter(side => side.spanId === spanId);
   }
 
   function getSpanCommsForPole(poleId) {
+    if (relations) return related("spanComms", "poleId", poleId);
     return Object.values(state.spanComms).filter(sc => sc.poleId === poleId);
   }
 
   function getSpanCommsForSpan(spanId) {
+    if (relations) return related("spanComms", "spanId", spanId);
     return Object.values(state.spanComms).filter(sc => sc.spanId === spanId);
   }
 
   function getSpanPowerForPole(poleId) {
+    if (relations) return related("spanPower", "poleId", poleId, true);
     return Object.entries(state.spanPower)
       .filter(([, row]) => row.poleId === poleId)
       .map(([key, row]) => ({ ...row, key }));
   }
 
   function getSpanPowerForSpan(spanId) {
+    if (relations) return related("spanPower", "spanId", spanId);
     return Object.values(state.spanPower).filter(row => row.spanId === spanId);
   }
 
@@ -1905,6 +1955,8 @@
     removePole,
     addSpanPower,
     removeSpanPower,
+    withRelations,
+    getPhysicalSpanComms,
     getConnectedSpans,
     hasProposedSpanForPolePair,
     getOtherPoleId,

@@ -1,6 +1,6 @@
 {
   "name": "pole-span-mr-calculator",
-  "version": "1.8.285",
+  "version": "1.8.286",
   "private": true,
   "description": "Dependency-free test tooling for the static Pole Span MR Calculator.",
   "scripts": {

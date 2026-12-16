@@ -404,7 +404,7 @@
     // the current Fore row. REF handling remains the responsibility of
     // getMidspanInchesForComm().
     const rows = poleId
-      ? Object.values(S().getState().spanComms || {}).filter(sc => {
+      ? physicalCommCandidates(targetSpan).filter(sc => {
           const commSpan = S().getSpan(sc.spanId);
           return sc.spanId === spanId || samePhysicalSpan(commSpan, targetSpan);
         })
@@ -418,10 +418,14 @@
     return Array.from(new Set(values));
   }
 
+  function physicalCommCandidates(span) {
+    return S().getPhysicalSpanComms?.(span) || Object.values(S().getState().spanComms || {});
+  }
+
   function hasActiveCommMovementOnSpan(spanId) {
     const targetSpan = S().getSpan(spanId);
     if (!targetSpan) return false;
-    return Object.values(S().getState().spanComms || {}).some(row => {
+    return physicalCommCandidates(targetSpan).some(row => {
       if (row.serviceDrop) return false;
       const rowSpan = S().getSpan(row.spanId);
       if (!(row.spanId === spanId || samePhysicalSpan(rowSpan, targetSpan))) return false;
@@ -435,7 +439,7 @@
   function importedReferenceMidspansForSpanSide(spanId, poleId) {
     const targetSpan = S().getSpan(spanId);
     if (!targetSpan) return [];
-    const rows = Object.values(S().getState().spanComms || {}).filter(row => {
+    const rows = physicalCommCandidates(targetSpan).filter(row => {
       const rowSpan = S().getSpan(row.spanId);
       return row.spanId === spanId || samePhysicalSpan(rowSpan, targetSpan);
     });
@@ -821,7 +825,7 @@
     if (manuallyMatched && parseMidspanValue(ownMidspanValue(manuallyMatched)) !== null) {
       return { row: manuallyMatched, status: "MANUAL", candidates: [manuallyMatched] };
     }
-    const candidates = Object.values(S().getState().spanComms || {})
+    const candidates = physicalCommCandidates(span)
       .filter(candidate => candidate !== spanComm)
       .filter(candidate => {
         const candidateSpan = S().getSpan(candidate.spanId || "");
@@ -1766,31 +1770,18 @@
     const proposed = H().parseHeight(side.proposedHOA || "");
     const manualNext = side.nextPoleProposedAuto ? "" : side.proposedHOAChange;
     let nextPoleProposed = H().parseHeight(manualNext || "");
-    let debugOtherPoleId = "";
-    let debugCandidates = [];
-    let debugSelected = null;
     if (nextPoleProposed === null) {
       const otherPoleId = S().getOtherPoleId(span, poleId);
       // The next pole proposed value does not always live on the same spanId.
       // This flow uses the first forward proposed value from the next pole; if
       // none exists, the field stays empty.
       const otherSides = otherPoleId ? S().getSpanSidesForPole(otherPoleId) : [];
-      debugOtherPoleId = otherPoleId || "";
-      debugCandidates = otherSides.map(otherSide => {
-        const candidateSpan = S().getSpan(otherSide.spanId);
-        return {
-          spanId: otherSide.spanId,
-          fromPole: candidateSpan?.fromPole || "",
-          proposedHOA: otherSide.proposedHOA || ""
-        };
-      });
       const forwardProposedSide = otherSides.find(otherSide => {
         const candidateSpan = S().getSpan(otherSide.spanId);
         return Boolean(otherSide.proposedHOA && !otherSide.isAdditionalProposed && candidateSpan?.fromPole === otherPoleId);
       });
       const sourceSide = forwardProposedSide || null;
       const standaloneProposed = H().parseHeight(S().getPole(otherPoleId)?.standaloneProposedHOA || "");
-      debugSelected = sourceSide ? { spanId: sourceSide.spanId, proposedHOA: sourceSide.proposedHOA } : null;
       nextPoleProposed = H().parseHeight(sourceSide?.proposedHOA || "");
       if (nextPoleProposed === null) nextPoleProposed = standaloneProposed;
       side = S().upsertSpanSide({
@@ -1802,20 +1793,6 @@
 
     const endDrop = proposed !== null && nextPoleProposed !== null ? format(nextPoleProposed - proposed) : "";
     S().upsertSpanSide({ ...side, endDrop });
-    if (side.proposedHOA) {
-      console.debug("[PoleCalc next proposed]", {
-        spanId,
-        poleId,
-        proposed: side.proposedHOA || "",
-        manualNext: manualNext || "",
-        otherPoleId: debugOtherPoleId,
-        candidates: debugCandidates,
-        selected: debugSelected,
-        standaloneProposed: S().getPole(debugOtherPoleId)?.standaloneProposedHOA || "",
-        nextPoleProposed: nextPoleProposed !== null ? format(nextPoleProposed) : "",
-        endDrop
-      });
-    }
     return endDrop;
   }
 
@@ -1850,7 +1827,7 @@
       // Reuse the measured/calculated Midspan of the cable being overlashed.
       // Do not add the normal 12-inch Proposed separation. Search reciprocal
       // rows too because the imported cable may live on the other endpoint.
-      const rows = Object.values(S().getState().spanComms || {})
+      const rows = physicalCommCandidates(span)
         .filter(sc => {
           const commSpan = S().getSpan(sc.spanId);
           return sc.spanId === span.spanId || samePhysicalSpan(commSpan, span);
@@ -1978,7 +1955,7 @@
     return updateExistingHOAChange(poleId, owner, spanId, value);
   }
 
-  function updateSpanSideField(spanId, poleId, field, value) {
+  function updateSpanSideField(spanId, poleId, field, value, defer = false) {
     const allowed = ["proposedHOA", "proposedHOAChange", "proposedMidspan", "ocalcMS", "endDrop", "clearanceReference", "notes", "isSlack"];
     if (!allowed.includes(field)) return null;
     const side = S().getSpanSide(spanId, poleId) || S().upsertSpanSide({ spanId, poleId });
@@ -1998,25 +1975,23 @@
 
     if (field === "proposedHOAChange") data.nextPoleProposedAuto = false;
     S().upsertSpanSide(data);
-    if (field === "proposedHOA") {
-      console.debug("[PoleCalc proposed]", { spanId, poleId, proposedHOA: value || "" });
-    }
+    if (defer) return S().getSpanSide(spanId, poleId);
     if (["proposedHOA", "proposedHOAChange"].includes(field)) calculateEndDropForSpanSide(spanId, poleId);
     recalculateSpansForPole(poleId);
     return S().getSpanSide(spanId, poleId);
   }
 
-  function updateSpanField(spanId, field, value) {
+  function updateSpanField(spanId, field, value, defer = false) {
     const span = S().updateSpanField(spanId, field, value);
     if (!span) return null;
     S().getSpanSidesForSpan(spanId).forEach(side => {
       S().upsertSpanSide({ ...side, clearanceFixReadyAt: 0, pendingMidspanFinal: "" });
     });
-    recalculateSpan(spanId);
+    if (!defer) recalculateSpan(spanId);
     return span;
   }
 
-  function updateSpanCommField(spanId, poleId, owner, wireId, field, value) {
+  function updateSpanCommField(spanId, poleId, owner, wireId, field, value, defer = false) {
     const allowed = ["existingHOA", "existingHOAChange", "otherHOA", "otherHOAActive", "serviceDrop", "downGuy", "transferToNewPole", "resagServiceDrop", "pofActive", "ocalcMS", "midspan", "notes", "mr"];
     if (!allowed.includes(field)) return null;
     const sc = S().getSpanComm(spanId, poleId, owner, wireId) || S().upsertSpanComm({ spanId, poleId, owner, wireId });
@@ -2039,6 +2014,7 @@
       const hasChanges = S().getSpanCommsForPole(poleId).some(row => Boolean(row.existingHOAChange || row.otherHOA));
       S().upsertPole({ ...S().getPole(poleId), commMovementsActive: hasChanges });
     }
+    if (defer) return S().getSpanComm(spanId, poleId, owner, wireId);
     recalculateSpan(spanId);
     const span = S().getSpan(spanId);
     const affectedPoles = span ? [span.fromPole, span.toPole].filter(Boolean) : [poleId];
@@ -2157,6 +2133,41 @@
     });
   }
 
+  // Run the same phases as a full pass, once per record. Both directed
+  // records of a physical span share endpoints, even with different IDs.
+  function recalculateAffected(poleIds) {
+    const state = S().getState();
+    const roots = new Set(poleIds);
+    const spanIds = new Set();
+    const affected = new Set(roots);
+    for (const span of Object.values(state.spans)) {
+      if (!roots.has(span.fromPole) && !roots.has(span.toPole)) continue;
+      spanIds.add(span.spanId);
+      affected.add(span.fromPole);
+      affected.add(span.toPole);
+    }
+    const ids = Object.keys(state.poles).filter(id => affected.has(id));
+    const run = () => S().withRelations(() => {
+      spanIds.forEach(calculateSpanPowerDerived);
+      ids.forEach(calculatePoleDerived);
+      for (const sc of Object.values(state.spanComms)) {
+        if (spanIds.has(sc.spanId)) calculateMidspanForComm(sc);
+      }
+      for (const side of Object.values(state.spanSides)) {
+        if (!spanIds.has(side.spanId)) continue;
+        calculateEndDropForSpanSide(side.spanId, side.poleId);
+        calculateSpanSideMidspan(side.spanId, side.poleId);
+      }
+      ids.forEach(global.MRLogic.generateMRForPole);
+      spanIds.forEach(global.Validations.validateSpan);
+      ids.forEach(global.Validations.validatePole);
+      return ids;
+    });
+    return global.PoleCalcPerformance
+      ? global.PoleCalcPerformance.measure("calc.recalculateAffected", run, { poles: ids.length, spans: spanIds.size })
+      : run();
+  }
+
   /** Rebuilds all derived pole, span, comm, Proposed, MR, and warning values. */
   function recalculateAll() {
     const run = () => {
@@ -2172,8 +2183,9 @@
       global.Validations.validateAll();
     };
     const performance = global.PoleCalcPerformance;
-    if (!performance) return run();
-    return performance.measure("calc.recalculateAll", run, () => {
+    const indexed = () => S().withRelations ? S().withRelations(run) : run();
+    if (!performance) return indexed();
+    return performance.measure("calc.recalculateAll", indexed, () => {
       const state = S().getState();
       return {
         poles: Object.keys(state.poles || {}).length,
@@ -2240,6 +2252,7 @@
    * @namespace Calculations
    */
   global.Calculations = {
+    recalculateAffected,
     CLEARANCE_FIX_DELAY_MS,
     updatePoleCommNewHeight,
     updateExistingHOAChange,

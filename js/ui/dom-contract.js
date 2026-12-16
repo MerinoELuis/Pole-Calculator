@@ -170,7 +170,8 @@
   function apply(root = global.document) {
     if (!root?.querySelectorAll) return 0;
     ensureFormControlIds(root);
-    const cards = Array.from(root.querySelectorAll("[data-pole-card], [data-component='pole-card']"));
+    const cards = root.matches?.("[data-pole-card]") ? [root]
+      : Array.from(root.querySelectorAll("[data-pole-card], [data-component='pole-card']"));
     cards.forEach(annotatePoleCard);
     return cards.length;
   }

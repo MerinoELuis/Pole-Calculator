@@ -1338,6 +1338,14 @@ td textarea.input { min-width: 160px; min-height: 42px; resize: vertical; }
   gap: 18px;
 }
 
+@media screen {
+  .pole-workspace-card {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 820px;
+  }
+  [data-pending-pole] { min-height: 820px; }
+}
+
 .pole-workspace-card {
   min-width: 0;
   max-width: 100%;

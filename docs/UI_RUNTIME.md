@@ -6,6 +6,14 @@ Excel Review result markup and warning controls are owned by `ExcelReviewRendere
 
 Fiber planning is owned by `FiberTabRenderer`. It reads normalized Make Ready fiber references and connected physical spans, allows manual fiber rows when the workbook has none, and writes operator assignments to `state.fiberAssignments` plus global fiber-size/MST-port defaults to `state.settings`. Pole rows and the add-fiber pole selector use natural numeric ID ordering (P1, P2, …, P10), independent of import order. `CompactAutoProposed` consumes these resolved rows when assigning fiber types to exported spans. Diameter is global per fiber type; MST exports its global diameter and selected port count. New/Overlash is initialized from each imported Excel row and remains individually editable; it is not a global default. The view renders during the app's normal render pass; assignments and defaults are included in regular project Save/Load and preserved by Update Data.
 
+## Refresh scope
+
+The calculator batches grouped HOA changes before recalculating the affected endpoints and their incident spans. Global settings, job replacement and history restoration still require a full pass. Store relationship indexes live only for a synchronous calculation or render, and look up current records by key. Do not make structural edits inside an indexed pass.
+
+Search and navigation are presentation-only. Secondary tab tables are rendered on activation; their warning counts remain available independently. For jobs with more than 15 visible poles, the first four and selected pole render immediately. The runtime watches remaining placeholders and mounts cards near the viewport or on direct navigation. Mounted cards retain their controls; browsers supporting content-visibility can skip offscreen layout. Without IntersectionObserver the workspace renders all cards.
+
+Run `node tests/local-refresh.test.js 80` for an 80-pole synthetic edit and comparison with full calculations. Timing excludes DOM, history and file operations.
+
 ## Refresh order
 
 `PoleCalculatorUI.runRefresh()` executes:
@@ -31,7 +39,7 @@ These attributes are presentation metadata only. They do not modify AppState.
 
 ## Observer policy
 
-Only `js/ui/runtime.js` owns the post-render MutationObserver. It watches `#polesOverview` for child-list changes, queues one microtask and runs all modules together. UI modules must not create additional observers.
+Only `js/ui/runtime.js` owns the post-render MutationObserver. It watches `#polesOverview` for child-list changes and runs the modules once per changed card per batch. UI modules must not create additional observers.
 
 ## Adding a UI module
 

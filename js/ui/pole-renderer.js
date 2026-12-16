@@ -462,22 +462,19 @@
 
       function renderAffectedPoles(poleIds) {
         const ids = Array.from(new Set((poleIds || []).filter(Boolean)));
-        if (!ids.length || (S.getState().ui.filter || "all") !== "all") {
+        if (!ids.length || ids.some(id => !S.getPole(id))) {
           render();
           return;
         }
-
-        global.Calculations.recalculateAll();
-        renderSummary();
-        renderPoleLists();
-
-        let replacedAny = false;
-        ids.forEach(id => {
-          replacedAny = replacePoleCard(id) || replacedAny;
+        const affected = global.Calculations.recalculateAffected(ids);
+        const ui = S.getState().ui;
+        S.withRelations(() => {
+          renderSummary();
+          renderPoleLists();
+          if ((ui.filter || "all") !== "all" || ui.search) renderAllPolesWorkspace();
+          else affected.forEach(replacePoleCard);
+          updateAutoCalculateButtonState();
         });
-
-        if (!replacedAny) renderAllPolesWorkspace();
-        updateAutoCalculateButtonState();
       }
 
       function noteList(lines) {
@@ -804,6 +801,7 @@
           // endpoint placeholders beginning with Unknown- stay out of the index.
           if (!includeUnknown && /^unknown(?:-|\b)/i.test(String(poleId))) return false;
           if (!includeHidden && hidden.has(poleId)) return false;
+          if (filter === "all" && !search) return true;
           const summary = poleSummary(poleId);
           const pole = summary.pole;
           const comms = Array.isArray(pole.comms) ? pole.comms : [];
@@ -852,8 +850,9 @@
         els.warningFilterSelect.value = S.getState().ui.filter || "all";
         els.poleSearchInputTop.value = S.getState().ui.search || "";
         els.warningFilterSelectTop.value = S.getState().ui.filter || "all";
+        const markup = poleIds.map(id => renderPoleListItem(id)).join("") || `<div class="detail-placeholder">No poles match that filter.</div>`;
         [els.polesList, els.polesListTop].forEach(list => {
-          list.innerHTML = poleIds.map(id => renderPoleListItem(id)).join("") || `<div class="detail-placeholder">No poles match that filter.</div>`;
+          list.innerHTML = markup;
           list.querySelectorAll("[data-pole-select]").forEach(btn => {
             btn.addEventListener("click", () => selectPole(btn.dataset.poleSelect));
           });
@@ -1373,37 +1372,59 @@
         return performance.measure("ui.renderPoleWorkspace", run, { poleId });
       }
 
+      function cardMarkup(id) {
+        try {
+          return renderPoleWorkspace(id);
+        } catch (error) {
+          console.error(`Error rendering pole ${id}`, error);
+          return `<article class="pole-workspace-card warning-row" data-pole-card="${escapeHtml(id)}">
+          <div class="pole-workspace-header">
+            <div>
+              <h3>${escapeHtml(id)}</h3>
+              <span class="badge danger">Data Error</span>
+            </div>
+          </div>
+          <p class="muted">This pole was imported, but it has incomplete or unexpected data. Review the Excel file or import again.</p>
+          </article>`;
+        }
+      }
+
+      function mountPole(placeholder) {
+        const template = document.createElement("template");
+        template.innerHTML = cardMarkup(placeholder.dataset.pendingPole).trim();
+        const card = template.content.firstElementChild;
+        placeholder.replaceWith(card);
+        wireEditableEvents(card);
+        bindScrollLinks(card);
+        bindLocalActions(card);
+      }
+      context.mountPole = mountPole;
+
       function renderAllPolesWorkspace() {
+        let rendered = 0;
         const run = () => {
           const poleIds = filteredPoles({ includeHidden: false });
           const hiddenCount = (S.getState().ui.hiddenPoleIds || []).filter(id => S.getPole(id)).length;
-          els.polesOverview.innerHTML = poleIds.map(id => {
-            try {
-              return renderPoleWorkspace(id);
-            } catch (error) {
-              console.error(`Error rendering pole ${id}`, error);
-              return `<article class="pole-workspace-card warning-row" data-pole-card="${escapeHtml(id)}">
-              <div class="pole-workspace-header">
-                <div>
-                  <h3>${escapeHtml(id)}</h3>
-                  <span class="badge danger">Data Error</span>
-                </div>
-              </div>
-              <p class="muted">This pole was imported, but it has incomplete or unexpected data. Review the Excel file or import again.</p>
-              </article>`;
+          const lazy = poleIds.length > 15 && global.IntersectionObserver && global.PoleCalculatorUI?.watchPoles;
+          els.polesOverview.innerHTML = poleIds.map((id, index) => {
+            if (lazy && index >= 4 && id !== S.getState().selectedPoleId) {
+              return `<article class="pole-workspace-card" data-pending-pole="${escapeHtml(id)}">${escapeHtml(id)}</article>`;
             }
+            rendered++;
+            return cardMarkup(id);
           }).join("") || `<div class="detail-placeholder">${hiddenCount
             ? `${hiddenCount} pole${hiddenCount === 1 ? " is" : "s are"} hidden. Select a Hidden pole in the index to show it again.`
             : "No poles to show."}</div>`;
           wireEditableEvents(els.polesOverview);
           bindScrollLinks(els.polesOverview);
           bindLocalActions(els.polesOverview);
-          return { polesRendered: poleIds.length };
+          global.PoleCalculatorUI?.watchPoles?.(els.polesOverview, mountPole);
+          return { polesRendered: rendered };
         };
         const performance = global.PoleCalcPerformance;
         if (!performance) return run();
         return performance.measure("ui.renderAllPolesWorkspace", run, () => ({
-          poles: filteredPoles({ includeHidden: false }).length
+          poles: rendered
         }));
       }
 

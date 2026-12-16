@@ -2,6 +2,7 @@
   "use strict";
 
   let observer = null;
+  let viewport = null;
   let refreshQueued = false;
 
   function runRefresh(root = global.document) {
@@ -31,15 +32,46 @@
     if (observer || typeof global.MutationObserver !== "function") return true;
     const root = document.getElementById("polesOverview") || document.body || document.documentElement;
     if (!root) return true;
-    observer = new global.MutationObserver(queueRefresh);
+    observer = new global.MutationObserver(records => {
+      const cards = new Set();
+      for (const record of records) {
+        const card = record.target.closest?.("[data-pole-card]");
+        if (card) cards.add(card);
+        else for (const node of record.addedNodes) {
+          if (node.matches?.("[data-pole-card]")) cards.add(node);
+        }
+      }
+      for (const card of cards) if (card.isConnected) runRefresh(card);
+    });
     observer.observe(root, { childList: true, subtree: true });
     return true;
   }
 
   function stop() {
+    viewport?.disconnect();
+    viewport = null;
     observer?.disconnect?.();
     observer = null;
     refreshQueued = false;
+  }
+
+  // Materialize each deferred card once. Keep edited controls mounted so
+  // scrolling never discards focus, open sections or horizontal offsets.
+  function watchPoles(root, mount) {
+    viewport?.disconnect();
+    viewport = null;
+    if (!global.IntersectionObserver) return;
+    const pending = root.querySelectorAll("[data-pending-pole]");
+    if (!pending.length) return;
+    viewport = new global.IntersectionObserver((entries, source) => {
+      if (source && source !== viewport) return;
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting || !root.contains(target)) continue;
+        viewport.unobserve(target);
+        mount(target);
+      }
+    }, { rootMargin: "1600px 0px" });
+    pending.forEach(card => viewport.observe(card));
   }
 
   if (global.document?.readyState === "loading") {
@@ -49,6 +81,7 @@
   }
 
   global.PoleCalculatorUI = {
+    watchPoles,
     runRefresh,
     queueRefresh,
     start,

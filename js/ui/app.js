@@ -22,8 +22,6 @@
   const els = {};
   let poleNavigation = null;
   let spanLabel, shortSpanLabel, spanLengthDisplay, poleLink, displayMidspan, displayDecimalFeetInput, connectedSpansSorted, spanColorClass, spanRowClasses, spanChip, spanColorDot, commOwnerLabel, normalizedHeightLabel, commGroupKey, spanHasRealMidspan, isSpanEligibleForProposed, proposedSpansForPole, groupedCommsForPole, commMidspanEntries, renderCommSpanRefs, renderCommServiceDropValues, renderCommDownGuyValues, renderCommTransferValues, renderCommResagValues, renderCommMidspanValues, renderCommMaxHeightAtMSValues, renderCommRemoteValues, renderCommFlagging, poleIdsForSpan, affectedPoleIdsForElement, bindScrollLinks, replacePoleCard, renderAffectedPoles, noteList, commMidspanNote, poleClearanceNote, spanSideClearanceNote, renderMidspanClearanceStatus, renderCombinedSpanFlagging, renderCommHoaChangeValues, renderCommOtherHoaValues, renderClearanceStatus, renderClearanceSettings, updateAutoCalculateButtonState, updateFollowProposedButtonState, renderPoleClassResults, poleClassSeverity, reviewStatusBadge, renderReviewCheck, renderExcelReviewTabWarning, updateExcelReviewWarningActions, renderExcelReviewResults, setAllExcelReviewWarningsIgnored, hasCriticalPoleHeightIssue, renderPoleClassTabWarning, poleClassRowClass, renderPoleClassStatus, renderAnsiReferenceTable, renderActiveView, renderEnvironmentOptions, poleSummary, isSelfSupportingComm, poleHasProposed, poleFlaggingSummary, renderSummary, filteredPoles, renderPoleListItem, renderPoleLists, renderMRText, formatExistingViolationsText, renderMidamPreMoveViolations, renderPoleActions, renderPoleEditableHeader, renderSpanProposedTable, renderManualProposedSpanStarter, renderCommMovementTable, renderPowerTable, renderEquipmentTable, renderPoleWorkspace, renderAllPolesWorkspace;
-  let delayedMidspanRenderTimer = null;
-  const delayedMidspanRenderPoleIds = new Set();
   const editableInputTimers = new Map();
   const SPAN_COLOR_CLASS_COUNT = 10;
   let autoCalculateRunning = false;
@@ -210,64 +208,6 @@
     return poleActionHandlers?.(root);
   }
 
-  function isLiveRecalcField(field) {
-    return [
-      "lowPower",
-      "proposedHOA",
-      "proposedHOAChange",
-      "ocalcMS",
-      "existingHOA",
-      "existingHOAChange",
-      "otherHOA",
-      "midspan",
-      "attachmentHeightChange",
-      "environmentClearance",
-      "midspanCommCommClearance",
-      "midspanPowerCommClearance",
-      "midspanPrimaryPowerCommClearance",
-      "polePowerCommsClearance",
-      "primaryPowerCommsClearance",
-      "clearanceToPower",
-      "commClearance",
-      "boltClearance",
-      "streetlightBracketCommClearance",
-      "streetlightDripLoopCommClearance",
-      "powerGuyCommClearance",
-      "projectProfile",
-      "metronetWI",
-      "position",
-      "mrCase",
-      "proposedOwner",
-      "serviceDrop",
-      "downGuy",
-      "transferToNewPole",
-      "resagServiceDrop",
-      "pofActive",
-      "ugSpanId",
-      "ugSpanMRText",
-      "ugReason",
-      "ugMRText",
-      "pcoMRText",
-      "poleInsetReason",
-      "poleInsetSpanId",
-      "poleInsetHeight",
-      "ugRiserDirection",
-      "ancSize",
-      "ancDistance",
-      "ancDirection",
-      "dgHoa",
-      "ohgHoa",
-      "ohgDirection",
-      "actionActive",
-      "actionHeight",
-      "secureActive",
-      "secondaryDripLoopActive",
-      "secondaryDripLoopHoa",
-      "raiseActive",
-      "raiseHeight"
-    ].includes(field);
-  }
-
   function updateCommGroupField(poleId, groupKey, field, value) {
     if (!["existingHOA", "existingHOAChange", "otherHOA", "otherHOAActive", "transferToNewPole", "pofActive"].includes(field)) return [poleId].filter(Boolean);
     const nextValue = ["transferToNewPole", "otherHOAActive", "pofActive"].includes(field) ? Boolean(value) : value;
@@ -279,9 +219,9 @@
       // option never leaves the group with divergent heights.
       const sharedHOA = rows.map(row => String(row.existingHOAChange || "").trim()).find(Boolean) || "";
       rows.forEach(sc => {
-        global.Calculations.updateSpanCommField(sc.spanId, sc.poleId, sc.owner, sc.wireId || "", field, nextValue);
+        global.Calculations.updateSpanCommField(sc.spanId, sc.poleId, sc.owner, sc.wireId || "", field, nextValue, true);
         if (!nextValue) {
-          global.Calculations.updateSpanCommField(sc.spanId, sc.poleId, sc.owner, sc.wireId || "", "existingHOAChange", sharedHOA);
+          global.Calculations.updateSpanCommField(sc.spanId, sc.poleId, sc.owner, sc.wireId || "", "existingHOAChange", sharedHOA, true);
         }
         poleIdsForSpan(sc.spanId).forEach(id => affected.add(id));
       });
@@ -290,7 +230,7 @@
     rows.forEach(sc => {
         // SpanComm remains the persistence unit, but a comm-level field must
         // be identical on every relationship represented by this table row.
-        global.Calculations.updateSpanCommField(sc.spanId, sc.poleId, sc.owner, sc.wireId || "", field, nextValue);
+        global.Calculations.updateSpanCommField(sc.spanId, sc.poleId, sc.owner, sc.wireId || "", field, nextValue, true);
         poleIdsForSpan(sc.spanId).forEach(id => affected.add(id));
     });
     return Array.from(affected);
@@ -318,7 +258,6 @@
     const wireId = `manual-${Date.now()}`;
     S.upsertComm(poleId, owner, existingHOA, "", { ownerCanonical: owner, ownerDisplay: owner, ownerImported: owner, wireId });
     S.upsertSpanComm({ spanId: span.spanId, poleId, owner, ownerCanonical: owner, ownerDisplay: owner, ownerImported: owner, existingHOA, wireId });
-    global.Calculations.recalculateSpansForPole(poleId);
     renderAffectedPoles([poleId, S.getOtherPoleId(span, poleId)]);
   }
 
@@ -382,7 +321,6 @@
         wireId
       });
     }
-    global.Calculations.recalculateSpansForPole(poleId);
     renderAffectedPoles([poleId]);
   }
 
@@ -474,7 +412,6 @@
       poleIdsForSpan(row.spanId).forEach(id => affectedPoles.add(id));
     });
 
-    global.Calculations.recalculateSpansForPole(poleId);
     renderAffectedPoles(Array.from(affectedPoles));
     markDirty();
     toast(`Comm duplicated at ${newExistingHOA} on this pole.`, "success");
@@ -490,7 +427,6 @@
       if (!result.ok) return toast(result.reason || "Cable matches could not be saved.", "warning");
       affectedPoles.add(otherPoleId);
     }
-    affectedPoles.forEach(id => global.Calculations.recalculateSpansForPole(id));
     renderAffectedPoles(Array.from(affectedPoles));
     markDirty();
     toast("Cable matches saved. Midspans recalculated.", "success");
@@ -500,7 +436,6 @@
     if (!group || !(await confirmInApp("Delete Comm", `Delete ${group.owner}?`))) return;
     recordUndoSnapshot();
     group.rows.forEach(row => S.removeSpanComm(row.spanId, row.poleId, row.owner, row.wireId || ""));
-    global.Calculations.recalculateSpansForPole(poleId);
     renderAffectedPoles([poleId]);
   }
 
@@ -514,7 +449,6 @@
     S.removeSpanPower(powerKey);
     const span = S.getSpan(spanId);
     const affected = [poleId, span ? S.getOtherPoleId(span, poleId) : ""].filter(Boolean);
-    affected.forEach(id => global.Calculations.recalculateSpansForPole(id));
     renderAffectedPoles(affected);
     markDirty();
   }
@@ -526,7 +460,6 @@
     if (!(await confirmInApp("Delete Equipment", `Delete this ${label} row?`))) return;
     recordUndoSnapshot();
     S.removePowerEquipment(poleId, Number(equipmentIndex));
-    global.Calculations.recalculateSpansForPole(poleId);
     renderAffectedPoles([poleId, ...S.getConnectedSpans(poleId).flatMap(span => [span.fromPole, span.toPole]).filter(Boolean)]);
     markDirty();
   }
@@ -539,7 +472,7 @@
     S.getState().ui.hiddenPoleIds = Array.from(hidden);
     S.getState().ui.revealedUnknownPoleIds = (S.getState().ui.revealedUnknownPoleIds || []).filter(id => id !== poleId);
     if (S.getState().selectedPoleId === poleId) S.getState().selectedPoleId = "";
-    render();
+    refreshWorkspace();
     toast(`${poleId} hidden. Select it in the Pole Index to show it again.`, "success");
   }
 
@@ -557,7 +490,6 @@
 
     recordUndoSnapshot();
     S.removePole(poleId);
-    global.Calculations.recalculateAll();
     render();
     toast(`${poleId} deleted.`, "success");
   }
@@ -567,7 +499,6 @@
     if (!(await confirmInApp("Delete Span", "Delete only this span from the comm?"))) return;
     recordUndoSnapshot();
     S.removeSpanComm(spanId, poleId, owner, wireId || "");
-    global.Calculations.recalculateSpansForPole(poleId);
     renderAffectedPoles([poleId, ...poleIdsForSpan(spanId)]);
   }
 
@@ -670,18 +601,6 @@
     el.value = H.formatHeight(parsed);
   }
 
-  function scheduleDelayedMidspanRender(poleIds = []) {
-    (poleIds || []).forEach(id => { if (id) delayedMidspanRenderPoleIds.add(id); });
-    clearTimeout(delayedMidspanRenderTimer);
-    delayedMidspanRenderTimer = setTimeout(() => {
-      delayedMidspanRenderTimer = null;
-      const ids = Array.from(delayedMidspanRenderPoleIds);
-      delayedMidspanRenderPoleIds.clear();
-      if (ids.length && (S.getState().ui.filter || "all") === "all") renderAffectedPoles(ids);
-      else render();
-    }, global.Calculations.CLEARANCE_FIX_DELAY_MS + 80);
-  }
-
   function handleEditableChange(event) {
     const el = event.currentTarget;
     const scope = el.dataset.scope;
@@ -698,7 +617,7 @@
     if (scope === "plaExistingGlobal") {
       if (field !== "loadingPrincipal") return;
       S.updateSetting("plaExistingLoadingProfile", String(value || "").toUpperCase() === "LIGHT" ? "LIGHT" : "MEDIUM");
-      render();
+      plaExistingRenderer?.render();
       markDirty();
       return;
     }
@@ -712,7 +631,7 @@
         ...pole,
         metadata: { ...(pole.metadata || {}), plaExisting }
       });
-      render();
+      plaExistingRenderer?.render();
       markDirty();
       return;
     }
@@ -742,7 +661,6 @@
           );
         }
       }
-      global.Calculations.recalculateSpansForPole(el.dataset.pole);
       const nextProposed = field === "standaloneProposedHOA" ? H.parseHeight(value) : null;
       if (field === "standaloneProposedHOA"
         && (S.getState().settings?.autoMoveCommsToProposed === true
@@ -788,7 +706,6 @@
         field,
         value
       );
-      global.Calculations.recalculateSpansForPole(el.dataset.pole);
       renderAffectedPoles([el.dataset.pole]);
       markDirty();
       return;
@@ -798,7 +715,7 @@
       const previousProposed = field === "proposedHOA"
         ? H.parseHeight(S.getSpanSide(el.dataset.span, el.dataset.pole)?.proposedHOA || "")
         : null;
-      global.Calculations.updateSpanSideField(el.dataset.span, el.dataset.pole, field, value);
+      global.Calculations.updateSpanSideField(el.dataset.span, el.dataset.pole, field, value, field !== "proposedHOA");
       const nextProposed = field === "proposedHOA" ? H.parseHeight(value) : null;
       if (field === "proposedHOA"
         && (S.getState().settings?.autoMoveCommsToProposed === true
@@ -811,32 +728,29 @@
 
     if (scope === "span") {
       if (field === "environment") {
-        global.Calculations.updateSpanField(el.dataset.span, "environment", value);
+        global.Calculations.updateSpanField(el.dataset.span, "environment", value, true);
         global.Calculations.updateSpanField(
           el.dataset.span,
           "environmentClearance",
-          S.defaultEnvironmentClearance ? S.defaultEnvironmentClearance(value) : ""
+          S.defaultEnvironmentClearance ? S.defaultEnvironmentClearance(value) : "", true
         );
       } else {
-        global.Calculations.updateSpanField(el.dataset.span, field, value);
+        global.Calculations.updateSpanField(el.dataset.span, field, value, true);
       }
     }
 
     if (scope === "spanComm") {
-      global.Calculations.updateSpanCommField(el.dataset.span, el.dataset.pole, el.dataset.owner, el.dataset.wireId || "", field, value);
+      global.Calculations.updateSpanCommField(el.dataset.span, el.dataset.pole, el.dataset.owner, el.dataset.wireId || "", field, value, true);
     }
 
     if (scope === "commGroup") {
       const affected = updateCommGroupField(el.dataset.pole, el.dataset.groupKey || "", field, value);
       renderAffectedPoles(affected);
-      if (isLiveRecalcField(field)) scheduleDelayedMidspanRender(affected);
       return;
     }
 
     if (scope === "spanPower") {
       S.updateSpanPowerField(el.dataset.powerKey || "", field, value);
-      if (el.dataset.pole) global.Calculations.recalculateSpansForPole(el.dataset.pole);
-      else global.Calculations.recalculateSpan(el.dataset.span);
     }
 
     if (scope === "settings") {
@@ -851,7 +765,6 @@
             proposedOwner: String(settings.proposedOwner || "")
           }));
       }
-      global.Calculations.recalculateAll();
     }
 
     if (scope === "attachmentSettings") {
@@ -872,21 +785,14 @@
         rows[index] = global.ExcelImport.recalculatePoleClassCheck({ ...rows[index], [field]: value });
       }
       renderPoleClassResults();
-      renderPoleLists();
+      calculatorDirty = true;
       markDirty();
       return;
     }
 
     const affectedPoleIds = affectedPoleIdsForElement(el, scope);
-    if (scope !== "settings" && isLiveRecalcField(field)) {
-      affectedPoleIds.forEach(id => global.Calculations.recalculateSpansForPole(id));
-    }
     if (scope === "settings") render();
     else renderAffectedPoles(affectedPoleIds);
-
-    if (["lowPower", "standaloneProposedHOA", "poleInsetHeight", "ocalcMS", "proposedHOA", "proposedHOAChange", "existingHOA", "existingHOAChange", "otherHOA", "midspan", "attachmentHeightChange", "environmentClearance", "commClearance", "boltClearance", "midspanCommCommClearance", "midspanPowerCommClearance", "midspanPrimaryPowerCommClearance", "polePowerCommsClearance", "primaryPowerCommsClearance", "clearanceToPower", "streetlightBracketCommClearance", "streetlightGroundedBracketCommClearance", "streetlightDripLoopCommClearance", "powerGuyCommClearance", "projectProfile", "position", "proposedOwner"].includes(field)) {
-      scheduleDelayedMidspanRender(scope === "settings" ? [] : affectedPoleIds);
-    }
     if (scope === "anchor") markDirty();
   }
 
@@ -898,21 +804,36 @@
     poleNavigation?.selectPole(poleId);
   }
 
-  function render() {
-    const run = () => {
-      // One top-level render always recalculates first so every table displays
-      // the newest derived values after imports, edits, undo, or local restore.
-      global.Calculations.recalculateAll();
-      renderSummary();
+  let calculatorDirty = true;
+
+  function showActiveView() {
+    renderActiveView();
+    const view = S.getState().ui.activeView || "calculator";
+    if (view === "poleClass") renderPoleClassResults();
+    if (view === "plaExisting") plaExistingRenderer?.render();
+    if (view === "excelReview") renderExcelReviewResults();
+    if (view === "fiber") fiberTabRenderer?.render();
+    if (view === "calculator" && calculatorDirty) {
       renderClearanceSettings();
-      renderPoleClassResults();
-      plaExistingRenderer?.render();
-      renderExcelReviewResults();
-      fiberTabRenderer?.render();
       renderPoleLists();
       renderAllPolesWorkspace();
-      renderActiveView();
-      updateAutoCalculateButtonState();
+      calculatorDirty = false;
+    }
+    updateAutoCalculateButtonState();
+  }
+
+  function refreshWorkspace() {
+    calculatorDirty = true;
+    S.withRelations(showActiveView);
+  }
+
+  function render({ recalculate = true } = {}) {
+    const run = () => {
+      if (recalculate) global.Calculations.recalculateAll();
+      renderSummary();
+      renderPoleClassTabWarning();
+      renderExcelReviewTabWarning(global.ExcelReview.getReviewState());
+      refreshWorkspace();
     };
     const performance = global.PoleCalcPerformance;
     if (!performance) return run();
@@ -934,7 +855,7 @@
       await global.ExcelImport.importExcelFile(file);
       global.Calculations.recalculateAll();
       global.ExcelReview.runReview();
-      render();
+      render({ recalculate: false });
       markDirty();
       toast("Raw Excel imported. Available sheets were loaded.", "success");
     } catch (error) {
@@ -957,7 +878,7 @@
       global.Calculations.recalculateAll();
       logExcelUpdateChanges(file.name, previous, cloneCurrentState());
       global.ExcelReview.runReview();
-      render();
+      render({ recalculate: false });
       markDirty();
       toast("Excel data updated. Existing movements were reconciled and midspans recalculated.", "success");
     } catch (error) {
@@ -988,13 +909,7 @@
 
       recordUndoSnapshot();
       plan.assignments.forEach(assignment => {
-        global.Calculations.updateOcalcValue(
-          assignment.poleId,
-          "",
-          assignment.spanId,
-          "ocalcMS",
-          assignment.value
-        );
+        global.Calculations.updateSpanSideField(assignment.spanId, assignment.poleId, "ocalcMS", assignment.value, true);
       });
       render();
       markDirty();
@@ -1129,10 +1044,17 @@
         toast(`Error loading JSON: ${error.message}`, "error");
       }
     });
-    els.poleSearchInput.addEventListener("input", event => { S.getState().ui.search = event.target.value; render(); });
-    els.warningFilterSelect.addEventListener("change", event => { S.getState().ui.filter = event.target.value; render(); });
-    els.poleSearchInputTop.addEventListener("input", event => { S.getState().ui.search = event.target.value; render(); });
-    els.warningFilterSelectTop.addEventListener("change", event => { S.getState().ui.filter = event.target.value; render(); });
+    function filterWorkspace() {
+      S.withRelations(() => {
+        renderPoleLists();
+        if ((S.getState().ui.activeView || "calculator") === "calculator") renderAllPolesWorkspace();
+        else calculatorDirty = true;
+      });
+    }
+    els.poleSearchInput.addEventListener("input", event => { S.getState().ui.search = event.target.value; filterWorkspace(); });
+    els.warningFilterSelect.addEventListener("change", event => { S.getState().ui.filter = event.target.value; filterWorkspace(); });
+    els.poleSearchInputTop.addEventListener("input", event => { S.getState().ui.search = event.target.value; filterWorkspace(); });
+    els.warningFilterSelectTop.addEventListener("change", event => { S.getState().ui.filter = event.target.value; filterWorkspace(); });
     els.poleIndexToggle.addEventListener("click", () => {
       const isOpen = els.poleIndexDrawer?.classList.contains("open");
       setPoleIndexOpen(!isOpen);
@@ -1168,7 +1090,7 @@
       btn.addEventListener("click", () => {
         if (btn.disabled) return;
         S.getState().ui.activeView = btn.dataset.viewTab || "calculator";
-        renderActiveView();
+        S.withRelations(showActiveView);
       });
     });
     document.addEventListener("keydown", event => {
@@ -1293,20 +1215,27 @@
       Calculations: global.Calculations,
       ExcelReview: global.ExcelReview,
       markDirty,
-      render,
-      toast,
-      clearPendingRender() {
-        clearTimeout(delayedMidspanRenderTimer);
-        delayedMidspanRenderTimer = null;
-        delayedMidspanRenderPoleIds.clear();
-      }
+      render: () => render({ recalculate: false }),
+      toast
     });
     poleNavigation = global.PoleNavigation.create({
       document,
       els,
       mobileKeyboard,
       recordUndoSnapshot,
-      render,
+      render() {
+        const id = S.getState().selectedPoleId;
+        const pending = els.polesOverview.querySelector(`[data-pending-pole="${CSS.escape(id)}"]`);
+        if (pending && !calculatorDirty) rendererContext.mountPole(pending);
+        if (calculatorDirty || !els.polesOverview.querySelector(`[data-pole-card="${CSS.escape(id)}"]`)) {
+          refreshWorkspace();
+          return;
+        }
+        renderActiveView();
+        document.querySelectorAll("[data-pole-select]").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.poleSelect === id);
+        });
+      },
       S
     });
 

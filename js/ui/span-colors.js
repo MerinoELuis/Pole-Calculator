@@ -136,6 +136,7 @@
 
   function refresh(root = global.document, store = global.AppStore) {
     if (!root?.querySelectorAll || !store) return 0;
+    if (root.matches?.("[data-pole-card]")) return resetCard(root, store);
     let count = 0;
     root.querySelectorAll("[data-pole-card], [data-component='pole-card']")
       .forEach(card => { count += resetCard(card, store); });
