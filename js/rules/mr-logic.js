@@ -39,7 +39,7 @@
   }
 
   function generateAnchorGroundlineViolationMR(pole) {
-    if (poleResolutionOf(pole) === "UG") return "";
+    if (["UG", "PCO"].includes(poleResolutionOf(pole))) return "";
     return hasAnchorGroundlineViolation(pole)
       ? "APS replacing the anchor due to it being set improperly."
       : "";

@@ -763,9 +763,12 @@ state.poles.P4.metadata.anchors.forEach(anchor => { anchor.groundlineViolation =
 sandbox.window.MRLogic.generateMRForPole("P4");
 assert.doesNotMatch(state.mr.find(item => item.poleId === "P4").text, /APS replacing the anchor/i, "no Yes groundline toggles means no anchor replacement MR");
 
-state.poles.P5 = { poleId: "P5", pcoActive: true, metadata: { anchors: [{ owner: "UTILITY > APS", groundlineViolation: "Yes" }] } };
+state.poles.P5 = { poleId: "P5", pcoActive: true, pcoMRText: "Replace pole as required.", metadata: { anchors: [{ owner: "UTILITY > APS", groundlineViolation: "Yes" }] } };
 sandbox.window.MRLogic.generateMRForPole("P5");
-assert.match(state.mr.find(item => item.poleId === "P5").text, /^APS replacing the anchor due to it being set improperly\./, "the anchor instruction must also lead PCO pole MR");
+assert.equal(state.mr.find(item => item.poleId === "P5").text, "Replace pole as required.", "PCO retains its instructions without the APS anchor note");
+state.poles.P5.pcoActive = false;
+sandbox.window.MRLogic.generateMRForPole("P5");
+assert.match(state.mr.find(item => item.poleId === "P5").text, /^APS replacing the anchor/i, "removing PCO restores the note for a violated power anchor");
 
 state.settings = { projectProfile: "INTEC", proposedOwner: "Wecom", mrCase: "LOWER" };
 state.poles.P6 = {

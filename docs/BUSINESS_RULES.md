@@ -384,7 +384,7 @@ Generated Make Ready is one block per pole. Imported Make Ready is reference dat
 
 Normal ordering:
 
-1. On a non-UG pole, if any power-owned Anchor (Utility, Power or APS; never communication or unknown owner) has `Groundline Violation (<6" or >18")` set to Yes: `APS replacing the anchor due to it being set improperly.` This pole-level instruction appears once even when several Anchors are marked Yes, and precedes every other MR line. Do not add it to a UG pole's replacement block.
+1. On a pole without UG All or PCO, if any power-owned Anchor (Utility, Power or APS; never communication or unknown owner) has `Groundline Violation (<6" or >18")` set to Yes: `APS replacing the anchor due to it being set improperly.` This pole-level instruction appears once even when several Anchors are marked Yes, and precedes every other MR line. Do not add it to the UG All or PCO replacement block.
 2. Connected UG instruction.
 3. Power section when applicable.
 4. Regular comm movements, ordered from highest effective HOA to lowest.
