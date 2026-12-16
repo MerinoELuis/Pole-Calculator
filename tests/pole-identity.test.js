@@ -7,10 +7,14 @@ global.localStorage = { getItem: () => null, setItem: () => {} };
 global.Calculations = { recalculateAll: () => {} };
 
 require("../js/domain/height-math.js");
+require("../js/projects/intec/rules.js");
+require("../js/projects/metronet/rules.js");
+require("../js/projects/olsson-oppd/rules.js");
 require("../js/core/project-config.js");
 require("../js/domain/pole-resolution.js");
 require("../js/core/state-compat.js");
 require("../js/core/store-identity.js");
+require("../js/core/store-records.js");
 require("../js/core/store.js");
 require("../js/import/import-normalizers.js");
 require("../js/import/excel-import.js");

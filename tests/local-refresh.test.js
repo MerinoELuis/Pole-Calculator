@@ -7,10 +7,10 @@ const vm = require("node:vm");
 const window = {};
 const sandbox = vm.createContext({ window });
 for (const file of [
-  "domain/height-math", "core/project-config", "domain/pole-resolution",
-  "core/state-compat", "core/store-identity", "core/store", "rules/mr-logic",
+  "domain/height-math", ...require("./project-files").map(file => file.slice(0, -3)), "core/project-config", "domain/pole-resolution",
+  "core/state-compat", "core/store-identity", "core/store-records", "core/store", "rules/mr-logic",
   "rules/validations", "domain/comm-movements", "domain/midspan-engine",
-  "domain/pole-inset-calculation", "domain/clearance/power-clearance", "domain/clearance-rules"
+  "domain/pole-inset-calculation", "domain/clearance/power-clearance", "domain/cable-matching", "domain/clearance-rules"
 ]) {
   const filename = path.join(__dirname, "../js", file + ".js");
   vm.runInContext(fs.readFileSync(filename, "utf8"), sandbox, { filename });

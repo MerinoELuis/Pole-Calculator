@@ -45,6 +45,8 @@ function renderTable(spanRecords) {
   vm.runInNewContext(fs.readFileSync(anchorRendererPath, "utf8"), { window }, { filename: anchorRendererPath });
   const settingsRendererPath = path.join(__dirname, "..", "js", "ui", "settings-renderer.js");
   vm.runInNewContext(fs.readFileSync(settingsRendererPath, "utf8"), { window }, { filename: settingsRendererPath });
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "js/ui/poles/action-renderer.js"), "utf8"), { window }, { filename: "js/ui/poles/action-renderer.js" });
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "js/ui/poles/class-renderer.js"), "utf8"), { window }, { filename: "js/ui/poles/class-renderer.js" });
   const sourcePath = path.join(__dirname, "..", "js", "ui", "pole-renderer.js");
   vm.runInNewContext(fs.readFileSync(sourcePath, "utf8"), { window }, { filename: sourcePath });
   const escapeHtml = value => String(value ?? "").replace(/[&<>\"]/g, char => ({

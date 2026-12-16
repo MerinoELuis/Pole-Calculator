@@ -84,6 +84,10 @@ const sandbox = {
   Map
 };
 
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "js/import/excel-final-checks.js"), "utf8"), sandbox, { filename: "js/import/excel-final-checks.js" });
+for (const file of require("./project-files")) {
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), sandbox, { filename: file });
+}
 const modulePath = path.join(__dirname, "..", "js", "import", "excel-review.js");
 const wireChecksPath = path.join(__dirname, "..", "js", "import", "excel-review-wire-checks.js");
 vm.runInNewContext(fs.readFileSync(wireChecksPath, "utf8"), sandbox, { filename: wireChecksPath });

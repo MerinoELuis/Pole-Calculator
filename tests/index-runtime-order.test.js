@@ -7,7 +7,7 @@ const path = require("node:path");
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
 const deploymentVersion = fs.readFileSync(path.join(__dirname, "..", "js", "core", "deployment-version.js"), "utf8");
-const poleRenderer = fs.readFileSync(path.join(__dirname, "..", "js", "ui", "pole-renderer.js"), "utf8");
+const poleRenderer = fs.readFileSync(path.join(__dirname, "..", "js", "ui", "poles", "action-renderer.js"), "utf8");
 const scripts = Array.from(html.matchAll(/<script src="([^"]+)"/g), match => match[1]);
 
 function position(filename) {
@@ -17,6 +17,9 @@ function position(filename) {
 }
 
 assert.ok(position("js/core/deployment-version.js") < position("js/ui/app.js"));
+for (const file of require("./project-files")) {
+  assert.ok(position("js/" + file) < position("js/core/project-config.js"));
+}
 assert.ok(position("js/export/compact-autoproposed.js") < position("js/rules/auto-calculate-solver.js"));
 assert.ok(position("js/rules/auto-calculate/candidate-analysis.js") < position("js/rules/auto-calculate-solver.js"));
 assert.ok(position("js/rules/auto-calculate/candidate-generation.js") < position("js/rules/auto-calculate-solver.js"));
@@ -31,6 +34,11 @@ assert.ok(position("js/domain/midspan-engine.js") < position("js/domain/clearanc
 assert.ok(position("js/domain/pole-resolution.js") < position("js/core/store.js"));
 assert.ok(position("js/core/state-compat.js") < position("js/core/store.js"));
 assert.ok(position("js/core/store-identity.js") < position("js/core/store.js"));
+assert.ok(position("js/core/store-records.js") < position("js/core/store.js"));
+assert.ok(position("js/domain/cable-matching.js") < position("js/domain/clearance-rules.js"));
+assert.ok(position("js/import/excel-final-checks.js") < position("js/import/excel-review.js"));
+assert.ok(position("js/ui/poles/action-renderer.js") < position("js/ui/pole-renderer.js"));
+assert.ok(position("js/ui/poles/class-renderer.js") < position("js/ui/pole-renderer.js"));
 assert.ok(position("js/ui/pole-renderer.js") < position("js/ui/app.js"));
 assert.ok(position("js/ui/controls.js") < position("js/ui/app.js"));
 assert.ok(position("js/ui/comm-pairing-dialog.js") < position("js/ui/app.js"));

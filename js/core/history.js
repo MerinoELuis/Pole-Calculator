@@ -14,6 +14,40 @@
       return JSON.parse(JSON.stringify(S.getState()));
     }
 
+    // AppState is JSON data. Reuse immutable branches and copy only changed
+    // containers. Never keep a reference to a mutable live record.
+    function snapshotOf(value, previous) {
+      if (value === null || typeof value !== "object") {
+        return typeof value === "number" && !Number.isFinite(value) ? null : value;
+      }
+      if (typeof value.toJSON === "function") return snapshotOf(value.toJSON(), previous);
+      const array = Array.isArray(value);
+      const base = previous && typeof previous === "object" && Array.isArray(previous) === array
+        ? previous : null;
+      if (array) {
+        let result = base && base.length === value.length ? base : [];
+        for (let i = 0; i < value.length; i++) {
+          const item = snapshotOf(value[i] ?? null, base?.[i]);
+          if (result === base && item !== base[i]) result = base.slice();
+          if (result !== base) result[i] = item;
+        }
+        return result;
+      }
+      const keys = Object.keys(value).filter(key => value[key] !== undefined && typeof value[key] !== "function");
+      const oldKeys = base && Object.keys(base);
+      let result = oldKeys && keys.length === oldKeys.length ? base : Object.create(null);
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const item = snapshotOf(value[key], base?.[key]);
+        if (result === base && (key !== oldKeys[i] || item !== base[key])) {
+          result = Object.create(null);
+          for (let j = 0; j < i; j++) result[keys[j]] = base[keys[j]];
+        }
+        if (result !== base) result[key] = item;
+      }
+      return result;
+    }
+
     function traceValue(value) {
       if (value === undefined || value === null || typeof value !== "object") return value ?? null;
       if (Array.isArray(value)) return { type: "array", length: value.length };
@@ -73,11 +107,10 @@
 
     function recordUndoSnapshot() {
       if (restoring) return;
-      const snapshot = cloneState();
-      const serialized = JSON.stringify(snapshot);
       const previous = undoHistory[undoHistory.length - 1];
-      if (previous && previous.serialized === serialized) return;
-      undoHistory.push({ serialized, snapshot });
+      const snapshot = snapshotOf(S.getState(), previous);
+      if (previous === snapshot) return;
+      undoHistory.push(snapshot);
       if (undoHistory.length > MAX_UNDO_STEPS) undoHistory.shift();
       redoHistory.length = 0;
       markDirty();
@@ -85,7 +118,7 @@
 
     function undoLastAction(source = "Ctrl+Z") {
       const previous = undoHistory.pop();
-      const currentSnapshot = cloneState();
+      const currentSnapshot = snapshotOf(S.getState(), previous);
       const undoDepthBefore = undoHistory.length + (previous ? 1 : 0);
       const redoDepthBefore = redoHistory.length;
       if (!previous) {
@@ -95,20 +128,20 @@
         });
         return toast("No changes to undo.", "info");
       }
-      redoHistory.push({ serialized: JSON.stringify(currentSnapshot), snapshot: currentSnapshot });
+      redoHistory.push(currentSnapshot);
       if (redoHistory.length > MAX_UNDO_STEPS) redoHistory.shift();
-      recordTrace("UNDO", source, currentSnapshot, previous.snapshot, {
+      recordTrace("UNDO", source, currentSnapshot, previous, {
         undoDepthBefore, undoDepthAfter: undoHistory.length,
         redoDepthBefore, redoDepthAfter: redoHistory.length
       });
-      restoreSnapshot(previous.snapshot);
+      restoreSnapshot(JSON.parse(JSON.stringify(previous)));
       markDirty();
       toast("Last change undone.", "success");
     }
 
     function redoLastAction(source = "Ctrl+Y") {
       const next = redoHistory.pop();
-      const currentSnapshot = cloneState();
+      const currentSnapshot = snapshotOf(S.getState(), next);
       const undoDepthBefore = undoHistory.length;
       const redoDepthBefore = redoHistory.length + (next ? 1 : 0);
       if (!next) {
@@ -118,13 +151,13 @@
         });
         return toast("No changes to redo.", "info");
       }
-      undoHistory.push({ serialized: JSON.stringify(currentSnapshot), snapshot: currentSnapshot });
+      undoHistory.push(currentSnapshot);
       if (undoHistory.length > MAX_UNDO_STEPS) undoHistory.shift();
-      recordTrace("REDO", source, currentSnapshot, next.snapshot, {
+      recordTrace("REDO", source, currentSnapshot, next, {
         undoDepthBefore, undoDepthAfter: undoHistory.length,
         redoDepthBefore, redoDepthAfter: redoHistory.length
       });
-      restoreSnapshot(next.snapshot);
+      restoreSnapshot(JSON.parse(JSON.stringify(next)));
       markDirty();
       toast("Last change redone.", "success");
     }

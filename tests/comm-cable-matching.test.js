@@ -14,15 +14,15 @@ const sandbox = { window, console, Date, Set, Map, Math, JSON, Object, Array, St
 
 for (const file of [
   "domain/height-math.js",
-  "core/project-config.js",
+  ...require("./project-files"), "core/project-config.js",
   "domain/pole-resolution.js",
   "core/state-compat.js",
   "core/store-identity.js",
-  "core/store.js",
+  "core/store-records.js", "core/store.js",
   "domain/comm-movements.js",
   "domain/midspan-engine.js",
   "domain/pole-inset-calculation.js",
-  "domain/clearance/power-clearance.js", "domain/clearance-rules.js"
+  "domain/clearance/power-clearance.js", "domain/cable-matching.js", "domain/clearance-rules.js"
 ]) {
   const modulePath = path.join(__dirname, "..", "js", file);
   vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), sandbox, { filename: modulePath });

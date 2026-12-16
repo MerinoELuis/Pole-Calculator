@@ -6,6 +6,9 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const sandbox = { window: {} };
+for (const file of require("./project-files")) {
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), sandbox, { filename: file });
+}
 const modulePath = path.join(__dirname, "..", "js", "core", "project-config.js");
 vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), sandbox, { filename: modulePath });
 

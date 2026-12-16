@@ -19,6 +19,8 @@ const window = {
     getProfileSettings: () => ({ proposedOwners: ["MidAm"] })
   }
 };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "js/ui/poles/action-renderer.js"), "utf8"), { window }, { filename: "js/ui/poles/action-renderer.js" });
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "js/ui/poles/class-renderer.js"), "utf8"), { window }, { filename: "js/ui/poles/class-renderer.js" });
 const modulePath = path.join(__dirname, "..", "js", "ui", "pole-renderer.js");
 const reviewRendererPath = path.join(__dirname, "..", "js", "ui", "excel-review-renderer.js");
 vm.runInNewContext(fs.readFileSync(reviewRendererPath, "utf8"), { window }, { filename: reviewRendererPath });

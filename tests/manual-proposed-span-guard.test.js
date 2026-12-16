@@ -29,15 +29,15 @@ const sandbox = {
 
 for (const file of [
   "domain/height-math.js",
-  "core/project-config.js",
+  ...require("./project-files"), "core/project-config.js",
   "domain/pole-resolution.js",
   "core/state-compat.js",
   "core/store-identity.js",
-  "core/store.js",
+  "core/store-records.js", "core/store.js",
   "ui/poles/power-equipment-renderer.js",
   "ui/poles/anchor-renderer.js",
   "ui/settings-renderer.js",
-  "ui/pole-renderer.js",
+  "ui/poles/action-renderer.js", "ui/poles/class-renderer.js", "ui/pole-renderer.js",
   "ui/controls.js"
 ]) {
   const modulePath = path.join(__dirname, "..", "js", file);

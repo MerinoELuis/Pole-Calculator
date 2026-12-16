@@ -29,7 +29,7 @@ function renderPoleTypeCheck(projectProfile, rows, additionalState = {}) {
     "js/ui/poles/power-equipment-renderer.js",
     "js/ui/poles/anchor-renderer.js",
     "js/ui/settings-renderer.js",
-    "js/ui/pole-renderer.js"
+    "js/ui/poles/action-renderer.js", "js/ui/poles/class-renderer.js", "js/ui/pole-renderer.js"
   ];
   files.forEach(file => {
     const modulePath = path.join(__dirname, "..", file);
@@ -83,7 +83,7 @@ function renderProjectViews(projectProfile, activeView) {
     "js/ui/poles/power-equipment-renderer.js",
     "js/ui/poles/anchor-renderer.js",
     "js/ui/settings-renderer.js",
-    "js/ui/pole-renderer.js"
+    "js/ui/poles/action-renderer.js", "js/ui/poles/class-renderer.js", "js/ui/pole-renderer.js"
   ].forEach(file => {
     const modulePath = path.join(__dirname, "..", file);
     vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), sandbox, { filename: modulePath });

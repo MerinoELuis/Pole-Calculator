@@ -11,14 +11,20 @@ This is the quick ownership map for code changes. Detailed behavior remains in t
 | `libs/xlsx.full.min.js` | `MiniXLSX` | Third-party browser Excel parser; do not edit for application behavior. |
 | `js/core/deployment-version.js` | `DeploymentVersion` | Build and deployment metadata shown in the page header. |
 | `js/core/performance-debug.js` | `PoleCalcPerformance` | Opt-in timing samples for calculation and UI render performance. |
-| `js/core/project-config.js` | `ProjectProfiles` | INTEC and Metronet/MidAm defaults and profile differences. |
-| `js/core/store.js` | `AppStore` | Normalized application state, constructors, identities, and graph accessors. |
+| `js/projects/intec/rules.js` | `IntecProject` | INTEC profile, proposed owners, clearance defaults and Back Span review. |
+| `js/projects/metronet/rules.js` | `MetronetProject` | MetroNet, CSU and ComEd profiles; MidAm and ComEd workbook checks. |
+| `js/projects/olsson-oppd/rules.js` | `OlssonProject` | OPPD defaults and wire checks. |
+| `js/core/project-config.js` | `ProjectProfiles` | Common clearance baseline, profile registry, workbook detection and switching. |
+| `js/core/store.js` | `AppStore` | Normalized application state, mutations and graph accessors. |
+| `js/core/store-records.js` | `StoreRecords` | Constructors and compatibility aliases exposed via AppStore. |
 | `js/core/state-compat.js` | `StateCompatibility` | Compatibility adapters for older JSON/imported state. |
 | `js/core/store-identity.js` | `AppStoreIdentity` | Canonical pole identity and stable span-side/comm keys. |
-| `js/core/history.js` | `AppHistory` | Undo/redo and movement trace generation for Debug exports. |
+| `js/core/history.js` | `AppHistory` | Up to 100 undo steps with shared unchanged branches. Restore into a detached working copy. Debug traces are independent. |
 | `js/core/persistence.js` | `AppPersistence` | Save/load, file handles, dirty-state tracking, and safe filenames. |
 
 ## Domain and rules
+
+Cable matching lives in `js/domain/cable-matching.js` (CableMatching), including reciprocal Match Cables selection, ranking, and ambiguity checks. Calculations owns the public API.
 
 | File | Global API | Responsibility |
 | --- | --- | --- |
@@ -38,6 +44,8 @@ This is the quick ownership map for code changes. Detailed behavior remains in t
 
 ## Import and export
 
+`js/import/excel-final-checks.js` (ExcelFinalChecks) handles final attachment, transfer, and MR comparisons. ExcelReview coordinates the shared workbook readers and project checks.
+
 | File | Global API | Responsibility |
 | --- | --- | --- |
 | `js/import/import-normalizers.js` | `ImportNormalizers` | Reusable worksheet/header/identifier/cell/height normalization. |
@@ -51,6 +59,8 @@ This is the quick ownership map for code changes. Detailed behavior remains in t
 | `js/export/autoexisting-export.js` | `AutoExistingExport` | Build separate INTEC per-pole/year NESC loading JSON. |
 
 ## UI
+
+`js/ui/poles/action-renderer.js` (PoleActionRenderer) renders actions and ANC controls; `js/ui/poles/class-renderer.js` (PoleClassRenderer) owns Pole Type Check and ANSI reference markup.
 
 | File | Global API | Responsibility |
 | --- | --- | --- |

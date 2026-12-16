@@ -15,7 +15,13 @@ permissions:
   id-token: write
 
 jobs:
+  test:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,20 +33,23 @@ jobs:
       - name: Write deployment version
         shell: bash
         run: |
-          APP_VERSION=$(node -p "require('./package.json').version")
-          cat > js/deployment-version.js <<EOF
-          (function (global) {
-            "use strict";
-            global.AppDeploymentVersion = Object.freeze({
-              version: "${APP_VERSION}",
-              commit: "${GITHUB_SHA}",
-              shortCommit: "${GITHUB_SHA:0:7}",
-              branch: "${GITHUB_REF_NAME}",
-              deployedAt: "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-              runId: "${GITHUB_RUN_ID}",
-              source: "github-pages"
-            });
-          })(window);
+          node <<'EOF'
+          const fs = require("node:fs");
+          const build = {
+            version: require("./package.json").version,
+            commit: process.env.GITHUB_SHA,
+            shortCommit: process.env.GITHUB_SHA.slice(0, 7),
+            branch: process.env.GITHUB_REF_NAME,
+            deployedAt: new Date().toISOString(),
+            runId: process.env.GITHUB_RUN_ID,
+            source: "github-pages"
+          };
+          const target = "js/core/deployment-version.js";
+          const html = fs.readFileSync("index.html", "utf8");
+          const ref = target + "?v=" + build.version;
+          if (!html.includes(ref)) throw new Error("Deployment script path or version mismatch");
+          fs.writeFileSync(target, "window.AppDeploymentVersion = Object.freeze(" + JSON.stringify(build) + ");\n");
+          fs.writeFileSync("index.html", html.replace(ref, ref + "-" + build.runId));
           EOF
 
       - name: Upload artifact

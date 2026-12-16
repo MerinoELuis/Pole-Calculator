@@ -52,6 +52,8 @@ const window = {
   }
 };
 const sandbox = { window, console, Set, Map, String, Number, Boolean, Array, Object, Math, RegExp };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "js/ui/poles/action-renderer.js"), "utf8"), sandbox, { filename: "js/ui/poles/action-renderer.js" });
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "js/ui/poles/class-renderer.js"), "utf8"), sandbox, { filename: "js/ui/poles/class-renderer.js" });
 const rendererPath = path.join(__dirname, "..", "js", "ui", "pole-renderer.js");
 vm.runInNewContext(fs.readFileSync(rendererPath, "utf8"), sandbox, { filename: rendererPath });
 const escapeHtml = value => String(value ?? "").replace(/[&<>\"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[char]);
