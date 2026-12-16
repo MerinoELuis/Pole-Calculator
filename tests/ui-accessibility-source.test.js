@@ -77,11 +77,9 @@ assert.doesNotMatch(poleHeader, />Hide<|>Delete</, "pole header actions should n
 assert.match(powerEquipmentRendererSource, /class="collapse-hint" aria-hidden="true">\s*<svg class="collapse-show-icon"/i, "Imported Power disclosure should use an eye icon instead of Show text");
 assert.match(powerEquipmentRendererSource, /<svg class="collapse-hide-icon"/i, "the expanded Imported Power disclosure should show the hide-eye icon");
 assert.match(rendererSource, /<details class="subsection wide equipment-section" open>\s*<summary class="subsection-collapse-summary">\s*<h4>Equipment<\/h4>\s*\$\{renderCollapseEyeIcon\(\)\}\s*<\/summary>[\s\S]*?\$\{renderEquipmentTable\(poleId\)\}/i, "Equipment should use the same collapsible eye control as Imported Power and start expanded");
-assert.match(rendererSource, /const equipmentSection = oldCard\.querySelector\("\.equipment-section"\);[\s\S]*?const equipmentSectionOpen = equipmentSection \? equipmentSection\.open : false;/, "Equipment disclosure state should be captured before the pole card is refreshed");
-assert.match(rendererSource, /const nextEquipmentSection = nextCard\.querySelector\("\.equipment-section"\);\s*if \(nextEquipmentSection\) nextEquipmentSection\.open = equipmentSectionOpen;/, "Equipment disclosure state should survive pole card refreshes");
+assert.match(rendererSource, /PoleViewport\.captureCard\(oldCard\)[\s\S]*?restoreCard\(nextCard\)/, "Restore disclosures on the new pole card");
 assert.match(anchorRendererSource, /const openAttribute = Array\.isArray\(anchors\) && anchors\.length \? " open" : "";/, "ANC / Guys should expand by default only when imported anchors exist");
 assert.match(anchorRendererSource, /<details class="subsection wide anchor-section"\$\{openAttribute\}>\s*<summary class="subsection-collapse-summary">\s*<h4>ANC \/ Guys<\/h4>/, "ANC / Guys should use the eye disclosure");
-assert.match(rendererSource, /const nextAnchorSection = nextCard\.querySelector\("\.anchor-section"\);\s*if \(nextAnchorSection\) nextAnchorSection\.open = anchorSectionOpen;/, "ANC disclosure state should survive pole card refreshes");
 assert.match(anchorRendererSource, /data-field="leadLength"/, "Anchor Lead Length should be editable");
 assert.match(anchorRendererSource, /data-field="bearing"/, "Anchor Bearing should be editable");
 assert.match(anchorRendererSource, /data-field="groundlineViolation"/, "groundline violation should use an editable toggle");

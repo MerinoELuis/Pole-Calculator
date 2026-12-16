@@ -510,19 +510,6 @@
     renderAffectedPoles([poleId, ...poleIdsForSpan(spanId)]);
   }
 
-  function editableInputKey(el) {
-    return [
-      el.dataset.scope || "",
-      el.dataset.field || "",
-      el.dataset.pole || "",
-      el.dataset.span || "",
-      el.dataset.owner || "",
-      el.dataset.groupKey || "",
-      el.dataset.wireId || "",
-      el.dataset.powerKey || "",
-      el.dataset.equipmentIndex || ""
-    ].join("|");
-  }
 
   function handleEditableInput(event) {
     const el = event.currentTarget;
@@ -601,7 +588,20 @@
     el.value = H.formatHeight(parsed);
   }
 
+  // Replacing an input on Enter can synchronously fire its native change.
+  const committingInputs = new WeakSet();
   function handleEditableChange(event) {
+    const input = event.currentTarget;
+    if (committingInputs.has(input)) return;
+    committingInputs.add(input);
+    try {
+      commitEditableChange(event);
+    } finally {
+      committingInputs.delete(input);
+    }
+  }
+
+  function commitEditableChange(event) {
     const el = event.currentTarget;
     const scope = el.dataset.scope;
     const field = el.dataset.field;
@@ -699,6 +699,7 @@
       );
     }
 
+    const restoreFocus = event.key === "Enter" || el.type === "checkbox" || el.tagName === "SELECT";
     if (scope === "proposedANC") {
       S.updateProposedANCField(
         el.dataset.pole,
@@ -706,7 +707,7 @@
         field,
         value
       );
-      renderAffectedPoles([el.dataset.pole]);
+      renderAffectedPoles([el.dataset.pole], el, restoreFocus);
       markDirty();
       return;
     }
@@ -745,7 +746,7 @@
 
     if (scope === "commGroup") {
       const affected = updateCommGroupField(el.dataset.pole, el.dataset.groupKey || "", field, value);
-      renderAffectedPoles(affected);
+      renderAffectedPoles(affected, el, restoreFocus);
       return;
     }
 
@@ -792,7 +793,7 @@
 
     const affectedPoleIds = affectedPoleIdsForElement(el, scope);
     if (scope === "settings") render();
-    else renderAffectedPoles(affectedPoleIds);
+    else renderAffectedPoles(affectedPoleIds, el, restoreFocus);
     if (scope === "anchor") markDirty();
   }
 

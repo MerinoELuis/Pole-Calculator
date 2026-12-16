@@ -424,17 +424,7 @@
         if (!els.polesOverview || !poleId || !S.getPole(poleId)) return false;
         const oldCard = els.polesOverview.querySelector(`[data-pole-card="${CSS.escape(poleId)}"]`);
         if (!oldCard || !oldCard.isConnected || !oldCard.parentNode) return false;
-        // Replacing a card after a checkbox change used to reset every wide table
-        // to its left edge. Keep each table viewport so controls on the right stay
-        // under the pointer while the recalculated card is rendered.
-        const tableScrollPositions = Array.from(oldCard.querySelectorAll(".table-wrap"))
-          .map(wrapper => ({ left: wrapper.scrollLeft, top: wrapper.scrollTop }));
-        const powerSection = oldCard.querySelector(".power-section");
-        const powerSectionOpen = powerSection ? powerSection.open : false;
-        const equipmentSection = oldCard.querySelector(".equipment-section");
-        const equipmentSectionOpen = equipmentSection ? equipmentSection.open : false;
-        const anchorSection = oldCard.querySelector(".anchor-section");
-        const anchorSectionOpen = anchorSection ? anchorSection.open : false;
+        const restoreCard = global.PoleViewport.captureCard(oldCard);
         const template = document.createElement("template");
         template.innerHTML = renderPoleWorkspace(poleId).trim();
         const nextCard = template.content.firstElementChild;
@@ -442,28 +432,19 @@
         const parent = oldCard.parentNode;
         if (!parent || !parent.contains(oldCard)) return false;
         parent.replaceChild(nextCard, oldCard);
-        Array.from(nextCard.querySelectorAll(".table-wrap")).forEach((wrapper, index) => {
-          const position = tableScrollPositions[index];
-          if (!position) return;
-          wrapper.scrollLeft = position.left;
-          wrapper.scrollTop = position.top;
-        });
-        const nextPowerSection = nextCard.querySelector(".power-section");
-        if (nextPowerSection) nextPowerSection.open = powerSectionOpen;
-        const nextEquipmentSection = nextCard.querySelector(".equipment-section");
-        if (nextEquipmentSection) nextEquipmentSection.open = equipmentSectionOpen;
-        const nextAnchorSection = nextCard.querySelector(".anchor-section");
-        if (nextAnchorSection) nextAnchorSection.open = anchorSectionOpen;
+        restoreCard(nextCard);
         wireEditableEvents(nextCard);
         bindScrollLinks(nextCard);
         bindLocalActions(nextCard);
         return true;
       }
 
-      function renderAffectedPoles(poleIds) {
+      function renderAffectedPoles(poleIds, source = document.activeElement, restoreFocus = true) {
+        const restorePosition = global.PoleViewport.capturePosition(els.polesOverview, source, restoreFocus);
         const ids = Array.from(new Set((poleIds || []).filter(Boolean)));
         if (!ids.length || ids.some(id => !S.getPole(id))) {
           render();
+          restorePosition();
           return;
         }
         const affected = global.Calculations.recalculateAffected(ids);
@@ -471,10 +452,11 @@
         S.withRelations(() => {
           renderSummary();
           renderPoleLists();
-          if ((ui.filter || "all") !== "all" || ui.search) renderAllPolesWorkspace();
+          if ((ui.filter || "all") !== "all" || ui.search) renderAllPolesWorkspace(true);
           else affected.forEach(replacePoleCard);
           updateAutoCalculateButtonState();
         });
+        restorePosition();
       }
 
       function noteList(lines) {
@@ -1071,14 +1053,20 @@
       }
       context.mountPole = mountPole;
 
-      function renderAllPolesWorkspace() {
+      function renderAllPolesWorkspace(preserveCards = false) {
         let rendered = 0;
         const run = () => {
+          const previous = new Map();
+          if (preserveCards) {
+            els.polesOverview.querySelectorAll("[data-pole-card]").forEach(card => {
+              previous.set(card.dataset.poleCard, global.PoleViewport.captureCard(card));
+            });
+          }
           const poleIds = filteredPoles({ includeHidden: false });
           const hiddenCount = (S.getState().ui.hiddenPoleIds || []).filter(id => S.getPole(id)).length;
           const lazy = poleIds.length > 15 && global.IntersectionObserver && global.PoleCalculatorUI?.watchPoles;
           els.polesOverview.innerHTML = poleIds.map((id, index) => {
-            if (lazy && index >= 4 && id !== S.getState().selectedPoleId) {
+            if (lazy && index >= 4 && !previous.has(id) && id !== S.getState().selectedPoleId) {
               return `<article class="pole-workspace-card" data-pending-pole="${escapeHtml(id)}">${escapeHtml(id)}</article>`;
             }
             rendered++;
@@ -1086,6 +1074,9 @@
           }).join("") || `<div class="detail-placeholder">${hiddenCount
             ? `${hiddenCount} pole${hiddenCount === 1 ? " is" : "s are"} hidden. Select a Hidden pole in the index to show it again.`
             : "No poles to show."}</div>`;
+          if (previous.size) {
+            els.polesOverview.querySelectorAll("[data-pole-card]").forEach(card => previous.get(card.dataset.poleCard)?.(card));
+          }
           wireEditableEvents(els.polesOverview);
           bindScrollLinks(els.polesOverview);
           bindLocalActions(els.polesOverview);

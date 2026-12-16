@@ -70,7 +70,7 @@
     root.querySelectorAll("[data-toggle-red-tag]").forEach(btn => btn.addEventListener("click", () => toggleRedTag(btn.dataset.pole)));
     root.querySelectorAll("[data-toggle-less-than-12-comm]").forEach(btn => btn.addEventListener("click", () => toggleLessThan12CommClearance(btn.dataset.pole)));
     root.querySelectorAll("[data-toggle-riser-secure]").forEach(btn => btn.addEventListener("click", () => toggleRiserSecure(btn.dataset.pole)));
-    root.querySelectorAll("[data-toggle-comm-movements]").forEach(btn => btn.addEventListener("click", () => toggleCommMovements(btn.dataset.pole)));
+    root.querySelectorAll("[data-toggle-comm-movements]").forEach(btn => btn.addEventListener("click", () => toggleCommMovements(btn.dataset.pole, btn)));
     root.querySelectorAll("[data-clear-comm-movements]").forEach(btn => btn.addEventListener("click", () => clearCommMovements(btn.dataset.pole)));
     root.querySelectorAll("[data-copy-mr]").forEach(btn => btn.addEventListener("click", () => copyMR(btn.dataset.pole)));
     root.querySelectorAll("[data-copy-existing-violations]").forEach(btn => btn.addEventListener("click", async () => {
@@ -505,14 +505,13 @@
     markDirty();
   }
 
-  function toggleCommMovements(poleId) {
+  function toggleCommMovements(poleId, button) {
     const pole = S.getPole(poleId);
     const hasChanges = S.getSpanCommsForPole(poleId).some(row => Boolean(row.existingHOAChange || row.otherHOA));
     if (!pole || !hasChanges) return;
     recordUndoSnapshot();
     S.upsertPole({ ...pole, commMovementsActive: pole.commMovementsActive === false });
-    global.Calculations.recalculateSpansForPole(poleId);
-    renderAffectedPoles([poleId, ...S.getConnectedSpans(poleId).map(span => S.getOtherPoleId(span, poleId)).filter(Boolean)]);
+    renderAffectedPoles([poleId, ...S.getConnectedSpans(poleId).map(span => S.getOtherPoleId(span, poleId)).filter(Boolean)], button);
   }
 
   async function clearCommMovements(poleId) {
