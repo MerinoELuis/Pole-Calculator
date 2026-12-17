@@ -1,0 +1,18 @@
+# Change history
+
+Curated starting point; use Git for the complete history. One entry per user-visible change with profile, impact, compatibility and verification. No job data.
+
+## Unreleased — repository tooling
+
+- Added project memory, profile and plugin references, module map, release version automation and review procedure. No application behavior or JSON schema change.
+- Deferred by request: new example jobs and a permanent Playwright suite.
+
+## 1.8.289 — c6d710d
+
+- Calculator: hold the edited position during Comm Moves, HOA and MS refreshes. Prevent duplicate Enter commits. No saved job migration.
+
+## Earlier milestones
+
+- 44622dd and bd53d6c: APS anchor note ownership and PCO suppression.
+- b3b0fa1: shared undo history, profile modules and Pages deployment gated by checks.
+- 53bd19d: use entered wind speed to select the PLA Existing 250C case.

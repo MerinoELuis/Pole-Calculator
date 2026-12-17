@@ -1,6 +1,6 @@
 # Business Rules
 
-This document records the rules currently implemented in `calculations.js`, `auto-calculate-solver.js`, and `mr-logic.js`. Editable values always come from `AppState.settings`.
+Start with the [project matrix](PROJECT_CONTEXT.md) for scope. Shared calculations live in `js/domain/clearance-rules.js`, solver logic in `js/rules/auto-calculate-solver.js`, and wording in `js/rules/mr-logic.js`. Project defaults are distinct from the active job's settings.
 
 ## Height Arithmetic
 
@@ -53,7 +53,7 @@ If no power midspan exists, `Max Height at MS` remains blank and the status repo
 
 An active Birthmark is authoritative for Pole Type Check in every project when the row has a valid Tip. It makes the row `OK` despite missing Circumference or a mismatching/missing imported type, class, or height. A missing or invalid Tip remains an issue even when Birthmark is active. Without an active Birthmark, pole height issues are critical when the imported row has a missing Tip, a calculated height without a reference-table row, or a calculated height that differs from the imported pole type. Class-only differences remain review warnings. Critical height issues appear on the `Pole Type Check` tab and beside the affected pole in the calculator index; they are also included by the `Flagged only` filter.
 
-The `PLA Existing` and `Fiber` tabs are visible only for INTEC. `PLA Existing` appears immediately after `Pole Type Check` and before `Fiber`; it lists only poles present in the Excel `Collection` sheet. A warning icon appears next to years 2018 or later. This reminder does not affect Height/Class calculations, row status, severity, or their counts. If Excel has no year, the operator enters it in `PLA Existing`; no loading is selected until the year is known. Export is blocked until every listed pole has a year and each required wind speed is supplied.
+The `PLA Existing` and `PLA Proposed` tabs are visible only for INTEC. `PLA Existing` appears immediately after `Pole Type Check` and before `PLA Proposed`; it lists only poles present in the Excel `Collection` sheet. A warning icon appears next to years 2018 or later. This reminder does not affect Height/Class calculations, row status, severity, or their counts. If Excel has no year, the operator enters it in `PLA Existing`; no loading is selected until the year is known. Export is blocked until every listed pole has a year and each required wind speed is supplied.
 
 ### INTEC PLA Existing Load Cases
 

@@ -8,60 +8,11 @@ The application is a static browser application. It has no backend, framework, r
 
 Node and `package.json` provide the dependency-free `npm test` tooling; the package's numeric version is also used as the release identifier during deployment. They do not add a runtime dependency to the browser application.
 
-The numeric application version follows `package.json` semantic versioning. GitHub Pages injects that version plus the exact commit, branch, deployment time, and Actions run into `js/core/deployment-version.js`; the header displays the numeric version and build identifier.
+The numeric application version follows `package.json` semantic versioning. GitHub Pages injects that version plus the exact commit, branch, deployment time, and Actions run into `js/core/deployment-version.js`; the header displays the numeric version with build details in its tooltip.
 
 Every browser module is an IIFE that publishes a small API on `window`.
 
-`index.html` loads modules in dependency order:
-
-1. `libs/xlsx.full.min.js`
-2. `js/core/deployment-version.js`
-3. `js/core/performance-debug.js`
-4. `js/domain/height-math.js`
-5. `js/core/project-config.js`
-6. `js/domain/pole-resolution.js`
-7. `js/core/state-compat.js`
-8. `js/core/store-identity.js`
-9. `js/core/store.js`
-10. `js/domain/comm-movements.js`
-11. `js/domain/midspan-engine.js`
-12. `js/domain/pole-inset-calculation.js`
-13. `js/domain/clearance/power-clearance.js`
-14. `js/domain/clearance-rules.js`
-15. `js/rules/mr-logic.js`
-16. `js/rules/validations.js`
-17. `js/import/import-normalizers.js`
-18. `js/import/excel-import.js`
-19. `js/import/update-data-reconciler.js`
-20. `js/import/excel-review-wire-checks.js`
-21. `js/import/excel-review.js`
-22. `js/export/excel-export.js`
-23. `js/export/json-export.js`
-24. `js/export/compact-autoproposed.js`
-25. `js/export/autoexisting-export.js`
-26. `js/rules/auto-calculate/candidate-analysis.js`
-27. `js/rules/auto-calculate/candidate-generation.js`
-28. `js/rules/auto-calculate-solver.js`
-29. `js/ui/dialogs.js`
-30. `js/ui/theme.js`
-31. `js/ui/mobile-keyboard.js`
-32. `js/ui/floating-calculator.js`
-33. `js/ui/excel-review-renderer.js`
-34. `js/ui/fiber-tab-renderer.js`
-35. `js/ui/pla-existing-renderer.js`
-36. `js/ui/settings-renderer.js`
-37. `js/ui/poles/power-equipment-renderer.js`
-38. `js/ui/pole-renderer.js`
-39. `js/ui/controls.js`
-40. `js/core/persistence.js`
-41. `js/core/history.js`
-42. `js/ui/pole-navigation.js`
-43. `js/ui/comm-pairing-dialog.js`
-44. `js/ui/app.js`
-45. `js/ui/dom-contract.js`
-46. `js/ui/comm-table.js`
-47. `js/ui/span-colors.js`
-48. `js/ui/runtime.js`
+The script tags in `index.html` define the live load order. Run `npm run project:map` for the ordered inventory and see [Dependencies](DEPENDENCIES.md) for the data flow. Do not maintain a second numbered list by hand.
 
 Changing this order can break global dependencies. Pole resolution, state compatibility, and identity helpers load before the store; movement, Midspan, Pole Inset, and Power Clearance modules register before clearance calculations inject their helpers; import normalizers load before ExcelImport; Excel Review wire rules load before the audit coordinator, and its result renderer loads before the app initializes it. Update Data reconciliation loads after both the store and importer. The post-render runtime loads after the renderer because it annotates and normalizes generated DOM.
 
@@ -76,8 +27,8 @@ Changing this order can break global dependencies. Pole resolution, state compat
 | `core/store-identity.js` | `AppStoreIdentity` | Canonical pole identities and stable span-side/communication keys. |
 | `core/history.js` | `AppHistory` | Own undo/redo snapshots and the movement trace written to Debug data. |
 | `core/persistence.js` | `AppPersistence` | Save/load JSON, file handles, dirty-state tracking, and safe job filenames. |
-| `core/project-config.js` | `ProjectProfiles` | Keep INTEC and Metronet defaults outside calculation code. |
-| `core/deployment-version.js` | `DeploymentVersion` | Expose app version and deployment metadata. |
+| `core/project-config.js` | `ProjectProfiles` | Register profiles and switch job settings. |
+| `core/deployment-version.js` | `AppDeploymentVersion` | Expose app version and deployment metadata. |
 | `core/performance-debug.js` | `PoleCalcPerformance` | Collect opt-in timing samples for calculation and UI rendering. |
 | `domain/height-math.js` | `HeightUtils` | Parse and format height values using integer inches. |
 | `domain/pole-resolution.js` | `PoleResolution` | Normalize AERIAL, UG, and PCO state with UG priority. |
@@ -245,7 +196,7 @@ The same module filters generated regular movement lines from UG/PCO replacement
 
 ## Project Profiles
 
-`core/project-config.js` is the extension point for customer defaults. When the selected department changes, profile-owned clearances reset to the shared baseline first and then the selected profile's overrides are applied. This prevents a clearance omitted by one profile from inheriting the prior department's value.
+Customer defaults live in `js/projects/<profile>/rules.js`; `js/core/project-config.js` registers them. When the selected department changes, profile-owned clearances reset to the shared baseline first and then the selected profile's overrides are applied. This prevents a clearance omitted by one profile from inheriting the prior department's value.
 
 - INTEC: Top Comm by default, proposed owner visible, Service Drop/Re-sag visible, low-power Proposed MS adjustment enabled.
 - Metronet: Low Comm by default, WI selector with MidAm, Service Drop/Re-sag hidden, low-power Proposed MS adjustment disabled.
@@ -273,7 +224,7 @@ Auto Calculate supports either position setting for either profile. Profile-spec
 
 ## Safe Extension Points
 
-- Add project defaults in `core/project-config.js`.
+- Add project defaults in `js/projects/<profile>/rules.js`.
 - Add worksheet aliases and mappings in `import/excel-import.js`; put reusable cell/header conversions in `import/import-normalizers.js`.
 - Add normalized fields in constructors and `normalizeState()` together.
 - Add formulas or flagging rules in `domain/clearance-rules.js`.

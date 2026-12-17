@@ -6,6 +6,8 @@ The calculator imports raw pole data, lets users edit existing comm heights, pro
 
 ## Documentation
 
+Start with [project context and profile matrix](docs/PROJECT_CONTEXT.md), [module dependencies](docs/DEPENDENCIES.md) and [agent workflow](AGENTS.md). See [release and independent review](docs/RELEASE.md) before publishing.
+
 - [Architecture](docs/ARCHITECTURE.md): runtime modules, data flow, recalculation lifecycle, and extension points.
 - [Data Model](docs/DATA_MODEL.md): AppState, entity ownership, identities, physical spans, and REF semantics.
 - [Business Rules](docs/BUSINESS_RULES.md): formulas, matching priorities, clearances, Proposed, Auto Calculate, and Make Ready.

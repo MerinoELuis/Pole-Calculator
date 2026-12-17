@@ -9,7 +9,7 @@ This is the quick ownership map for code changes. Detailed behavior remains in t
 | `index.html` | — | Loads the static application in dependency order. |
 | `css/styles.css` | — | Application layout, tables, status and span colors. |
 | `libs/xlsx.full.min.js` | `MiniXLSX` | Third-party browser Excel parser; do not edit for application behavior. |
-| `js/core/deployment-version.js` | `DeploymentVersion` | Build and deployment metadata shown in the page header. |
+| `js/core/deployment-version.js` | `AppDeploymentVersion` | Local version; Pages injects deployment metadata. See `scripts/version.js`. |
 | `js/core/performance-debug.js` | `PoleCalcPerformance` | Opt-in timing samples for calculation and UI render performance. |
 | `js/projects/intec/rules.js` | `IntecProject` | INTEC profile, proposed owners, clearance defaults and Back Span review. |
 | `js/projects/metronet/rules.js` | `MetronetProject` | MetroNet, CSU and ComEd profiles; MidAm and ComEd workbook checks. |
@@ -49,6 +49,7 @@ Cable matching lives in `js/domain/cable-matching.js` (CableMatching), including
 | File | Global API | Responsibility |
 | --- | --- | --- |
 | `js/import/import-normalizers.js` | `ImportNormalizers` | Reusable worksheet/header/identifier/cell/height normalization. |
+| `js/import/midspan-json-import.js` | `MidspanJsonImport` | Plan O-CALC MS assignments by physical span and source endpoint. |
 | `js/import/excel-import.js` | `ExcelImport` | Convert Excel worksheets and saved JSON into normalized state. |
 | `js/import/excel-review.js` | `ExcelReview` | Read-only workbook audit against calculated state and Make Ready. |
 | `js/import/excel-review-wire-checks.js` | `ExcelReviewWireChecks` | Project-specific wire construction, insulator, and owner/size checks. |
@@ -66,6 +67,7 @@ Cable matching lives in `js/domain/cable-matching.js` (CableMatching), including
 | --- | --- | --- |
 | `js/ui/app.js` | browser coordinator | Initialize modules and coordinate events, history, persistence, dialogs, and refreshes. |
 | `js/ui/pole-renderer.js` | `PoleWorkspaceRenderer` | Render pole cards, communications, Proposed tables, review panels, and targeted refreshes. |
+| `js/ui/pole-viewport.js` | `PoleViewport` | Preserve field position, focus, disclosures and table scroll during card replacement. |
 | `js/ui/settings-renderer.js` | `PoleSettingsRenderer` | Render clearance/project settings and update Auto Proposed/export button state. |
 | `js/ui/controls.js` | `PoleActions` | Handle action buttons, comm edits, and Proposed span controls. |
 | `js/ui/dialogs.js` | `AppDialogs` | Shared confirmation, prompt, and message dialogs. |

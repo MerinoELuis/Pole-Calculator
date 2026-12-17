@@ -4,6 +4,10 @@
   "private": true,
   "description": "Dependency-free test tooling for the static Pole Span MR Calculator.",
   "scripts": {
+    "release:patch": "node scripts/version.js patch",
+    "version:sync": "node scripts/version.js sync",
+    "version:check": "node scripts/version.js check",
+    "project:map": "node scripts/project-map.js",
     "test": "node tests/run-all-tests.js",
     "test:syntax": "node tests/run-all-tests.js --syntax-only"
   },
