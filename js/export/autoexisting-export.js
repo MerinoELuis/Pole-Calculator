@@ -226,8 +226,10 @@
       return { ...result, canExport: false, ok: false, reason: "JSON download is not available." };
     }
     const filePart = global.AppPersistence?.safeJobFilePart?.(state?.jobName || state?.importedFileName || "pole_job") || "pole_job";
-    global.ProjectExport.downloadJson(`${filePart}_AutoExisting.json`, result.payload);
-    return { ...result, ok: true };
+    const filename = `${filePart}_AutoExisting.json`;
+    const direct = global.ProjectExport.downloadJobJson?.(filename, result.payload) === true;
+    if (!direct) global.ProjectExport.downloadJson(filename, result.payload);
+    return { ...result, ok: true, folderSavePending: direct };
   }
 
   global.AutoExistingExport = Object.freeze({

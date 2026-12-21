@@ -4,7 +4,9 @@
   const FILE_HANDLE_DB = "poleCalculatorFileHandles";
   const FILE_HANDLE_STORE = "handles";
   const SAVE_HANDLE_KEY = "currentSaveFile";
+  const EXPORT_DIRECTORY_KEY = "jobExportDirectory";
   const JSON_PICKER_ID = "pole-calculator-json";
+  const EXPORT_DIRECTORY_PICKER_ID = "pole-calculator-job-exports";
 
   function emptySaveDiagnostics() {
     return {
@@ -65,10 +67,22 @@
     let lastSaveDiagnostics = emptySaveDiagnostics();
     let lastLoadDiagnostics = emptyLoadDiagnostics();
     let restoredFileHandle = null;
+    let exportDirectoryHandle = null;
+    let exportDirectoryChosenInSession = false;
+    let directoryHandleWasRemembered = false;
+    let exportDirectoryMatchesSaveFile = false;
 
     readStoredFileHandle()
       .then(handle => { restoredFileHandle = handle; })
       .catch(error => console.warn("Could not restore the remembered JSON file location.", error));
+    readStoredHandle(EXPORT_DIRECTORY_KEY)
+      .then(handle => {
+        if (!exportDirectoryChosenInSession) {
+          exportDirectoryHandle = handle;
+          directoryHandleWasRemembered = Boolean(handle);
+        }
+      })
+      .catch(error => console.warn("Could not restore the remembered export folder.", error));
 
     function saveFileName() {
       const state = S.getState();
@@ -99,17 +113,58 @@
       restoredFileHandle = handle;
     }
 
-    async function readStoredFileHandle() {
+    async function readStoredHandle(key) {
       const db = await openFileHandleDb();
       if (!db) return null;
       const handle = await new Promise((resolve, reject) => {
         const tx = db.transaction(FILE_HANDLE_STORE, "readonly");
-        const request = tx.objectStore(FILE_HANDLE_STORE).get(SAVE_HANDLE_KEY);
+        const request = tx.objectStore(FILE_HANDLE_STORE).get(key);
         request.onsuccess = () => resolve(request.result || null);
         request.onerror = () => reject(request.error);
       });
       db.close();
       return handle;
+    }
+
+    function readStoredFileHandle() {
+      return readStoredHandle(SAVE_HANDLE_KEY);
+    }
+
+    async function storeExportDirectoryHandle(handle) {
+      const db = await openFileHandleDb();
+      if (!db) return false;
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(FILE_HANDLE_STORE, "readwrite");
+        tx.objectStore(FILE_HANDLE_STORE).put(handle, EXPORT_DIRECTORY_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      return true;
+    }
+
+    async function clearStoredExportDirectoryHandle() {
+      const db = await openFileHandleDb();
+      if (!db) return;
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(FILE_HANDLE_STORE, "readwrite");
+        tx.objectStore(FILE_HANDLE_STORE).delete(EXPORT_DIRECTORY_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    }
+
+    async function forgetExportDirectory() {
+      exportDirectoryChosenInSession = true;
+      exportDirectoryHandle = null;
+      directoryHandleWasRemembered = false;
+      exportDirectoryMatchesSaveFile = false;
+      try {
+        await clearStoredExportDirectoryHandle();
+      } catch (error) {
+        console.warn("Could not clear the remembered export folder.", error);
+      }
     }
 
     function savePayload() {
@@ -162,6 +217,143 @@
       const writable = await handle.createWritable();
       await writable.write(text);
       await writable.close();
+    }
+
+    function exportDownloadFallback(filename, data, reason) {
+      ProjectExport.downloadJson(filename, data);
+      toast(`${reason} The JSON was sent to the browser's Downloads location instead.`, "warning");
+      return { ok: true, method: "browser-download", warning: reason };
+    }
+
+    async function exportDirectoryHasWritePermission(handle) {
+      if (typeof handle?.queryPermission !== "function") return true;
+      try {
+        const options = { mode: "readwrite" };
+        if (await handle.queryPermission(options) === "granted") return true;
+        return typeof handle.requestPermission === "function"
+          && await handle.requestPermission(options) === "granted";
+      } catch {
+        return false;
+      }
+    }
+
+    async function exportJsonToJobFolder(filename, data) {
+      let directory = exportDirectoryHandle;
+      let selectedNow = false;
+      if (!directory) {
+        if (typeof global.showDirectoryPicker !== "function") {
+          return exportDownloadFallback(filename, data, "This browser cannot save directly to a selected folder.");
+        }
+        toast("Choose the same folder where the Pole Calculator JSON is saved.", "info");
+        try {
+          directory = await global.showDirectoryPicker({
+            id: EXPORT_DIRECTORY_PICKER_ID,
+            mode: "readwrite"
+          });
+        } catch (error) {
+          if (error?.name === "AbortError") {
+            toast("Export cancelled; no JSON was written.", "info");
+            return { ok: false, cancelled: true };
+          }
+          return exportDownloadFallback(filename, data, "The export folder could not be opened.");
+        }
+        selectedNow = true;
+        exportDirectoryChosenInSession = true;
+      }
+
+      if (!await exportDirectoryHasWritePermission(directory)) {
+        exportDirectoryHandle = null;
+        directoryHandleWasRemembered = false;
+        exportDirectoryMatchesSaveFile = false;
+        exportDirectoryChosenInSession = true;
+        await clearStoredExportDirectoryHandle().catch(() => {});
+        return exportDownloadFallback(filename, data, "Folder write permission was not granted.");
+      }
+
+      exportDirectoryMatchesSaveFile = false;
+      if (saveFileHandle) {
+        if (typeof directory.resolve !== "function") {
+          if (!selectedNow) {
+            exportDirectoryHandle = null;
+            directoryHandleWasRemembered = false;
+            await clearStoredExportDirectoryHandle().catch(() => {});
+          }
+          toast("This browser cannot verify the saved file's folder. No export file was written.", "warning");
+          return { ok: false, wrongFolder: true };
+        }
+        try {
+          const relative = await directory.resolve(saveFileHandle);
+          if (!relative || relative.length !== 1) {
+            if (!selectedNow) {
+              exportDirectoryHandle = null;
+              directoryHandleWasRemembered = false;
+              await clearStoredExportDirectoryHandle().catch(() => {});
+            }
+            toast(
+              selectedNow
+                ? "That is not the folder containing the open Pole Calculator JSON. Choose its folder and export again."
+                : "The saved Pole Calculator file is in a different folder. Click Export again to choose its folder.",
+              "warning"
+            );
+            return { ok: false, wrongFolder: true };
+          }
+          exportDirectoryMatchesSaveFile = true;
+        } catch (error) {
+          console.warn("Could not verify that the selected folder contains the Pole Calculator file.", error);
+          if (!selectedNow) {
+            exportDirectoryHandle = null;
+            directoryHandleWasRemembered = false;
+            await clearStoredExportDirectoryHandle().catch(() => {});
+          }
+          toast("Could not verify the Pole Calculator folder. No export file was written.", "warning");
+          return { ok: false, wrongFolder: true };
+        }
+      }
+
+      if (selectedNow) {
+        exportDirectoryHandle = directory;
+        try {
+          directoryHandleWasRemembered = await storeExportDirectoryHandle(directory);
+        } catch (error) {
+          console.warn("Could not remember the selected export folder.", error);
+          directoryHandleWasRemembered = false;
+        }
+      }
+
+      try {
+        let exists = false;
+        try {
+          await directory.getFileHandle(filename);
+          exists = true;
+        } catch (error) {
+          if (error?.name !== "NotFoundError") throw error;
+        }
+        if (exists) {
+          const replace = await confirmFallback(
+            "Replace existing export?",
+            `${filename} already exists in the selected folder. Replace it with this export?`,
+            "Replace file"
+          );
+          if (!replace) {
+            toast("Export cancelled; the existing JSON was kept.", "info");
+            return { ok: false, cancelled: true };
+          }
+        }
+        const handle = await directory.getFileHandle(filename, { create: true });
+        await writeSaveFile(handle, JSON.stringify(data, null, 2));
+        toast(
+          exportDirectoryMatchesSaveFile
+            ? `Saved ${filename} beside the Pole Calculator file.`
+            : directoryHandleWasRemembered
+              ? `Saved ${filename} in the remembered folder.`
+              : `Saved ${filename} in the selected folder. Choose that folder again after reopening the app.`,
+          "success"
+        );
+        return { ok: true, method: "selected-folder" };
+      } catch (error) {
+        console.warn("Could not write the JSON export into its selected folder.", error);
+        return exportDownloadFallback(filename, data, "The selected folder could not be written.");
+      }
     }
 
     function chooseJsonFileWithInput() {
@@ -449,6 +641,7 @@
         stage = "import_json";
         recordUndoSnapshot();
         await ExcelImport.importJsonFile(file);
+        if (method === "html-file-input") await forgetExportDirectory();
         ExcelReview.clearResults();
         if (S.getState().excelReviewSource?.collection?.rows?.length) ExcelReview.runReview();
         render();
@@ -490,6 +683,8 @@
       savePayload,
       serializedSavePayload,
       saveLocalFile,
+      exportJsonToJobFolder,
+      forgetExportDirectory,
       loadLocalFile,
       markDirty,
       markClean,
@@ -499,6 +694,7 @@
       getLoadDiagnostics: () => JSON.parse(JSON.stringify(lastLoadDiagnostics)),
       resetSaveFileHandle: () => {
         saveFileHandle = null;
+        void forgetExportDirectory();
         lastSaveDiagnostics = emptySaveDiagnostics();
         lastLoadDiagnostics = emptyLoadDiagnostics();
         updateSaveButtonState();

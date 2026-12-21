@@ -163,7 +163,9 @@ Every update writes a collapsed `[PoleCalc Update Data]` group to the browser co
 
 ## Compact AutoProposed JSON
 
-`Export Proposed` recalculates first and downloads the compact Web-to-plugin contract defined by `schemas/autoproposed.schema.json` and `AUTOPROPOSED_CONTRACT.md`.
+`Export Proposed` recalculates first and writes (or, when direct folder access is unavailable, downloads) the compact Web-to-plugin contract defined by `schemas/autoproposed.schema.json` and `AUTOPROPOSED_CONTRACT.md`.
+
+AutoProposed and AutoExisting exports use the explicitly selected job export directory when File System Access is available. On first export, choose the folder containing the Pole Calculator JSON; once remembered, later exports write there directly. When the active calculator file handle is available, the app verifies the folder contains that file; if it is not available, select the same folder manually. Loading a calculator JSON through the compatibility file chooser or starting a new Excel job clears the remembered export destination. Existing same-named exports require confirmation before replacement. If folder access or browser support is unavailable, the app clearly falls back to the standard browser download. A selected folder handle can be remembered in IndexedDB, but write permission may need renewed after reload.
 
 AutoProposed export is enabled for INTEC and Olsson OPPD. MetroNet-family profiles remain disabled until their plugin support is available. Export requires at least one proposed aerial fiber, except in Olsson OPPD `OVERLASH` mode, which can export without adding a new fiber attachment.
 
@@ -293,7 +295,7 @@ EXCEL_Wecom-SUPRAZ1.1_2026-07-13.xlsx
 
 ## AutoExisting JSON
 
-The INTEC-only `PLA Existing` tab downloads a separate `AutoExisting.json`; it does not add loading cases to AutoProposed. It lists only poles from Excel's Collection sheet. The contract is defined by `schemas/autoexisting.schema.json`. The job-wide principal profile is recorded once at the top level; each pole entry carries its own installed year, wind speed, status, and exact case list.
+The INTEC-only `PLA Existing` tab exports a separate `AutoExisting.json`; it does not add loading cases to AutoProposed. It lists only poles from Excel's Collection sheet. The contract is defined by `schemas/autoexisting.schema.json`. The job-wide principal profile is recorded once at the top level; each pole entry carries its own installed year, wind speed, status, and exact case list.
 
 - No case is selected for a pole whose year is unknown. The operator can enter the missing year in PLA Existing.
 - Export stays disabled until every pole has a year. For 2018+ poles it also requires a pole-specific wind speed above 0 mph.

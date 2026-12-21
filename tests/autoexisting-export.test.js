@@ -103,6 +103,16 @@ const exportResult = api.exportAutoExistingJson(state);
 assert.equal(exportResult.ok, true);
 assert.equal(downloaded.filename, "CTL_PRJ27564_AutoExisting.json");
 assert.equal(downloaded.payload.format, "AutoExisting");
+let routedAutoExisting = null;
+window.ProjectExport.downloadJobJson = (filename, payload) => {
+  routedAutoExisting = { filename, payload };
+  return true;
+};
+const directExportResult = api.exportAutoExistingJson(state);
+assert.equal(directExportResult.folderSavePending, true, "the app's selected-folder writer handles this export");
+assert.equal(routedAutoExisting.filename, "CTL_PRJ27564_AutoExisting.json");
+assert.equal(downloaded.payload.format, "AutoExisting", "direct routing must not trigger a duplicate download");
+delete window.ProjectExport.downloadJobJson;
 
 delete state.poles.P3.metadata.plaExisting.yearInstalled;
 const rendererPath = path.join(__dirname, "..", "js", "ui", "pla-existing-renderer.js");

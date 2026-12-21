@@ -952,7 +952,7 @@
         toast(result?.reason || "AutoExisting could not be exported.", "warning");
         return;
       }
-      toast("AutoExisting JSON exported.", "success");
+      if (!result.folderSavePending) toast("AutoExisting JSON exported.", "success");
     });
     els.followProposedBtn.addEventListener("click", () => {
       if (els.followProposedBtn.disabled) return;
@@ -1211,6 +1211,8 @@
         confirmLabel
       }).then(Boolean)
     });
+    global.ProjectExport.setJobExportWriter?.((filename, data) =>
+      persistence.exportJsonToJobFolder(filename, data));
     history = global.AppHistory.create({
       S,
       Calculations: global.Calculations,

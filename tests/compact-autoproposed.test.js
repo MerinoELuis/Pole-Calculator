@@ -682,6 +682,17 @@ assert.equal(api.exportCompactProposedJson(), true);
 assert.equal(download.filename, "pole_job_AutoProposed.json");
 assert.equal("app" in download.payload, false);
 assert.equal("commMakeReady" in download.payload, false);
+let routedAutoProposed = null;
+window.ProjectExport.downloadJobJson = (filename, payload) => {
+  routedAutoProposed = { filename, payload };
+  return true;
+};
+download = null;
+assert.equal(api.exportCompactProposedJson(), true);
+assert.equal(routedAutoProposed.filename, "pole_job_AutoProposed.json");
+assert.equal(download, null, "the direct folder writer must prevent a duplicate browser download");
+delete window.ProjectExport.downloadJobJson;
+download = { filename: "pole_job_AutoProposed.json", payload: routedAutoProposed.payload };
 
 state.settings.projectProfile = "OLSSON_OPPD";
 state.settings.proposedOwner = "Cox";

@@ -95,3 +95,7 @@ Existing NESC load cases use a separate `AutoExisting.json` contract, with every
 ## DEC-019 — INTEC insulator restriction
 
 INTEC does not accept Pin 7.5in on any cable. This does not change the shared power catalog for MidAm, ComEd or Olsson OPPD.
+
+## DEC-020 — Write plugin exports to a selected job directory
+
+The calculator's saved FileSystemFileHandle does not grant access to its parent directory. AutoExisting and AutoProposed therefore ask once for the directory; when a current saved-file handle exists, require the chosen directory to contain that file. Remember the directory handle in IndexedDB and write exports with an explicit replacement confirmation. Do not silently fall back to Downloads after a user cancels the directory picker; use browser download only when folder access is unsupported or fails, and explain the fallback.

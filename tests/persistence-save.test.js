@@ -10,7 +10,7 @@ const persistenceSource = fs.readFileSync(
   "utf8"
 );
 
-function createPersistence({ showSaveFilePicker, showOpenFilePicker, indexedDB, writableError, downloadError, confirmFallback } = {}) {
+function createPersistence({ showSaveFilePicker, showOpenFilePicker, showDirectoryPicker, indexedDB, writableError, downloadError, confirmFallback } = {}) {
   const state = { jobName: "New Job", importedFileName: "", poles: { P1: {} } };
   const downloads = [];
   const toasts = [];
@@ -31,6 +31,7 @@ function createPersistence({ showSaveFilePicker, showOpenFilePicker, indexedDB, 
     AppStore: { CURRENT_VERSION: 1, getState: () => state },
     showSaveFilePicker: showSaveFilePicker || (async () => handle),
     showOpenFilePicker,
+    showDirectoryPicker,
     indexedDB,
     document: {
       body: { appendChild() {} },
@@ -48,7 +49,7 @@ function createPersistence({ showSaveFilePicker, showOpenFilePicker, indexedDB, 
     AppCalculations: { recalculateAll() {} }
   };
   const testConsole = { ...console, warn() {} };
-  vm.runInNewContext(persistenceSource, { window, console: testConsole, Date, JSON, Promise });
+  vm.runInNewContext(persistenceSource, { window, console: testConsole, Date, JSON, Promise, queueMicrotask });
   const persistence = window.AppPersistence.create({
     S: window.AppStore,
     Calculations: window.AppCalculations,
@@ -156,6 +157,134 @@ async function run() {
     assert.equal(diagnostics.stage, "fallback_download");
     assert.equal(diagnostics.reason, "Browser blocked the download");
     assert.equal(diagnostics.fallbackFrom.message, "Selected file is read-only");
+  }
+
+  {
+    const values = new Map();
+    const indexedDB = {
+      open() {
+        const db = {
+          transaction() {
+            const transaction = {
+              objectStore() {
+                return {
+                  put(value, key) {
+                    values.set(key, value);
+                    queueMicrotask(() => transaction.oncomplete?.());
+                  },
+                  get(key) {
+                    const request = {};
+                    queueMicrotask(() => {
+                      request.result = values.get(key);
+                      request.onsuccess?.();
+                    });
+                    return request;
+                  },
+                  delete(key) {
+                    values.delete(key);
+                    queueMicrotask(() => transaction.oncomplete?.());
+                  }
+                };
+              },
+              oncomplete: null
+            };
+            return transaction;
+          },
+          close() {}
+        };
+        const request = { result: db };
+        queueMicrotask(() => request.onsuccess?.());
+        return request;
+      }
+    };
+    const writes = [];
+    const fileHandle = {
+      name: "New_Job_Pole_Calculator.json",
+      async createWritable() {
+        return {
+          async write(value) { writes.push(value); },
+          async close() {}
+        };
+      }
+    };
+    let fileExists = false;
+    let pickerCalls = 0;
+    let confirmationCalls = 0;
+    const directoryHandle = {
+      async resolve(handle) {
+        return handle.name === fileHandle.name ? [handle.name] : null;
+      },
+      async queryPermission() { return "granted"; },
+      async getFileHandle(name, options) {
+        assert.equal(name, "New_Job_AutoProposed.json");
+        if (!options && !fileExists) throw new DOMException("Not found", "NotFoundError");
+        if (!options) return { name };
+        fileExists = true;
+        return fileHandle;
+      }
+    };
+    const { persistence, downloads, toasts } = createPersistence({
+      showDirectoryPicker: async options => {
+        pickerCalls++;
+        assert.equal(options.mode, "readwrite");
+        return directoryHandle;
+      },
+      indexedDB,
+      confirmFallback: async () => {
+        confirmationCalls++;
+        return false;
+      }
+    });
+    await persistence.saveLocalFile();
+    const first = await persistence.exportJsonToJobFolder("New_Job_AutoProposed.json", { project: "INTEC" });
+    assert.equal(first.ok, true);
+    assert.equal(first.method, "selected-folder");
+    assert.equal(pickerCalls, 1, "the user selects the export directory only once");
+    assert.equal(downloads.length, 0, "supported direct folder writes must not download a duplicate");
+    assert.equal(JSON.parse(writes[0]).project, "INTEC");
+    assert.match(toasts.at(-1)[0], /beside the Pole Calculator file/);
+
+    const second = await persistence.exportJsonToJobFolder("New_Job_AutoProposed.json", { project: "INTEC", revision: 2 });
+    assert.equal(second.cancelled, true, "an existing export is not silently overwritten");
+    assert.equal(confirmationCalls, 1);
+    assert.equal(writes.length, 1);
+    assert.equal(pickerCalls, 1, "the remembered destination is reused");
+
+    const reloaded = createPersistence({
+      indexedDB,
+      showDirectoryPicker: async () => { throw new Error("remembered folder should be reused"); },
+      confirmFallback: async () => true
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const afterReload = await reloaded.persistence.exportJsonToJobFolder(
+      "New_Job_AutoProposed.json",
+      { project: "INTEC", revision: 3 }
+    );
+    assert.equal(afterReload.method, "selected-folder", "the directory handle survives an app reload");
+    assert.equal(reloaded.downloads.length, 0);
+  }
+
+  {
+    let savedWrites = 0;
+    const { persistence, toasts } = createPersistence({
+      showDirectoryPicker: async () => ({
+        async resolve() { return null; },
+        async getFileHandle() { savedWrites++; }
+      })
+    });
+    await persistence.saveLocalFile();
+    const result = await persistence.exportJsonToJobFolder("New_Job_AutoExisting.json", {});
+    assert.equal(result.wrongFolder, true);
+    assert.equal(savedWrites, 0, "don't write exports into a folder without the open calculator job");
+    assert.match(toasts.at(-1)[0], /not the folder containing/);
+  }
+
+  {
+    const { persistence, downloads } = createPersistence();
+    // No directory picker support must preserve the established browser-download path.
+    const direct = await persistence.exportJsonToJobFolder("New_Job_AutoExisting.json", { format: "AutoExisting" });
+    assert.equal(direct.method, "browser-download");
+    assert.equal(downloads.length, 1);
   }
 
   console.log("Persistence save fallback tests passed.");

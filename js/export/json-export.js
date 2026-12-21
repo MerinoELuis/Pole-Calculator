@@ -5,6 +5,7 @@
   // fields while the calculation/debug views read canonical AppStore values.
   const S = () => global.AppStore;
   const H = () => global.HeightUtils;
+  let jobExportWriter = null;
 
   function downloadJson(filename, data) {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
@@ -16,6 +17,25 @@
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  }
+
+  function setJobExportWriter(writer) {
+    jobExportWriter = typeof writer === "function" ? writer : null;
+  }
+
+  // Use the remembered, explicitly selected job folder when the application
+  // has installed a File System Access writer; keep normal browser downloads
+  // available in isolated tests and browsers without directory support.
+  function downloadJobJson(filename, data) {
+    if (!jobExportWriter) return false;
+    try {
+      Promise.resolve(jobExportWriter(filename, data))
+        .catch(error => console.error("Could not export JSON to the selected job folder.", error));
+    } catch (error) {
+      console.error("Could not start JSON export to the selected job folder.", error);
+      return false;
+    }
+    return true;
   }
 
   function safeJobFilePart(value) {
@@ -432,6 +452,8 @@
     exportJson,
     exportProposedJson,
     exportDebugJson,
-    downloadJson
+    downloadJson,
+    downloadJobJson,
+    setJobExportWriter
   };
 })(window);

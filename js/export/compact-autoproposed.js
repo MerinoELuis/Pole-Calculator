@@ -1172,7 +1172,9 @@
       return false;
     }
     const jobName = safeJobFilePart(state?.jobName || state?.importedFileName || "pole_job");
-    global.ProjectExport?.downloadJson?.(`${jobName}_AutoProposed.json`, payload);
+    const filename = `${jobName}_AutoProposed.json`;
+    const direct = global.ProjectExport?.downloadJobJson?.(filename, payload) === true;
+    if (!direct) global.ProjectExport?.downloadJson?.(filename, payload);
     return true;
   }
 

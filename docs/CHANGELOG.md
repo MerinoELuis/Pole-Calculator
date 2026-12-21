@@ -6,6 +6,10 @@ Curated starting point; use Git for the complete history. One entry per user-vis
 
 - Reject Pin 7.5in on Secondary and Neutral as well as Primary. No other profile or saved data changes. Covered by tests/excel-review-wire-checks.test.js.
 
+## 1.8.291 — Export destination
+
+- AutoExisting and AutoProposed can write beside the saved calculator job after the user selects that folder once. Confirm before replacing a same-named export; preserve browser-download fallback where direct access is unsupported or fails.
+
 ## Unreleased — repository tooling
 
 - Added project memory, profile and plugin references, module map, release version automation and review procedure. No application behavior or JSON schema change.
