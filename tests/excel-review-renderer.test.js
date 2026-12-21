@@ -59,7 +59,7 @@ assert.match(reviewResults.innerHTML, /Import a raw Excel file/);
 
 const activeProblemDetail = {
   dataset: { reviewResultPole: "P1" },
-  open: false,
+  open: true,
   addEventListener(name, handler) { if (name === "toggle") this.onToggle = handler; }
 };
 const passingDetail = {
@@ -67,24 +67,30 @@ const passingDetail = {
   open: false,
   addEventListener() {}
 };
+const secondProblemDetail = {
+  dataset: { reviewResultPole: "P3" },
+  open: false,
+  addEventListener(name, handler) { if (name === "toggle") this.onToggle = handler; }
+};
 const reviewState = {
   reviewedAt: "2026-11-11T12:00:00.000Z",
-  summary: { errors: 1, warnings: 0, passed: 1 },
+  summary: { errors: 2, warnings: 0, passed: 1 },
   globalChecks: [],
   results: [
     { poleId: "P1", sequence: "1", overallStatus: "ERROR", hoaStatus: "ERROR", finalStatus: "PASS", checks: [{ status: "ERROR", phase: "HOA", title: "Test" }] },
-    { poleId: "P2", sequence: "2", overallStatus: "PASS", hoaStatus: "PASS", finalStatus: "PASS", checks: [{ status: "PASS", phase: "HOA", title: "Test" }] }
+    { poleId: "P2", sequence: "2", overallStatus: "PASS", hoaStatus: "PASS", finalStatus: "PASS", checks: [{ status: "PASS", phase: "HOA", title: "Test" }] },
+    { poleId: "P3", sequence: "3", overallStatus: "ERROR", hoaStatus: "ERROR", finalStatus: "PASS", checks: [{ status: "ERROR", phase: "FINAL", title: "Test" }] }
   ]
 };
 window.ExcelReview.getReviewState = () => reviewState;
 const reviewUiState = { ui: { excelReviewExpandedPoleIds: [] }, excelReviewSource: { collection: { rows: [{}] } }, poles: {} };
-const reviewDetails = [activeProblemDetail, passingDetail];
+const reviewDetails = [activeProblemDetail, passingDetail, secondProblemDetail];
 const populatedReviewResults = {
   innerHTML: "",
   querySelectorAll(selector) {
     if (selector.startsWith("details[open]")) return reviewDetails.filter(detail => detail.open);
     if (selector === "details[data-review-result-pole]") return reviewDetails;
-    if (selector.includes("data-review-has-problem=\"true\"")) return [activeProblemDetail];
+    if (selector.includes("data-review-has-problem=\"true\"")) return [activeProblemDetail, secondProblemDetail];
     return [];
   }
 };
@@ -111,15 +117,17 @@ interactiveRenderer.renderExcelReviewResults();
 assert.match(populatedReviewResults.innerHTML, /data-review-has-problem="true"/);
 assert.match(populatedReviewResults.innerHTML, /data-review-has-problem="false"/);
 const expandResult = interactiveRenderer.toggleExcelReviewProblemPoles();
-assert.equal(expandResult.count, 1, "the action affects only poles with active findings");
-assert.equal(expandResult.expanded, true, "the first click expands the problem poles");
+assert.equal(expandResult.count, 2, "the action affects every pole with active findings");
+assert.equal(expandResult.expanded, true, "a manually opened pole does not prevent the action from expanding the remaining problem poles");
 assert.equal(activeProblemDetail.open, true);
+assert.equal(secondProblemDetail.open, true, "a collapsed problem pole is opened together with the manually opened one");
 assert.equal(passingDetail.open, false, "passing poles remain collapsed");
-assert.equal(Array.from(reviewUiState.ui.excelReviewExpandedPoleIds).join(","), "P1", "expanded pole IDs are saved with UI state");
+assert.equal(Array.from(reviewUiState.ui.excelReviewExpandedPoleIds).sort().join(","), "P1,P3", "all opened problem pole IDs are saved with UI state");
 assert.equal(dirtyCount, 1, "saving the expanded view marks the job dirty");
 const collapseResult = interactiveRenderer.toggleExcelReviewProblemPoles();
 assert.equal(collapseResult.expanded, false, "the same action collapses poles once all problem poles are open");
 assert.equal(activeProblemDetail.open, false);
+assert.equal(secondProblemDetail.open, false, "manually and globally expanded problem poles are both collapsed");
 assert.equal(Array.from(reviewUiState.ui.excelReviewExpandedPoleIds).join(","), "", "collapsed problem poles are removed from saved open state");
 assert.equal(dirtyCount, 2);
 activeProblemDetail.open = false;
