@@ -1,6 +1,6 @@
 # Test Plan
 
-This document defines regression coverage for the current behavior. Dependency-free Node tests cover domain rules, the best-available Auto Calculate solver, compact export, fixtures, schema contracts, UI helper modules, runtime ordering, the floating calculator, Excel Review, Update Data merging, canonical pole identities, and equipment actions. Browser smoke testing remains required for full import/edit/save workflows.
+This document defines regression coverage for the current behavior. Dependency-free Node tests cover domain rules, the best-available Auto Calculate solver, compact export, fixtures, schema contracts, UI helper modules, runtime ordering, the floating calculator, Excel Review, Update Data merging, canonical pole identities, and equipment actions. Playwright covers browser startup, view navigation, theme state, synthetic saved-job Load, and browser-download Save fallback. Real Excel import/update and plugin application still require representative workbook/plugin validation.
 
 ## Run the complete suite
 
@@ -21,6 +21,18 @@ For syntax and JSON checks without regression tests:
 npm run test:syntax
 ```
 
+For browser smoke tests (install Chromium once with `npx playwright install chromium`):
+
+```powershell
+npm run test:e2e
+```
+
+For repeatable large-job local recalculation checks, run an 80-pole and a 200-pole synthetic chain:
+
+```powershell
+npm run test:perf
+```
+
 Node is optional development tooling only. It is not a runtime requirement and does not add a GitHub Pages build step.
 
 ## Verification Levels
@@ -30,8 +42,8 @@ Node is optional development tooling only. It is not a runtime requirement and d
 3. State tests: domain modules load with a controlled `window` and call calculations/exporters directly.
 4. Solver tests: TOP/LOW candidate generation, ranking, partial retention, and source locking are checked independently.
 5. UI module tests: DOM identities, table-column removal, per-pole colors, and refresh order are verified without a browser framework.
-6. Browser smoke tests: import, edit, Auto Calculate, Save/Load, Update Data, and export through the real UI.
-7. Excel fixture tests: import representative INTEC and Metronet workbooks when available.
+6. Browser smoke tests: view navigation, theme, synthetic saved-job Load, and Save fallback through the real UI; add other flows as stable fixtures become available.
+7. Synthetic profile matrix: exercise profile switching/defaults and rules without customer data. Excel structure/import edge cases remain supplemental fixtures when sanitized workbooks become available.
 
 Recent UI/domain extractions retain their contracts through dedicated source-level tests: `ExcelReviewRenderer` preserves escaping and empty-review state, `PoleNavigation` preserves hidden/unknown-pole selection, `PoleInsetCalculationModule` retains selected physical-span behavior, and `AppStoreIdentity` retains canonical identity/key formats. Excel Review wire-policy checks are exercised independently and through the complete review regression suite.
 
@@ -63,6 +75,10 @@ The runner discovers every file ending in `.test.js`. Important groups include:
 - `ui-span-colors.test.js`
 - `ui-runtime.test.js`
 - `index-runtime-order.test.js`
+
+## Synthetic data policy
+
+No customer workbook is required for the baseline suite. The saved-job browser test wraps `tests/fixtures/compact-normal-state.json` as a synthetic calculator save. Project-profile defaults and isolation are covered by `tests/project-config.test.js`; domain tests construct synthetic poles/spans and include profile-specific cases. Do not fabricate Excel worksheet layouts as if they were verified against customer templates. Add sanitized workbook fixtures only after the actual sheet/header shape is available.
 
 Exact input and expected-output data belong in `tests/fixtures/` and `tests/expected/`.
 

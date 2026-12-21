@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+const jobFileNameSource = fs.readFileSync(path.join(__dirname, "..", "js", "core", "job-file-name.js"), "utf8");
 const persistenceSource = fs.readFileSync(
   path.join(__dirname, "..", "js", "core", "persistence.js"),
   "utf8"
@@ -49,7 +50,7 @@ function createPersistence({ showSaveFilePicker, showOpenFilePicker, showDirecto
     AppCalculations: { recalculateAll() {} }
   };
   const testConsole = { ...console, warn() {} };
-  vm.runInNewContext(persistenceSource, { window, console: testConsole, Date, JSON, Promise, queueMicrotask });
+  vm.runInNewContext(`${jobFileNameSource}\n${persistenceSource}`, { window, console: testConsole, Date, JSON, Promise, queueMicrotask });
   const persistence = window.AppPersistence.create({
     S: window.AppStore,
     Calculations: window.AppCalculations,

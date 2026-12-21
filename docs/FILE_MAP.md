@@ -21,6 +21,7 @@ This is the quick ownership map for code changes. Detailed behavior remains in t
 | `js/core/store-identity.js` | `AppStoreIdentity` | Canonical pole identity and stable span-side/comm keys. |
 | `js/core/history.js` | `AppHistory` | Up to 100 undo steps with shared unchanged branches. Restore into a detached working copy. Debug traces are independent. |
 | `js/core/persistence.js` | `AppPersistence` | Save/load, file handles, dirty-state tracking, and safe filenames. |
+| `js/core/job-file-name.js` | `JobFileName` | Normalize job names into safe filenames for saved jobs and exports. |
 
 ## Domain and rules
 

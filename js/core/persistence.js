@@ -48,18 +48,6 @@
     };
   }
 
-  function safeJobFilePart(value) {
-    const raw = String(value || "pole_job")
-      .replace(/\.(?:json|xlsx?|xlsm|csv)$/i, "")
-      .replace(/_(?:Pole_Calculator|AutoProposed|Debug)$/i, "")
-      .replace(/^excel[_\-\s]*/i, "")
-      .replace(/[_\-\s]*20\d{2}[-_]\d{2}[-_]\d{2}$/i, "")
-      .trim();
-    return (raw || "pole_job")
-      .replace(/[<>:"/\\|?*\u0000-\u001F]+/g, "_")
-      .replace(/\s+/g, "_");
-  }
-
   function create({ S, Calculations, ProjectExport, ExcelImport, ExcelReview, els, render, recordUndoSnapshot, toast, confirmFallback = async () => false }) {
     let saveFileHandle = null;
     let lastSavedSerialized = "";
@@ -86,7 +74,7 @@
 
     function saveFileName() {
       const state = S.getState();
-      return `${safeJobFilePart(state.jobName || state.importedFileName || "pole_job")}_Pole_Calculator.json`;
+      return `${global.JobFileName.safeJobFilePart(state.jobName || state.importedFileName || "pole_job")}_Pole_Calculator.json`;
     }
 
     function openFileHandleDb() {
@@ -704,5 +692,5 @@
     };
   }
 
-  global.AppPersistence = Object.freeze({ create, safeJobFilePart });
+  global.AppPersistence = Object.freeze({ create, safeJobFilePart: global.JobFileName.safeJobFilePart });
 })(window);

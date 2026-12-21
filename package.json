@@ -10,7 +10,8 @@
     "project:map": "node scripts/project-map.js",
     "test": "node tests/run-all-tests.js",
     "test:syntax": "node tests/run-all-tests.js --syntax-only",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:perf": "node tests/local-refresh.test.js 80 && node tests/local-refresh.test.js 200"
   },
   "engines": {
     "node": ">=18"
