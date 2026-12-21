@@ -9,9 +9,13 @@
     "version:check": "node scripts/version.js check",
     "project:map": "node scripts/project-map.js",
     "test": "node tests/run-all-tests.js",
-    "test:syntax": "node tests/run-all-tests.js --syntax-only"
+    "test:syntax": "node tests/run-all-tests.js --syntax-only",
+    "test:e2e": "playwright test"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }
