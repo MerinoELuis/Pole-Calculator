@@ -64,8 +64,8 @@ function renderProjectViews(projectProfile, activeView) {
       }
     };
   };
-  const tabs = ["calculator", "poleClass", "plaExisting", "fiber", "excelReview"].map(viewTab => makeElement({ viewTab }));
-  const panels = ["calculator", "poleClass", "plaExisting", "fiber", "excelReview"].map(viewPanel => makeElement({ viewPanel }));
+  const tabs = ["calculator", "poleClass", "fiber", "plaExisting", "excelReview"].map(viewTab => makeElement({ viewTab }));
+  const panels = ["calculator", "poleClass", "fiber", "plaExisting", "excelReview"].map(viewPanel => makeElement({ viewPanel }));
   const window = {
     ExcelReviewRenderer: { create: () => ({}) },
     ExcelImport: {

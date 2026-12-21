@@ -17,7 +17,7 @@
 | `spanComms` | object map | Physical comm rows keyed by span, pole, owner, and Wire ID. |
 | `spanPower` | object map | Imported power wires and user HOA changes used to derive Midspan and maximum comm heights. |
 | `makeReadyReferences` | array | Imported Make Ready attachment references. |
-| `fiberAssignments` | array | Per-reference or manual fiber assignments for type, MST ports, New/Overlash mode, and selected physical span. Diameter stays global per fiber type in `settings.fiberSizes`. |
+| `fiberAssignments` | array | Per-reference or manual fiber assignments for type, MST ports, New/Overlash mode, and selected physical span or explicit outside-Collection destination. Diameter stays global per fiber type in `settings.fiberSizes`. |
 | `excelReviewSource` | object | Original headers and rows from Collection, Span, Span.Wire, Equipment, Anchor, Anchor.Guys, Make Ready, and Make Ready.Comm Transfers. |
 | `excelReviewIgnoredChecks` | object map | Stable review finding keys explicitly ignored by the user for this job. |
 | `poleClassChecks` | array | Pole height/class comparison data. |
@@ -72,7 +72,7 @@ Important settings and defaults:
 | `showResagServiceDrop` | profile default | Whether the active profile exposes the Re-sag Service Drop control; enabled for INTEC and Olsson OPPD. |
 | `attachmentMessengerSize` | blank | Messenger diameter exported to AutoProposed. Defaults to `0.25` for Cox 96CT and `0.242` for detected 144CT when empty. |
 | `fiberSizes` | `{}` | Global fiber diameter by detected count or `MST`. Cox 96CT defaults to `0.53`; detected 144CT defaults to `0.51`. User-entered values are preserved. |
-| `fiberPlanDefaults` | `{ mstPorts: "" }` | Optional bulk-apply default for MST port count in the Fiber view. New/Overlash comes from the imported Excel row and is editable only on that fiber's row. |
+| `fiberPlanDefaults` | `{ mstPorts: "", messengerDiameters: {}, installType: "" }` | Optional MST port default, global per-messenger-size diameter map, and New/Overlash default for newly added routes. The global install action also writes editable per-route overrides for current Collection routes. Messenger selection itself is stored per pole at `metadata.fiberAssignment.messengerSize`; fiber diameters remain global in `fiberSizes`. |
 
 The hidden `COMED` work instruction uses the MetroNet calculation profile with its WI-specific clearance set: 48 inches pole Low Power-comm, 12 inches Comm-comm, 4 inches Bolt-bolt, 30 inches Midspan Power-comm, 4 inches Midspan Comm-comm, 4 inches below a low streetlight bracket, and 12 inches below a streetlight drip loop. ComEd does not use separate Primary-comm or Midspan Primary-comm clearances.
 
@@ -87,6 +87,7 @@ Imported, editable, and derived values live together but have different ownershi
 | `poleHeight` | imported/editable | Pole height/type reference. |
 | `tipHeight` | imported | Above-ground tip measurement used by Pole Type Check. |
 | `metadata.plaExisting` | editable | Per-pole Year Installed override (only when Excel has no year) and positive wind speed (mph) for 2018+ poles. Preserved by Save/Load and Update Data. |
+| `metadata.fiberAssignment.messengerSize` | editable | INTEC Fiber Assignment's per-pole messenger selection (`6.6M`, `6M`, or `10M`), preserved by Save/Load and Update Data. Its diameter remains global in `settings.fiberPlanDefaults.messengerDiameters`. |
 | `lowPower` | imported/editable/derived from equipment action | Effective lowest power attachment on the pole. |
 | `maxCommHeight` | derived | Lowest applicable Low Power and project-specific equipment ceiling. |
 | `topComm`, `lowComm` | derived | Highest and lowest effective comm HOA, excluding INTEC POF rows. |

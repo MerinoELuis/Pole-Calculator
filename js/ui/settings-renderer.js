@@ -143,13 +143,13 @@
         els.autoCalculateBtn.setAttribute("aria-label", autoCalculateLabel);
 
         if (els.importMidspansBtn) {
-          const fiberRows = global.FiberTabRenderer?.buildRows?.(state) || [];
+          const fiberRows = global.FiberTabRenderer?.buildRows?.(state, { collectionOnly: true }) || [];
           const hasAssignedFiber = fiberRows.some(row => global.FiberTabRenderer?.isFiberRowAssigned?.(row) === true);
           els.importMidspansBtn.disabled = !hasAssignedFiber;
           els.importMidspansBtn.classList.toggle("btn-disabled", !hasAssignedFiber);
           els.importMidspansBtn.title = hasAssignedFiber
             ? "Update matching O-CALC MS values from the plugin Midspans JSON."
-            : "Assign at least one fiber to a physical span in PLA Proposed first.";
+            : "Assign at least one fiber to a physical span in Fiber Assignment first.";
         }
 
         if (els.exportProposedJsonBtn) {
@@ -168,6 +168,14 @@
                     ? "Select the owner of the existing messenger as Proposed Owner so Overlash can use its current HOA."
                     : "Add at least one proposed fiber before exporting."
                 : "Export the proposed fiber data.";
+        }
+        if (els.exportAutoMRBtn) {
+          const autoMR = global.AutoMRExport?.inspect?.(state);
+          const canExportAutoMR = autoMR?.canExport === true;
+          els.exportAutoMRBtn.disabled = !canExportAutoMR;
+          els.exportAutoMRBtn.classList.toggle("btn-disabled", !canExportAutoMR);
+          els.exportAutoMRBtn.classList.toggle("btn-success", canExportAutoMR);
+          els.exportAutoMRBtn.title = autoMR?.reason || "Export Collection Make Ready and the INTEC fiber plan.";
         }
         if (els.exportDebugJsonBtn) {
           const buildSource = String(global.AppDeploymentVersion?.source || "development").toLowerCase();

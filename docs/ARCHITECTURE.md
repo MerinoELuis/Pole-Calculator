@@ -16,7 +16,7 @@ The script tags in `index.html` define the live load order. Run `npm run project
 
 Changing this order can break global dependencies. Pole resolution, state compatibility, and identity helpers load before the store; movement, Midspan, Pole Inset, and Power Clearance modules register before clearance calculations inject their helpers; import normalizers load before ExcelImport; Excel Review wire rules load before the audit coordinator, and its result renderer loads before the app initializes it. Update Data reconciliation loads after both the store and importer. The post-render runtime loads after the renderer because it annotates and normalizes generated DOM.
 
-`AutoExistingExport` loads after JSON export and before UI initialization. `PlaExistingRenderer` loads after the Fiber renderer and before the app coordinator.
+`AutoExistingExport` loads after JSON export and before UI initialization. `AutoMRExport` loads after the Fiber renderer so it can reuse its effective route rows; `PlaExistingRenderer` loads after Fiber and before the app coordinator.
 
 ## Module Responsibilities
 
@@ -52,6 +52,7 @@ Changing this order can break global dependencies. Pole resolution, state compat
 | `export/json-export.js` | `ProjectExport` | Produce general project and diagnostic JSON downloads. |
 | `export/compact-autoproposed.js` | `CompactAutoProposed` | Produce compact Web-to-plugin data with UG/PCO safety and movement MR. |
 | `export/autoexisting-export.js` | `AutoExistingExport` | Build the INTEC-only per-pole/year NESC load-case export. |
+| `export/auto-mr-export.js` | `AutoMRExport` | Build INTEC AutoMR v3 with full Collection-pole MR text plus per-pole fiber attachment text, global used-type diameters, and physical routes. |
 | `ui/app.js` | browser coordinator | Initialize UI modules and coordinate events, history, persistence, dialogs, and targeted refreshes. |
 | `ui/pole-renderer.js` | `PoleWorkspaceRenderer` | Render pole cards, communication and Proposed tables, review panels, and targeted pole refreshes. |
 | `ui/settings-renderer.js` | `PoleSettingsRenderer` | Render clearance/project settings and maintain Auto Proposed/export button state. |

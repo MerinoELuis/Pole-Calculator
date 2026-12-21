@@ -127,7 +127,7 @@
       calculateBackspanMidspan: false,
       attachmentMessengerSize: "",
       fiberSizes: {},
-      fiberPlanDefaults: { mstPorts: "" },
+      fiberPlanDefaults: { mstPorts: "", installType: "", messengerDiameters: {} },
       borrowMidspanFromPhysicalSpan: false,
       proposeForeSpanWithoutMidspan: false,
       allowLowPowerMidspanAdjustment: true,
@@ -1297,9 +1297,23 @@
     next.settings.fiberSizes = next.settings.fiberSizes && typeof next.settings.fiberSizes === "object"
       ? { ...next.settings.fiberSizes }
       : {};
-    next.settings.fiberPlanDefaults = next.settings.fiberPlanDefaults && typeof next.settings.fiberPlanDefaults === "object"
-      ? { mstPorts: next.settings.fiberPlanDefaults.mstPorts === "8" || next.settings.fiberPlanDefaults.mstPorts === "16" ? next.settings.fiberPlanDefaults.mstPorts : "" }
-      : { mstPorts: "" };
+    const fiberPlanDefaults = next.settings.fiberPlanDefaults && typeof next.settings.fiberPlanDefaults === "object"
+      ? next.settings.fiberPlanDefaults
+      : {};
+    const messengerDiameters = fiberPlanDefaults.messengerDiameters && typeof fiberPlanDefaults.messengerDiameters === "object"
+      ? fiberPlanDefaults.messengerDiameters
+      : {};
+    next.settings.fiberPlanDefaults = {
+      mstPorts: fiberPlanDefaults.mstPorts === "8" || fiberPlanDefaults.mstPorts === "16" ? fiberPlanDefaults.mstPorts : "",
+      installType: String(fiberPlanDefaults.installType || "").toUpperCase() === "NEW"
+        ? "NEW"
+        : String(fiberPlanDefaults.installType || "").toUpperCase() === "OVERLASH" ? "OVERLASH" : "",
+      messengerDiameters: {
+        "6.6M": String(messengerDiameters["6.6M"] ?? ""),
+        "6M": String(messengerDiameters["6M"] ?? ""),
+        "10M": String(messengerDiameters["10M"] ?? "")
+      }
+    };
     next.poles = next.poles || {};
     next.spans = next.spans || {};
     next.spanSides = next.spanSides || {};

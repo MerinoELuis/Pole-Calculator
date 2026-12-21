@@ -52,6 +52,8 @@ The runner discovers every file ending in `.test.js`. Important groups include:
 - `compact-autoproposed.test.js`
 - `compact-autoproposed-blocked-poles.test.js`
 - `compact-autoproposed-golden.test.js`
+- `auto-mr-export.test.js`
+- `fiber-tab.test.js` (natural all-pole order, one/many per-pole assignment, preserved rows, global sizes, and UG/PCO filtering)
 - `schema-contract.test.js`
 - `store-identity.test.js`
 - `floating-calculator-input.test.js`
@@ -191,8 +193,8 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 
 ## PLA Existing / AutoExisting Cases
 
-1. The tab is between Pole Type Check and PLA Proposed and is disabled outside INTEC.
-2. PLA Existing and PLA Proposed tabs and panels are hidden outside INTEC; leaving one open resets the view to Calculator.
+1. INTEC tab order is Pole Type Check → Fiber Assignment → PLA Existing; both INTEC-specific tabs are disabled outside INTEC.
+2. Fiber Assignment and PLA Existing tabs and panels are hidden outside INTEC; leaving one open resets the view to Calculator.
 3. PLA Existing includes only Collection poles. Pole Type Check retains its prior columns; Year Installed and its warning appear only in PLA Existing.
 4. A 2018+ year has the existing warning icon without changing Pole Type Check status.
 5. A missing year selects no loading and can be entered per pole; export remains blocked while any Collection pole year is missing.
@@ -205,7 +207,21 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 
 ## Plugin Midspans JSON Import Cases
 
-1. Update O-CALC MS stays disabled until at least one PLA Proposed fiber is assigned to a physical span; then it matches plugin Midspans JSON to existing calculator spans by endpoint pair, skips unavailable/unmatched/ambiguous values, and leaves imported values editable.
+1. Update O-CALC MS stays disabled until at least one fiber is assigned to a physical span in Fiber Assignment; then it matches plugin Midspans JSON to existing calculator spans by endpoint pair, skips unavailable/unmatched/ambiguous values, and leaves imported values editable.
+
+## INTEC Fiber Assignment / AutoMR
+
+1. The selectable pole list contains only Excel Collection poles, in natural order; generated Unknown endpoints and poles outside Collection never appear.
+2. Group-selecting one pole with two actual spans creates two rows at that pole with the correct endpoint-specific compass directions.
+3. Applying a fiber type to selected poles preserves existing different fiber types and creates one route per actual physical span; it never assumes an unmodeled connection.
+4. Messenger choice is stored per pole, while global diameter inputs appear only for messenger and fiber types currently used.
+5. Same-type W/E rows preview and export as `6.6M 144CT Fiber (W/E)`; different types export as separate components, for example `6.6M 144CT Fiber (W) / 6.6M 24CT Fiber (E)`.
+6. AutoMR version 3 includes per-pole messenger and fiber attachment text plus positive global used-type diameters; incomplete routes or diameters block export. No separate HOA, length, or Midspan fields are added.
+7. Invert Selection toggles eligible poles only and never selects full-pole UG/PCO poles.
+8. The global New/Overlash action updates current Collection routes, saves a default for new routes, preserves individual editing, and keeps messenger-only routes New.
+9. Diameter edits are not saved until Apply Global Diameters; applying multiple diameters is one undoable change.
+10. The external-destination group-add panel is absent, while existing saved PXX routes remain editable and included in AutoMR previews/exports.
+11. AutoMR `makeReady` includes the exact generated MR text for every real Collection pole in natural order, including UG/PCO and poles without fiber; missing MR is an empty string. Generated Unknown and outside-Collection poles are omitted. Existing fiber `poles` and the requirement of at least one fiber remain unchanged.
 
 ## UI Runtime Cases
 

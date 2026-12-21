@@ -1,0 +1,60 @@
+# AutoMR · Fiber Assignment → Make Ready plugin
+
+[Schema](../../schemas/automr.schema.json) · [producer](../../js/export/auto-mr-export.js) · [checks](../../tests/auto-mr-export.test.js)
+
+`AutoMR` version 3 is the separate INTEC export for the generated Make Ready text of every Collection pole plus per-pole messenger/fiber routes and New/Overlash installation. It is not AutoProposed. It adds no structured HOA, span length, proposed height, or calculated Midspan values; the human-readable MR text may mention heights. The AutoProposed payload and its eligibility rules are unchanged.
+
+The root `makeReady` array contains `{ id, text }` for every real Excel `Collection` pole in natural pole order, including poles with no fiber and poles resolved UG or PCO. `text` is exactly the currently generated Make Ready block shown in the calculator (`state.mr`); it is an empty string if no MR was generated. Generated Unknown endpoints and poles outside Collection are omitted. The exporter does not regenerate or reinterpret MR text.
+
+The separate `poles` array retains the fiber plan and contains only Collection poles with assigned aerial fiber routes. Each such pole carries its selected messenger size (`6.6M`, `6M`, or `10M`), a readable `attachmentSize` fiber string, one installation type, and assignments to actual physical spans. One route is created per modeled span at a selected pole, with its compass direction calculated from that endpoint. There is no assumed connection to an Unknown or outside-Collection pole. Existing saved manual assignments may include an outside-Collection destination; the Fiber Assignment group-add UI does not create new external routes.
+
+Same-type routes combine directions in the MR string, for example:
+
+```text
+6.6M 144CT Fiber (W/E)
+```
+
+Different fiber types remain separate components:
+
+```text
+6.6M 144CT Fiber (W) / 6.6M 24CT Fiber (E)
+```
+
+The root `sizes` object contains positive diameters once per used type. `sizes.messenger` is keyed by messenger size and `sizes.fiber` by fiber type (such as `144CT Fiber` or `MST`). Route assignments contain `to`, `direction`, physical span kind (`F`, `B`, or `O`), and fiber count; MST adds `ports` (8 or 16), also retained in the attachment text as `MST 8 Port` / `MST 16 Port`. An explicitly entered destination outside the imported job uses `external: true`.
+
+Installation is summarized once per fiber pole. If any assigned fiber route at that pole is Overlash, `installType` is `OVERLASH`; otherwise every route must be New for the pole to export as `NEW`. Export still requires at least one fiber assignment and waits until each fiber row has a destination, direction, fiber, installation value, and every used component has a positive diameter. Full-pole UG and PCO poles are omitted from aerial assignments but remain in `makeReady`.
+
+Example:
+
+```json
+{
+  "format": "AutoMR",
+  "version": 3,
+  "project": "INTEC",
+  "job": "Example",
+  "owner": "Wecom",
+  "sizes": {
+    "messenger": { "6.6M": 0.25 },
+    "fiber": { "144CT Fiber": 0.5 }
+  },
+  "makeReady": [
+    { "id": "P2", "text": "" },
+    { "id": "P3", "text": "Attach Wecom at HOA 20'4\"." },
+    { "id": "P4", "text": "Replace pole due to PCO." }
+  ],
+  "poles": [
+    {
+      "id": "P3",
+      "messengerSize": "6.6M",
+      "attachmentSize": "6.6M 144CT Fiber (W/E)",
+      "installType": "NEW",
+      "assignments": [
+        { "to": "P2", "direction": "W", "kind": "B", "fiber": 144 },
+        { "to": "P4", "direction": "E", "kind": "F", "fiber": 144 }
+      ]
+    }
+  ]
+}
+```
+
+The separate Make Ready plugin must implement this version 3 schema before consuming the new `makeReady` field. Defining the calculator export does not change plugin behavior by itself.

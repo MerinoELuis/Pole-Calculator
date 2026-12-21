@@ -163,8 +163,9 @@ assert.equal(exportButton.disabled, true, "AutoExisting export is disabled outsi
 assert.match(results.innerHTML, /available only for INTEC/);
 
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-assert.ok(html.indexOf('data-view-tab="poleClass"') < html.indexOf('data-view-tab="plaExisting"'));
-assert.ok(html.indexOf('data-view-tab="plaExisting"') < html.indexOf('data-view-tab="fiber"'));
+assert.ok(html.indexOf('data-view-tab="poleClass"') < html.indexOf('data-view-tab="fiber"'));
+assert.ok(html.indexOf('data-view-tab="fiber"') < html.indexOf('data-view-tab="plaExisting"'));
+assert.match(html, /data-view-tab="fiber">Fiber Assignment<\/button>/);
 assert.match(html, /data-view-tab="plaExisting">PLA Existing<\/button>/);
 
 const schema = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "schemas", "autoexisting.schema.json"), "utf8"));

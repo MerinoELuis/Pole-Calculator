@@ -4,6 +4,10 @@
 
 `generateAnchorGroundlineViolationMR` in js/rules/mr-logic.js checks resolution and power ownership, not the project directly. Do not assume that all other profiles suppress the note. Before changing behavior confirm the desired project scope and trace project-specific callers. This is not a confirmed non-INTEC incident.
 
+## Open — AutoMR plugin consumer
+
+The calculator now defines and exports INTEC `AutoMR` version 3, including generated MR text for every Collection pole plus per-pole fiber attachments, routes, and global component diameters. The Make Ready plugin source is not part of this repository, so its ability to consume version 3 and apply the text/routes/diameters remains unverified. Do not treat a downloaded file as proof that the plugin has applied it.
+
 ## Resolved / guard against recurrence
 
 | Symptom | Cause or safeguard | Reference |

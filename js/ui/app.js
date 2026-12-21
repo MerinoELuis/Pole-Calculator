@@ -954,6 +954,15 @@
       }
       if (!result.folderSavePending) toast("AutoExisting JSON exported.", "success");
     });
+    els.exportAutoMRBtn?.addEventListener("click", () => {
+      if (els.exportAutoMRBtn.disabled) return;
+      const result = global.AutoMRExport?.exportAutoMRJson?.(S.getState());
+      if (!result?.ok) {
+        toast(result?.reason || "AutoMR could not be exported.", "warning");
+        return;
+      }
+      if (!result.folderSavePending) toast("AutoMR JSON exported.", "success");
+    });
     els.followProposedBtn.addEventListener("click", () => {
       if (els.followProposedBtn.disabled) return;
       recordUndoSnapshot();
@@ -1142,6 +1151,7 @@
       followProposedBtn: qs("followProposedBtn"),
       exportDebugJsonBtn: qs("exportDebugJsonBtn"),
       exportAutoExistingBtn: qs("exportAutoExistingBtn"),
+      exportAutoMRBtn: qs("exportAutoMRBtn"),
       plaExistingSummary: qs("plaExistingSummary"),
       plaExistingResults: qs("plaExistingResults"),
       autoCalculateBtn: qs("autoCalculateBtn"),

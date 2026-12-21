@@ -6,8 +6,10 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const window = {};
-const modulePath = path.join(__dirname, "..", "js", "ui", "fiber-tab-renderer.js");
-vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), { window, console }, { filename: modulePath });
+for (const relativePath of ["js/export/auto-mr-export.js", "js/ui/fiber-tab-renderer.js"]) {
+  const modulePath = path.join(__dirname, "..", relativePath);
+  vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), { window, console }, { filename: modulePath });
+}
 const FiberTabRenderer = window.FiberTabRenderer;
 
 assert.deepEqual(
@@ -21,13 +23,13 @@ assert.deepEqual(
 assert.equal(FiberTabRenderer.isFiberRowAssigned({ poleId: "P1", spanId: "S1", fiberType: "24CT Fiber" }), true);
 assert.equal(FiberTabRenderer.isFiberRowAssigned({ poleId: "P1", spanId: "", fiberType: "MST" }), false,
   "a fiber row without a selected physical span should not unlock Midspan import");
-
 const baseState = {
   settings: {
     fiberSizes: { "24CT Fiber": "0.44", MST: "0.50", "48CT Fiber": "0.46" },
     fiberPlanDefaults: { mstPorts: "16" }
   },
   poles: { P1: {}, P2: {}, P3: {} },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }, { poleId: "P3" }],
   spans: {
     northFore: { spanId: "northFore", fromPole: "P1", toPole: "P2", bearingDegrees: 0, type: "Fore Span", spanIndex: 1 },
     northBack: { spanId: "northBack", fromPole: "P2", toPole: "P1", bearingDegrees: 180, type: "Back Span", spanIndex: 2 },
@@ -64,6 +66,7 @@ assert.equal(initial48.installType, "NEW");
 const messengerOnlyState = {
   settings: { attachmentMessengerSize: "0.242", fiberSizes: {} },
   poles: { P32: {}, P33: {} },
+  poleClassChecks: [{ poleId: "P32" }, { poleId: "P33" }],
   spans: {
     p32ToP33: { spanId: "p32ToP33", fromPole: "P32", toPole: "P33", type: "Fore Span", bearingDegrees: 135, lengthDisplay: "100'" }
   },
@@ -81,10 +84,13 @@ assert.equal(messengerOnlyRows[0].diameter, "0.242", "messenger-only row display
 assert.equal(messengerOnlyRows[0].installType, "NEW");
 assert.equal(FiberTabRenderer.isFiberRowAssigned(messengerOnlyRows[0]), false,
   "messenger-only plans do not unlock the O-CALC Midspan fiber import");
+assert.equal(FiberTabRenderer.buildRows({ ...messengerOnlyState, poleClassChecks: [] }, { collectionOnly: true }).length, 0,
+  "Fiber Assignment can explicitly restrict rows to Collection without changing shared AutoProposed readers");
 
 const fullyUgPoleState = {
   settings: { attachmentMessengerSize: "0.242", fiberSizes: { "24CT Fiber": "0.44" } },
   poles: { "P1-F739640 STEEL UG": { poleId: "P1-F739640 STEEL UG", ugActive: true, ugSpanId: "ALL" }, P2: {} },
+  poleClassChecks: [{ poleId: "P1-F739640 STEEL UG" }, { poleId: "P2" }],
   spans: {},
   makeReadyReferences: [{
     makeReadyId: "MR-UG-MESSENGER", poleId: "P1-F739640 STEEL UG", attachmentSizeRaw: "6.6M",
@@ -102,18 +108,43 @@ assert.equal(FiberTabRenderer.buildRows(fullyUgPoleState).length, 0,
 assert.deepEqual(Array.from(FiberTabRenderer.collectFiberTypes(fullyUgPoleState)), [],
   "fiber types referenced only on full-pole UG poles do not populate the fiber plan");
 const fullyUgHtml = renderFiberView(fullyUgPoleState);
-assert.doesNotMatch(fullyUgHtml, /P1-F739640 STEEL UG/,
-  "full-pole UG poles are omitted from the assignment table and Add pole selector");
-assert.match(fullyUgHtml, /No fiber rows yet\. Add a fiber below/,
-  "aerial poles that can still receive assignments keep the standard empty-state prompt");
+assert.doesNotMatch(fullyUgHtml, /<option value="P1-F739640 STEEL UG"/,
+  "full-pole UG poles are not offered in the individual aerial fiber selector");
+assert.match(fullyUgHtml, /data-fiber-pole-option="P1-F739640 STEEL UG"[^>]*disabled/,
+  "full-pole UG poles remain visible in the job pole list but cannot receive aerial fiber");
+assert.match(fullyUgHtml, /No fiber rows yet\. Select poles above and add an attachment\./,
+  "poles stay available for selecting even when no fiber rows were imported");
 const onlyUgHtml = renderFiberView({
   ...fullyUgPoleState,
   poles: { "P1-F739640 STEEL UG": fullyUgPoleState.poles["P1-F739640 STEEL UG"] }
 });
-assert.match(onlyUgHtml, /All poles are fully UG; no attachment rows are needed/,
-  "when every pole is UG, the empty state explains that no fiber data is required");
-assert.match(onlyUgHtml, /No aerial pole available/,
-  "a fully UG pole cannot be selected for a manual fiber assignment");
+assert.match(onlyUgHtml, /All poles are fully UG or PCO; no fiber assignment rows are needed/,
+  "when every pole is blocked as UG or PCO, the empty state explains that no fiber data is required");
+assert.match(onlyUgHtml, /All poles are fully UG or PCO; no fiber assignment rows are needed/,
+  "an all-UG job has no aerial assignment rows");
+
+const pcoPoleState = {
+  ...fullyUgPoleState,
+  poles: {
+    P1: { poleId: "P1", pcoActive: true },
+    P2: { poleId: "P2" }
+  },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }],
+  makeReadyReferences: [{
+    makeReadyId: "MR-PCO", poleId: "P1", attachmentSizeRaw: "6.6M 24CT Fiber (E)", attachmentType: "New"
+  }],
+  fiberAssignments: [{
+    id: "manual-pco-fiber", manual: true, poleId: "P1", fiberType: "48CT Fiber", installType: "NEW"
+  }]
+};
+assert.equal(FiberTabRenderer.buildRows(pcoPoleState).length, 0,
+  "PCO poles are omitted from fiber assignment rows just like full-pole UG poles");
+assert.deepEqual(Array.from(FiberTabRenderer.collectFiberTypes(pcoPoleState)), [],
+  "fiber types referenced only on PCO poles do not populate the assignment view");
+assert.doesNotMatch(renderFiberView(pcoPoleState), /<option value="P1"/,
+  "PCO poles cannot be selected for an individual aerial fiber assignment");
+assert.match(renderFiberView(pcoPoleState), /data-fiber-pole-option="P1"[^>]*disabled/,
+  "full-pole PCO poles remain visible in the job pole list but cannot receive aerial fiber");
 
 const spanOnlyUgPoleState = {
   ...fullyUgPoleState,
@@ -126,6 +157,7 @@ assert.equal(FiberTabRenderer.buildRows(spanOnlyUgPoleState).length, 2,
 const outOfOrderPolesState = {
   settings: baseState.settings,
   poles: { P1: {}, P10: {}, P2: {}, P3: {} },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P10" }, { poleId: "P2" }, { poleId: "P3" }],
   spans: {},
   makeReadyReferences: ["P1", "P10", "P2", "P3"].map((poleId, index) => ({
     makeReadyId: `MR-${index + 1}`,
@@ -140,6 +172,39 @@ assert.deepEqual(
   ["P1", "P2", "P3", "P10"],
   "fiber assignments use natural pole order even when imported pole keys put P10 before P2"
 );
+
+const unknownPoleState = {
+  settings: baseState.settings,
+  poles: { P1: {}, P2: {}, P10: {}, "Unknown-S1": { poleId: "Unknown-S1", isGenerated: true } },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }, { poleId: "P10" }],
+  spans: {
+    p1p2: { spanId: "p1p2", fromPole: "P1", toPole: "P2", bearingDegrees: 0, type: "Fore Span" },
+    p2Unknown: { spanId: "p2Unknown", fromPole: "P2", toPole: "Unknown-S1", bearingDegrees: 90, type: "Other" }
+  },
+  makeReadyReferences: [],
+  fiberAssignments: [{
+    id: "saved-manual-p2", manual: true, poleId: "P2", spanId: "p1p2",
+    fiberType: "24CT Fiber", installType: "NEW"
+  }]
+};
+const savedFiberAssignments = JSON.stringify(unknownPoleState.fiberAssignments);
+const unknownPoleHtml = renderFiberView(unknownPoleState);
+assert.match(unknownPoleHtml, /data-fiber-action="select-all-poles"/);
+assert.match(unknownPoleHtml, /data-fiber-action="invert-pole-selection"/,
+  "the pole selector provides an invert-selection action");
+assert.match(unknownPoleHtml, /data-fiber-action="select-no-poles"/);
+assert.match(unknownPoleHtml, /data-fiber-plan-row="saved-manual-p2"/,
+  "the pole selector does not remove an existing physical-span assignment row");
+assert.equal(JSON.stringify(unknownPoleState.fiberAssignments), savedFiberAssignments,
+  "rendering the simplified view preserves saved assignment state");
+assert.doesNotMatch(unknownPoleHtml, /<option value="Unknown-S1"/,
+  "generated Unknown poles are never shown as an option");
+assert.doesNotMatch(unknownPoleHtml, /data-fiber-pole-option="Unknown-S1"/,
+  "generated Unknown poles are omitted from the selectable job-pole list");
+const knownPoleOptions = unknownPoleHtml.match(/<div class="fiber-pole-selection-grid">([^]*?)<\/div>/)?.[1] || "";
+assert.ok(knownPoleOptions.indexOf('data-fiber-pole-option="P1"') < knownPoleOptions.indexOf('data-fiber-pole-option="P2"')
+  && knownPoleOptions.indexOf('data-fiber-pole-option="P2"') < knownPoleOptions.indexOf('data-fiber-pole-option="P10"'),
+"job poles, including ones without fiber, can be selected in natural order P1, P2, P10");
 
 const editedState = {
   ...baseState,
@@ -158,6 +223,12 @@ assert.equal(edited24.spanId, "east");
 assert.equal(edited24.spanDirection, "E");
 assert.equal(edited24.diameter, "0.44", "the global fiber diameter remains authoritative over legacy row overrides");
 assert.equal(edited24.installType, "NEW");
+const overriddenFiberTypes = FiberTabRenderer.collectFiberTypes({
+  ...baseState,
+  fiberAssignments: [{ id: initial24.id, poleId: "P1", spanId: "east", fiberType: "72CT Fiber" }]
+});
+assert.deepEqual(Array.from(overriddenFiberTypes), ["48CT Fiber", "72CT Fiber", "MST"],
+  "global diameter controls reflect effective row types, not stale Excel types overridden by the operator");
 
 const noImportedFiberState = {
   ...baseState,
@@ -173,6 +244,10 @@ assert.equal(manuallyAddedRows[0].sourceLabel, "Manual assignment");
 assert.equal(manuallyAddedRows[0].spanDirection, "E");
 assert.equal(manuallyAddedRows[0].mstPorts, "16");
 assert.equal(manuallyAddedRows[0].installType, "OVERLASH");
+const midspanImportButton = { disabled: true, title: "", classList: { toggle() {} } };
+renderFiberView(noImportedFiberState, { importMidspansBtn: midspanImportButton });
+assert.equal(midspanImportButton.disabled, false,
+  "a physical-span fiber assignment enables Midspans import as soon as the Fiber view refreshes");
 
 const manualWithoutExcelType = FiberTabRenderer.buildRows({
   ...noImportedFiberState,
@@ -217,15 +292,21 @@ assert.deepEqual(
 );
 const staleFiberSettingsHtml = renderFiberView(staleFiberSettingsState);
 assert.match(staleFiberSettingsHtml, /data-fiber-default="size:144CT Fiber"/);
-assert.doesNotMatch(staleFiberSettingsHtml, /data-fiber-default="size:(?:24CT Fiber|48CT Fiber|MST)"/);
-assert.doesNotMatch(staleFiberSettingsHtml, /<option value="(?:24CT Fiber|48CT Fiber|MST)"/);
+assert.doesNotMatch(staleFiberSettingsHtml, /data-fiber-default="size:(?:24|48|72|96)CT Fiber"/,
+  "unused fiber diameters from prior jobs are not offered for this plan");
+assert.match(staleFiberSettingsHtml, /data-fiber-default="messengerDiameter:6M"/,
+  "the selected per-pole messenger's diameter is configured globally");
+assert.doesNotMatch(staleFiberSettingsHtml, /data-fiber-default="size:MST"/,
+  "MST diameter is hidden until an MST assignment exists");
+assert.match(staleFiberSettingsHtml, /data-fiber-group-messenger/,
+  "messenger type is selected in the per-pole assignment controls");
 assert.doesNotMatch(staleFiberSettingsHtml, /<th>MST PORTS<\/th>|class="fiber-ports-cell"/,
   "MST Ports column and cells are hidden when no MST fiber is planned");
 
-function renderFiberView(state) {
+function renderFiberView(state, extraEls = {}) {
   const container = { innerHTML: "", addEventListener() {} };
   FiberTabRenderer.create({
-    els: { fiberPlanResults: container },
+    els: { fiberPlanResults: container, ...extraEls },
     S: { getState: () => state },
     recordUndoSnapshot() {},
     markDirty() {},
@@ -234,13 +315,78 @@ function renderFiberView(state) {
   return container.innerHTML;
 }
 
+function createInteractiveFiberView(state) {
+  let innerHTML = "";
+  let globalDiameterApplyDisabled = true;
+  const container = {
+    handlers: {},
+    querySelector(selector) {
+      if (selector !== '[data-fiber-action="apply-global-diameters"]') return null;
+      return {
+        get disabled() { return globalDiameterApplyDisabled; },
+        set disabled(value) { globalDiameterApplyDisabled = Boolean(value); }
+      };
+    }
+  };
+  Object.defineProperty(container, "innerHTML", {
+    get() { return innerHTML; },
+    set(value) {
+      innerHTML = value;
+      const applyButton = value.match(/data-fiber-action="apply-global-diameters"([^>]*)>/)?.[1] || "";
+      globalDiameterApplyDisabled = /\bdisabled\b/.test(applyButton);
+    }
+  });
+  container.addEventListener = (type, handler) => { container.handlers[type] = handler; };
+  const snapshots = [];
+  const ui = FiberTabRenderer.create({
+    els: { fiberPlanResults: container },
+    S: { getState: () => state },
+    recordUndoSnapshot: () => snapshots.push(JSON.stringify(state.fiberAssignments || [])),
+    markDirty() {},
+    toast() {}
+  });
+  ui.render();
+  return {
+    container,
+    snapshots,
+    clickPole(poleId, modifiers = {}) {
+      const pole = { dataset: { fiberPoleOption: poleId } };
+      container.handlers.click({
+        ...modifiers,
+        target: { closest: selector => selector === "[data-fiber-pole-option]" ? pole : null }
+      });
+    },
+    clickAction(action) {
+      const button = { dataset: { fiberAction: action } };
+      container.handlers.click({
+        target: { closest: selector => selector === "[data-fiber-pole-option]" ? null : button }
+      });
+    },
+    changeFiberType(fiberType) {
+      container.handlers.change({ target: { dataset: { fiberGroupType: "" }, value: fiberType } });
+    },
+    changeMessengerSize(messengerSize) {
+      container.handlers.change({ target: { dataset: { fiberGroupMessenger: "" }, value: messengerSize } });
+    },
+    changeGlobalInstallType(installType) {
+      container.handlers.change({ target: { dataset: { fiberGlobalInstall: "" }, value: installType } });
+    },
+    changeGlobalDiameter(field, value) {
+      container.handlers.change({ target: { dataset: { fiberDefault: field }, value } });
+    },
+    inputGlobalDiameter(field, value) {
+      container.handlers.input({ target: { dataset: { fiberDefault: field }, value } });
+    }
+  };
+}
+
 assert.doesNotMatch(renderFiberView({ ...noImportedFiberState, fiberAssignments: [] }), /data-fiber-default="mstPorts"/);
 assert.match(renderFiberView(noImportedFiberState), /data-fiber-default="mstPorts"/, "global MST ports control appears when an MST row exists");
 assert.match(renderFiberView(noImportedFiberState), /<option value="Messenger only"/, "an operator can manually add a messenger-only attachment");
 assert.doesNotMatch(renderFiberView(noImportedFiberState), /data-fiber-field="diameter"/, "individual spans do not override the global diameter");
 const messengerOnlyHtml = renderFiberView(messengerOnlyState);
 assert.match(messengerOnlyHtml, /<option value="Messenger only" selected>Messenger only<\/option>/,
-  "messenger-only Make Ready rows are labeled explicitly in PLA Proposed");
+  "messenger-only Make Ready rows are labeled explicitly in Fiber Assignment");
 const groupedRowsHtml = renderFiberView(baseState);
 assert.match(groupedRowsHtml, /<th>MST PORTS<\/th>/, "MST Ports column appears when the plan includes MST");
 assert.match(groupedRowsHtml, /data-fiber-field="mstPorts"/, "MST row exposes its port selector when MST exists");
@@ -248,12 +394,184 @@ assert.match(groupedRowsHtml, /class="fiber-pole-cell" rowspan="3"><strong>P1<\/
 assert.equal((groupedRowsHtml.match(/class="fiber-pole-cell"/g) || []).length, 1, "the repeated pole label is rendered once per pole group");
 assert.match(groupedRowsHtml, /class="fiber-actions-cell"/, "Actions remains a per-fiber row so manual fibers can be removed individually");
 assert.ok(groupedRowsHtml.indexOf("<th>INSTALL</th><th>DIRECTION</th><th>SPAN</th>") >= 0, "Direction follows Install and precedes Span");
-const orderedPoleOptions = renderFiberView(outOfOrderPolesState).match(/<label class="fiber-default-field"><span>Pole<\/span><select class="input" data-fiber-new="poleId">([^]*?)<\/select><\/label>/)?.[1] || "";
+assert.ok(groupedRowsHtml.indexOf("<th>POLE</th><th>MR ATTACHMENT</th><th>MESSENGER</th>") >= 0,
+  "the per-pole MR attachment preview is displayed before its component rows");
+const orderedPoleOptions = renderFiberView(outOfOrderPolesState).match(/<div class="fiber-pole-selection-grid">([^]*?)<\/div>/)?.[1] || "";
 assert.ok(
-  orderedPoleOptions.indexOf('value="P1"') < orderedPoleOptions.indexOf('value="P2"')
-    && orderedPoleOptions.indexOf('value="P2"') < orderedPoleOptions.indexOf('value="P3"')
-    && orderedPoleOptions.indexOf('value="P3"') < orderedPoleOptions.indexOf('value="P10"'),
-  "the add-fiber pole selector also uses natural numeric order"
+  orderedPoleOptions.indexOf('data-fiber-pole-option="P1"') < orderedPoleOptions.indexOf('data-fiber-pole-option="P2"')
+    && orderedPoleOptions.indexOf('data-fiber-pole-option="P2"') < orderedPoleOptions.indexOf('data-fiber-pole-option="P3"')
+    && orderedPoleOptions.indexOf('data-fiber-pole-option="P3"') < orderedPoleOptions.indexOf('data-fiber-pole-option="P10"'),
+  "the all-poles selector is in natural numeric order"
 );
+
+const groupUiState = {
+  ...unknownPoleState,
+  fiberAssignments: []
+};
+const groupUi = createInteractiveFiberView(groupUiState);
+groupUi.clickPole("P1");
+groupUi.clickPole("P2", { shiftKey: true });
+assert.match(groupUi.container.innerHTML, /2 selected/,
+  "Shift-click selects a contiguous pole range for group assignment");
+groupUi.changeFiberType("48CT Fiber");
+groupUi.changeMessengerSize("6M");
+groupUi.clickAction("add-selected-poles");
+assert.deepEqual(
+  Array.from(groupUiState.fiberAssignments, row => [row.poleId, row.fiberType, row.spanId]),
+  [["P1", "48CT Fiber", "p1p2"], ["P2", "48CT Fiber", "p1p2"]],
+  "group assignment creates one route per actual span at each selected pole"
+);
+assert.equal(groupUiState.poles.P1.metadata.fiberAssignment.messengerSize, "6M",
+  "the messenger selected with a group fiber assignment is stored per pole");
+assert.equal(groupUiState.poles.P2.metadata.fiberAssignment.messengerSize, "6M");
+assert.equal(groupUi.snapshots.length, 1, "group assignment is captured as one undoable change");
+groupUi.clickAction("select-no-poles");
+groupUi.clickPole("P10");
+groupUi.changeFiberType("72CT Fiber");
+groupUi.clickAction("add-selected-poles");
+assert.equal(groupUiState.fiberAssignments[2].poleId, "P10",
+  "a pole without any imported fiber can be selected and assigned a new fiber row");
+assert.equal(groupUiState.fiberAssignments[2].spanId, "",
+  "a pole with no modeled physical span does not get an invented connection");
+
+const invertSelectionState = {
+  settings: {},
+  poles: { P1: { poleId: "P1", ugActive: true, ugSpanId: "ALL" }, P2: {}, P3: {} },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }, { poleId: "P3" }],
+  spans: {},
+  makeReadyReferences: [],
+  fiberAssignments: []
+};
+const invertSelectionUi = createInteractiveFiberView(invertSelectionState);
+invertSelectionUi.clickPole("P2");
+invertSelectionUi.clickAction("invert-pole-selection");
+assert.match(invertSelectionUi.container.innerHTML, /data-fiber-pole-option="P1"[^>]*disabled/,
+  "invert selection does not enable a fully UG pole");
+assert.match(invertSelectionUi.container.innerHTML, /data-fiber-pole-option="P2"[^>]*aria-pressed="false"/,
+  "invert selection deselects an eligible pole that was selected");
+assert.match(invertSelectionUi.container.innerHTML, /data-fiber-pole-option="P3"[^>]*aria-pressed="true"/,
+  "invert selection selects the remaining eligible pole");
+
+const globalInstallState = {
+  settings: { fiberSizes: { "24CT Fiber": "0.44" }, fiberPlanDefaults: {} },
+  poles: { P1: {}, P2: {}, P3: {} },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }, { poleId: "P3" }],
+  spans: {
+    p1p2: { spanId: "p1p2", fromPole: "P1", toPole: "P2", bearingDegrees: 0, type: "Fore Span" },
+    p2p3: { spanId: "p2p3", fromPole: "P2", toPole: "P3", bearingDegrees: 0, type: "Fore Span" }
+  },
+  makeReadyReferences: [
+    { makeReadyId: "INSTALL-1", poleId: "P1", attachmentSizeRaw: "6.6M 24CT Fiber (N)", attachmentType: "New" },
+    { makeReadyId: "INSTALL-2", poleId: "P2", attachmentSizeRaw: "6.6M 24CT Fiber (S)", attachmentType: "New" },
+    { makeReadyId: "INSTALL-3", poleId: "P2", attachmentSizeRaw: "6.6M (S)", attachmentMessenger: "6.6M", attachmentType: "New" }
+  ],
+  fiberAssignments: []
+};
+const globalInstallUi = createInteractiveFiberView(globalInstallState);
+globalInstallUi.changeGlobalInstallType("OVERLASH");
+assert.match(globalInstallUi.container.innerHTML, /data-fiber-action="apply-global-install"[^>]*>Apply to All Routes/,
+  "a global New/Overlash control can apply a selected install type to current routes");
+globalInstallUi.clickAction("apply-global-install");
+const globallyInstalledRows = FiberTabRenderer.buildRows(globalInstallState, { collectionOnly: true });
+assert.deepEqual(Array.from(globallyInstalledRows.filter(row => row.fiberType === "24CT Fiber"), row => row.installType),
+  ["OVERLASH", "OVERLASH"], "global Overlash overrides imported fiber routes");
+assert.equal(globallyInstalledRows.find(row => row.fiberType === "Messenger only")?.installType, "NEW",
+  "global Overlash keeps messenger-only routes New");
+assert.equal(globalInstallState.settings.fiberPlanDefaults.installType, "OVERLASH",
+  "global install selection is saved as the default for routes added later");
+assert.equal(globalInstallUi.snapshots.length, 1, "bulk install change is captured as one undoable change");
+globalInstallUi.clickPole("P3");
+globalInstallUi.changeFiberType("48CT Fiber");
+globalInstallUi.changeMessengerSize("6M");
+globalInstallUi.clickAction("add-selected-poles");
+assert.equal(FiberTabRenderer.buildRows(globalInstallState).find(row => row.poleId === "P3")?.installType, "OVERLASH",
+  "a newly created route inherits the saved global install default");
+
+const diameterState = {
+  ...baseState,
+  fiberAssignments: []
+};
+const diameterUi = createInteractiveFiberView(diameterState);
+assert.match(diameterUi.container.innerHTML, /data-fiber-action="apply-global-diameters"[^>]*disabled/,
+  "global diameter changes start unapplied");
+diameterUi.inputGlobalDiameter("size:24CT Fiber", "0.47");
+assert.equal(diameterUi.container.querySelector('[data-fiber-action="apply-global-diameters"]').disabled, false,
+  "typing a global diameter enables Apply immediately without requiring blur");
+diameterUi.changeGlobalDiameter("messengerDiameter:6.6M", "0.28");
+assert.equal(diameterState.settings.fiberSizes["24CT Fiber"], "0.44",
+  "editing a global diameter does not save it before the operator accepts it");
+assert.equal(diameterState.settings.fiberPlanDefaults.messengerDiameters?.["6.6M"], undefined);
+assert.equal(diameterUi.container.querySelector('[data-fiber-action="apply-global-diameters"]').disabled, false,
+  "the global diameter button enables after a staged value changes");
+diameterUi.clickAction("apply-global-diameters");
+assert.equal(diameterState.settings.fiberSizes["24CT Fiber"], "0.47");
+assert.equal(diameterState.settings.fiberPlanDefaults.messengerDiameters["6.6M"], "0.28");
+assert.equal(diameterState.settings.attachmentMessengerSize, "0.28",
+  "applying 6.6M diameter also updates the legacy messenger-size setting used by exports");
+assert.equal(diameterUi.snapshots.length, 1, "global diameters are accepted as one undoable change");
+
+const multiSpanPoleState = {
+  settings: { fiberSizes: { "144CT Fiber": "0.50" }, fiberPlanDefaults: { messengerDiameters: { "6.6M": "0.25" } } },
+  poles: { P2: {}, P3: {}, P4: {} },
+  poleClassChecks: [{ poleId: "P2" }, { poleId: "P3" }, { poleId: "P4" }],
+  spans: {
+    p2p3: { spanId: "p2p3", fromPole: "P2", toPole: "P3", type: "Back Span", bearingDegrees: 90, spanIndex: 2 },
+    p3p4: { spanId: "p3p4", fromPole: "P3", toPole: "P4", type: "Fore Span", bearingDegrees: 90, spanIndex: 3 }
+  },
+  makeReadyReferences: [],
+  fiberAssignments: []
+};
+const multiSpanUi = createInteractiveFiberView(multiSpanPoleState);
+multiSpanUi.clickPole("P3");
+multiSpanUi.changeFiberType("144CT Fiber");
+multiSpanUi.changeMessengerSize("6.6M");
+multiSpanUi.clickAction("add-selected-poles");
+assert.deepEqual(
+  Array.from(FiberTabRenderer.buildRows(multiSpanPoleState).filter(row => row.poleId === "P3"), row => [row.spanId, row.spanDirection]),
+  [["p2p3", "W"], ["p3p4", "E"]],
+  "one selected pole with two real connections creates separate W and E fiber routes"
+);
+assert.match(multiSpanUi.container.innerHTML, /6\.6M 144CT Fiber \(W\/E\)/,
+  "the MR preview combines same-type routes and preserves both directions");
+
+const importedUndirectedState = {
+  ...multiSpanPoleState,
+  makeReadyReferences: [{ poleId: "P3", attachmentSizeRaw: "6.6M 144CT Fiber", attachmentType: "New" }],
+  fiberAssignments: []
+};
+assert.equal(FiberTabRenderer.buildRows(importedUndirectedState).length, 1);
+assert.equal(FiberTabRenderer.buildRows(importedUndirectedState)[0].spanId, "",
+  "an imported attachment with no direction remains unresolved until the operator applies it to actual spans");
+const importedUndirectedUi = createInteractiveFiberView(importedUndirectedState);
+importedUndirectedUi.clickPole("P3");
+importedUndirectedUi.changeFiberType("144CT Fiber");
+importedUndirectedUi.changeMessengerSize("6.6M");
+importedUndirectedUi.clickAction("add-selected-poles");
+assert.deepEqual(
+  Array.from(FiberTabRenderer.buildRows(importedUndirectedState).filter(row => row.poleId === "P3"), row => [row.spanId, row.spanDirection]),
+  [["p2p3", "W"], ["p3p4", "E"]],
+  "applying an undirected imported component reuses its pending row and fills each real route without leaving a blank duplicate"
+);
+
+const externalPoleState = {
+  settings: { fiberSizes: { "24CT Fiber": "0.44" }, fiberPlanDefaults: { messengerDiameters: { "10M": "0.30" } } },
+  poles: { P10: {} },
+  poleClassChecks: [{ poleId: "P10" }],
+  spans: {},
+  makeReadyReferences: [],
+  fiberAssignments: []
+};
+externalPoleState.poles.P10.metadata = { fiberAssignment: { messengerSize: "10M" } };
+externalPoleState.fiberAssignments = [{
+  id: "saved-external-route", manual: true, poleId: "P10", externalTo: "PXX", direction: "E",
+  fiberType: "24CT Fiber", installType: "NEW"
+}];
+const externalUi = createInteractiveFiberView(externalPoleState);
+assert.match(externalUi.container.innerHTML, /data-fiber-field="externalTo" value="PXX"/,
+  "previously saved outside-Collection routes remain editable in the assignment table");
+assert.match(externalUi.container.innerHTML, /10M 24CT Fiber \(E\)/,
+  "a previously saved outside-Collection destination remains in the MR attachment preview");
+assert.doesNotMatch(externalUi.container.innerHTML, /For a destination outside Collection|data-fiber-action="add-external-route"/,
+  "the separate external-destination group-add panel is removed from the UI");
 
 console.log("fiber tab tests passed");

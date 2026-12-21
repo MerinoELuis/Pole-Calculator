@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://merinoeluis.github.io/Pole-Calculator/schemas/automr.schema.json",
+  "title": "Pole Calculator AutoMR Export",
+  "description": "INTEC per-pole generated Make Ready text plus messenger, fiber routes, global component diameters, and installation plan for the Make Ready plugin. It contains no HOA or span-length calculations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "project", "job", "owner", "sizes", "makeReady", "poles"],
+  "properties": {
+    "format": { "const": "AutoMR" },
+    "version": { "const": 3 },
+    "project": { "const": "INTEC" },
+    "job": { "type": "string" },
+    "owner": { "type": "string", "minLength": 1 },
+    "sizes": { "$ref": "#/$defs/sizes" },
+    "makeReady": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/makeReadyPole" }
+    },
+    "poles": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/pole" }
+    }
+  },
+  "$defs": {
+    "makeReadyPole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "text": { "type": "string" }
+      }
+    },
+    "direction": { "enum": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] },
+    "fiber": {
+      "oneOf": [
+        { "type": "integer", "minimum": 1 },
+        { "const": "MST" },
+        { "const": "MESSENGER_ONLY" }
+      ]
+    },
+    "positiveDiameter": { "type": "number", "exclusiveMinimum": 0 },
+    "sizes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messenger", "fiber"],
+      "properties": {
+        "messenger": {
+          "type": "object",
+          "propertyNames": { "enum": ["6.6M", "6M", "10M"] },
+          "additionalProperties": { "$ref": "#/$defs/positiveDiameter" }
+        },
+        "fiber": {
+          "type": "object",
+          "propertyNames": { "pattern": "^(?:[1-9][0-9]*CT Fiber|MST)$" },
+          "additionalProperties": { "$ref": "#/$defs/positiveDiameter" }
+        }
+      }
+    },
+    "assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["to", "direction", "kind", "fiber"],
+      "properties": {
+        "to": { "type": "string", "minLength": 1 },
+        "direction": { "$ref": "#/$defs/direction" },
+        "kind": { "enum": ["F", "B", "O"] },
+        "fiber": { "$ref": "#/$defs/fiber" },
+        "ports": { "enum": [8, 16] },
+        "external": { "const": true }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "fiber": { "const": "MST" } }, "required": ["fiber"] },
+          "then": { "required": ["ports"] },
+          "else": { "not": { "required": ["ports"] } }
+        }
+      ]
+    },
+    "pole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "messengerSize", "attachmentSize", "installType", "assignments"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "messengerSize": { "enum": ["6.6M", "6M", "10M"] },
+        "attachmentSize": { "type": "string", "minLength": 1 },
+        "installType": { "enum": ["NEW", "OVERLASH"] },
+        "assignments": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/assignment" }
+        }
+      }
+    }
+  }
+}
