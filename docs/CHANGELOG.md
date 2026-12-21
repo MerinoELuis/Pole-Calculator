@@ -2,6 +2,10 @@
 
 Curated starting point; use Git for the complete history. One entry per user-visible change with profile, impact, compatibility and verification. No job data.
 
+## 1.8.290 — INTEC Excel Review
+
+- Reject Pin 7.5in on Secondary and Neutral as well as Primary. No other profile or saved data changes. Covered by tests/excel-review-wire-checks.test.js.
+
 ## Unreleased — repository tooling
 
 - Added project memory, profile and plugin references, module map, release version automation and review procedure. No application behavior or JSON schema change.

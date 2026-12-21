@@ -38,8 +38,17 @@ assert.equal(result.filter(item => item.code === "COMM_SIZE_OWNER_MISMATCH").len
 assert.equal(result.filter(item => item.code === "INVALID_TELCO_BUNDLE_SIZE").length, 1,
   "a Telco bundle outside the approved bundle/messenger pairs should fail");
 
+for (const Size of ["Primary", "Secondary", "Neutral"]) {
+  rows.push({ Owner: "UTILITY > APS (Joint use)", Size, Insulator: "Pin 7.5in", power: true });
+}
 const intecResult = [];
 checks.addIntecWireChecks(intecResult, "P1");
+for (const type of ["PRIMARY", "SECONDARY", "NEUTRAL"]) {
+  const error = intecResult.find(item => item.code === `INVALID_${type}_INSULATOR`);
+  assert.equal(error?.status, "ERROR", `INTEC must reject Pin 7.5in for ${type}`);
+  assert.equal(error.actual, "Pin 7.5in");
+  assert.doesNotMatch(error.expected, /7\.5/);
+}
 assert.ok(intecResult.some(item => item.code === "UNKNOWN_COMM_OWNER"));
 assert.ok(intecResult.some(item => item.code === "INVALID_COMM_INSULATOR"));
 assert.ok(intecResult.some(item => item.code === "DAVIT_NOT_ALLOWED"));

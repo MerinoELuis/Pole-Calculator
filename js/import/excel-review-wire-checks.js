@@ -32,7 +32,7 @@
         [2.5, 0.306], [3, 0.386], [3.5, 0.386]
       ];
       const PRIMARY_INSULATORS = ["deadend aps", "horizontal line post", "post 15\""];
-      const SECONDARY_INSULATORS = ["pin 7.5in", "deadend aps", "spool 3in", "suspension aps"];
+      const SECONDARY_INSULATORS = ["deadend aps", "spool 3in", "suspension aps"];
       const NEUTRAL_INSULATORS = [...SECONDARY_INSULATORS, "pin 8.38"];
 
       function isSelfSupportingFiber(value) {
