@@ -36,6 +36,7 @@ assert.ok(position("js/core/state-compat.js") < position("js/core/store.js"));
 assert.ok(position("js/core/store-identity.js") < position("js/core/store.js"));
 assert.ok(position("js/core/store-records.js") < position("js/core/store.js"));
 assert.ok(position("js/core/job-file-name.js") < position("js/core/persistence.js"));
+assert.ok(position("js/ui/auto-calculate-progress.js") < position("js/ui/app.js"));
 assert.ok(position("js/domain/cable-matching.js") < position("js/domain/clearance-rules.js"));
 assert.ok(position("js/import/excel-final-checks.js") < position("js/import/excel-review.js"));
 assert.ok(position("js/ui/poles/action-renderer.js") < position("js/ui/pole-renderer.js"));

@@ -15,6 +15,7 @@ const dialogsSource = fs.readFileSync(dialogsPath, "utf8");
 const commPairingDialogSource = fs.readFileSync(commPairingDialogPath, "utf8");
 const persistenceSource = fs.readFileSync(persistencePath, "utf8");
 const jobFileNameSource = fs.readFileSync(path.join(__dirname, "..", "js", "core", "job-file-name.js"), "utf8");
+const autoCalculateProgressSource = fs.readFileSync(path.join(__dirname, "..", "js", "ui", "auto-calculate-progress.js"), "utf8");
 const appSource = fs.readFileSync(appPath, "utf8").replace(
   'document.addEventListener("DOMContentLoaded", init);',
   "global.__mergeImportedUpdate = mergeImportedUpdate;"
@@ -40,7 +41,7 @@ const sandbox = {
   Set,
   JSON
 };
-vm.runInNewContext(`${reconcilerSource}\n${dialogsSource}\n${commPairingDialogSource}\n${jobFileNameSource}\n${persistenceSource}\n${appSource}`, sandbox, { filename: appPath });
+vm.runInNewContext(`${reconcilerSource}\n${dialogsSource}\n${commPairingDialogSource}\n${jobFileNameSource}\n${persistenceSource}\n${autoCalculateProgressSource}\n${appSource}`, sandbox, { filename: appPath });
 const merge = sandbox.window.__mergeImportedUpdate;
 
 const previous = {

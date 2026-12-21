@@ -68,6 +68,7 @@ Cable matching lives in `js/domain/cable-matching.js` (CableMatching), including
 | File | Global API | Responsibility |
 | --- | --- | --- |
 | `js/ui/app.js` | browser coordinator | Initialize modules and coordinate events, history, persistence, dialogs, and refreshes. |
+| `js/ui/auto-calculate-progress.js` | `AutoCalculateProgress` | Render Auto Calculate progress/cancel state independently of the app coordinator. |
 | `js/ui/pole-renderer.js` | `PoleWorkspaceRenderer` | Render pole cards, communications, Proposed tables, review panels, and targeted refreshes. |
 | `js/ui/pole-viewport.js` | `PoleViewport` | Preserve field position, focus, disclosures and table scroll during card replacement. |
 | `js/ui/settings-renderer.js` | `PoleSettingsRenderer` | Render clearance/project settings and update Auto Proposed/export button state. |
