@@ -32,6 +32,7 @@
   ];
 
   let current = emptyResults();
+  let rowsForPoleCache = new Map();
 
   function emptyResults() {
     return {
@@ -360,10 +361,15 @@
 
   function rowsForPole(sheetName, poleId) {
     const wanted = normalizedText(poleId);
+    const cacheKey = `${sheetName}::${wanted}`;
+    if (rowsForPoleCache.has(cacheKey)) return rowsForPoleCache.get(cacheKey);
     const matches = rows(sheetName).filter(row => normalizedText(currentPoleIdForSource(
       pick(row, ["Id", "Pole ID", "PoleId", "Pole", "Structure Number"])
     )) === wanted);
-    if (sheetName !== "makeReady") return matches;
+    if (sheetName !== "makeReady") {
+      rowsForPoleCache.set(cacheKey, matches);
+      return matches;
+    }
 
     const entries = collectionEntries().filter(entry => normalizedText(entry.poleId) === wanted);
     const entriesByCollectionId = new Map(entries
@@ -397,7 +403,9 @@
         unique.set(key, { row, index, entry, sourcePoleId });
       }
     });
-    return Array.from(unique.values()).sort((a, b) => a.index - b.index).map(item => item.row);
+    const result = Array.from(unique.values()).sort((a, b) => a.index - b.index).map(item => item.row);
+    rowsForPoleCache.set(cacheKey, result);
+    return result;
   }
 
   function statusFromChecks(checks, phase) {
@@ -797,6 +805,7 @@
   });
 
   function runReview() {
+    rowsForPoleCache = new Map();
     current = emptyResults();
     const entries = collectionEntries();
     const maps = collectionMaps(entries);
@@ -878,7 +887,12 @@
     state.excelReviewIgnoredChecks = state.excelReviewIgnoredChecks || {};
     if (ignored) state.excelReviewIgnoredChecks[key] = true;
     else delete state.excelReviewIgnoredChecks[key];
-    return runReview();
+    const affected = new Set();
+    [...current.globalChecks, ...current.results.flatMap(result => result.checks || [])]
+      .filter(item => item.ignoreKey === key)
+      .forEach(item => { item.ignored = Boolean(ignored); if (item.poleId) affected.add(item.poleId); });
+    refreshIgnoredResultStatuses(affected);
+    return current;
   }
 
   function checksForWarnings(phase) {
@@ -893,12 +907,25 @@
     const warnings = checksForWarnings(phase);
     const state = S().getState();
     state.excelReviewIgnoredChecks = state.excelReviewIgnoredChecks || {};
+    const affected = new Set();
     warnings.forEach(item => {
       if (!item.ignoreKey) return;
       if (ignored) state.excelReviewIgnoredChecks[item.ignoreKey] = true;
       else delete state.excelReviewIgnoredChecks[item.ignoreKey];
+      item.ignored = Boolean(ignored);
+      if (item.poleId) affected.add(item.poleId);
     });
-    return runReview();
+    refreshIgnoredResultStatuses(affected);
+    return current;
+  }
+
+  function refreshIgnoredResultStatuses(poleIds) {
+    for (const result of current.results) {
+      if (!poleIds.has(result.poleId)) continue;
+      result.checks = result.checks.filter(item => item.code !== "ALL_APPLICABLE_CHECKS_PASSED");
+      finalizeResult(result);
+    }
+    current.summary = buildSummary(current.results, current.globalChecks);
   }
 
   function warningControlState(phase) {

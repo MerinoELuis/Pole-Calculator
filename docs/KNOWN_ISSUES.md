@@ -12,6 +12,7 @@ The calculator now defines and exports INTEC `AutoMR` version 3, including gener
 
 | Symptom | Cause or safeguard | Reference |
 |---|---|---|
+| Cannot collapse manually opened PASS rows | Allow collapse without active issues; clear all open rows | tests/e2e/excel-review.spec.js |
 | View jumps during HOA / MS or Comm Moves | Replacing cards loses offscreen height estimates; preserve control and viewport, guard nested change on Enter | c6d710d · tests/pole-viewport.test.js |
 | APS anchor note on PCO | Check resolved pole mode before generating note | 44622dd · tests/mr-logic.test.js |
 | APS note for a communications anchor | Require ownership and violation on the same anchor | bd53d6c · tests/mr-logic.test.js |

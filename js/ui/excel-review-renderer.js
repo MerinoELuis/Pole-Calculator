@@ -77,12 +77,14 @@
         const button = els.expandExcelReviewIssuesBtn;
         if (!button) return;
         const problemResults = (review?.results || []).filter(reviewResultHasActiveProblem);
-        const count = problemResults.length;
+        const allExpanded = problemResults.length
+          ? problemResults.every(result => openPoleIds.has(String(result.poleId || "")))
+          : (review?.results || []).some(result => openPoleIds.has(result.poleId));
+        const count = allExpanded ? review.results.filter(result => openPoleIds.has(result.poleId)).length : problemResults.length;
         const enabled = Boolean(review?.reviewedAt && count);
-        const allExpanded = Boolean(count && problemResults.every(result => openPoleIds.has(String(result.poleId || ""))));
         const action = allExpanded ? "Collapse" : "Expand";
         const label = enabled
-          ? `${action} and save ${count} pole${count === 1 ? "" : "s"} with active Excel Review findings`
+          ? allExpanded ? "Collapse all open Excel Review poles" : `${action} and save ${count} pole${count === 1 ? "" : "s"} with active Excel Review findings`
           : "No poles with active Excel Review findings";
         button.disabled = !enabled;
         button.classList?.toggle("btn-disabled", !enabled);
@@ -106,9 +108,10 @@
       }
 
       function syncExpandedReviewPole(details) {
+        if (details.isConnected === false) return;
         const ids = new Set(S.getState().ui?.excelReviewExpandedPoleIds || []);
         const poleId = details?.dataset?.reviewResultPole || "";
-        if (!poleId) return;
+        if (!poleId || ids.has(poleId) === details.open) return;
         if (details.open) ids.add(poleId);
         else ids.delete(poleId);
         saveExpandedReviewPoleIds(ids);
@@ -212,12 +215,15 @@
       }
 
       function toggleExcelReviewProblemPoles() {
-        const poles = Array.from(els.excelReviewResults?.querySelectorAll(
+        const problems = Array.from(els.excelReviewResults?.querySelectorAll(
           'details[data-review-result-pole][data-review-has-problem="true"]'
         ) || []);
+        const expanded = problems.some(details => !details.open);
+        const poles = expanded ? problems : Array.from(els.excelReviewResults?.querySelectorAll(
+          "details[data-review-result-pole]"
+        ) || []).filter(details => details.open);
         if (!poles.length) return { count: 0, expanded: false };
-        const expanded = !poles.every(details => details.open);
-        const ids = new Set(S.getState().ui?.excelReviewExpandedPoleIds || []);
+        const ids = new Set(expanded ? S.getState().ui?.excelReviewExpandedPoleIds || [] : []);
         poles.forEach(details => {
           details.open = expanded;
           const poleId = details.dataset.reviewResultPole || "";
@@ -235,7 +241,7 @@
           const result = toggleExcelReviewProblemPoles();
           if (result.count) {
             const action = result.expanded ? "Expanded" : "Collapsed";
-            toast(`${action} and saved ${result.count} pole${result.count === 1 ? "" : "s"} with active findings.`, "success");
+            toast(`${action} ${result.count} pole${result.count === 1 ? "" : "s"}.`, "success");
           }
         });
       }
