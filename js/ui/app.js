@@ -776,7 +776,10 @@
     if (view === "poleClass") renderPoleClassResults();
     if (view === "plaExisting") plaExistingRenderer?.render();
     if (view === "excelReview") renderExcelReviewResults();
-    if (view === "fiber") fiberTabRenderer?.render();
+    if (view === "fiber") {
+      if (calculatorDirty) renderPoleLists();
+      fiberTabRenderer?.render();
+    }
     if (view === "calculator" && calculatorDirty) {
       renderClearanceSettings();
       renderPoleLists();
@@ -1075,7 +1078,7 @@
     });
     document.addEventListener("keydown", event => {
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.code === "Space") {
-        if ((S.getState().ui.activeView || "calculator") !== "calculator") return;
+        if (!poleNavigation?.isAvailable()) return;
         event.preventDefault();
         const isOpen = els.poleIndexDrawer?.classList.contains("open");
         setPoleIndexOpen(!isOpen);
@@ -1221,7 +1224,8 @@
           btn.classList.toggle("active", btn.dataset.poleSelect === id);
         });
       },
-      S
+      S,
+      toast
     });
 
     const rendererContext = {
