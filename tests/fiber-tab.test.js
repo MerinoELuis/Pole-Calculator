@@ -645,10 +645,46 @@ assert.equal(fiberPlanImportState.poles.P2.metadata, undefined,
   "Overlash Fiber Assignment plan rows do not create a new messenger");
 assert.equal(fiberPlanImportState.fiberAssignments.find(row => row.externalTo === "PXX")?.direction, "W",
   "external Fiber Assignment routes retain their explicit destination and direction");
-const exportedFiberPlan = FiberTabRenderer.exportFiberPlan(fiberPlanImportState);
-assert.equal(exportedFiberPlan.format, "pole-calculator-fiber-plan");
-assert.equal(exportedFiberPlan.version, 1);
-assert.ok(exportedFiberPlan.rows.some(row => row.poleNumber === "1" && row.fiberType === "144CT Fiber"),
-  "Fiber Assignment export keeps the pole number and normalized fiber type");
+
+const sizedPlan = {
+  format: "pole-calculator-fiber-plan", version: 1,
+  fiberSizes: { "24CT Fiber": 0.44, MST: 0.25 },
+  messengerDiameters: { "6.6M": 0.25 },
+  rows: [
+    { poleId: "P1", neighborPoleId: "P2", installType: "NEW", messengerSize: "6.6M", fiberType: "24CT Fiber" },
+    { poleId: "P2", neighborPoleId: "P1", installType: "NEW", messengerSize: "6.6M", fiberType: "24CT Fiber" },
+    { poleId: "P2", neighborPoleId: "P3", installType: "OVERLASH", fiberType: "MST", mstPorts: 8 },
+    { poleId: "P3", neighborPoleId: "P2", installType: "OVERLASH", fiberType: "MST", mstPorts: 8 }
+  ]
+};
+const sizedPlanState = fiberSizes => ({
+  settings: { fiberSizes, fiberPlanDefaults: {} },
+  poles: { P1: { poleId: "P1" }, P2: { poleId: "P2" }, P3: { poleId: "P3" } },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }, { poleId: "P3" }],
+  spans: {
+    a: { spanId: "a", fromPole: "P1", toPole: "P2", type: "Fore Span", bearingDegrees: 90 },
+    b: { spanId: "b", fromPole: "P2", toPole: "P3", type: "Fore Span", bearingDegrees: 90 }
+  },
+  makeReadyReferences: [], fiberAssignments: []
+});
+const sizedState = sizedPlanState({});
+const bareRows = sizedPlan.rows.map(({ mstPorts, ...row }) => row);
+FiberTabRenderer.applyFiberPlan(sizedState, { format: sizedPlan.format, version: 1, rows: bareRows });
+assert.ok(FiberTabRenderer.buildRows(sizedState).every(row => !row.diameter), "a plan without diameters still imports");
+const completed = FiberTabRenderer.applyFiberPlan(sizedState, sizedPlan);
+assert.equal(completed.imported, 0);
+assert.equal(completed.duplicates, 4);
+assert.equal(completed.changed, true, "re-importing a complete plan fills the missing data");
+const completedRows = FiberTabRenderer.buildRows(sizedState);
+assert.equal(completedRows.length, 4);
+assert.deepEqual(Array.from(completedRows, row => row.diameter), ["0.44", "0.44", "0.25", "0.25"]);
+assert.ok(completedRows.filter(row => row.fiberType === "MST").every(row => row.mstPorts === "8"));
+const presetState = sizedPlanState({ "24CT Fiber": "0.5" });
+const presetReport = FiberTabRenderer.applyFiberPlan(presetState, sizedPlan);
+assert.equal(presetState.settings.fiberSizes["24CT Fiber"], "0.5", "an operator diameter is never replaced");
+assert.match(presetReport.warnings[0].reason, /24CT Fiber diameter stays 0\.5/);
+const mixedHtml = renderFiberView(sizedState);
+assert.equal((mixedHtml.match(/data-fiber-pole-messenger="P2"/g) || []).length, 1, "a mixed pole offers a messenger only on its New route");
+assert.doesNotMatch(mixedHtml, /data-fiber-pole-messenger="P3"/, "an Overlash-only pole offers no messenger");
 
 console.log("fiber tab tests passed");

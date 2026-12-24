@@ -8,7 +8,9 @@ The root `makeReady` array contains `{ id, text }` for every real Excel `Collect
 
 The separate `poles` array retains the fiber plan and contains only job poles with assigned aerial fiber routes. Each such pole carries its selected messenger size (`6M`, `6.6M`, `10M`, `12.5M`, `20M`, or `25M`) when a New route needs one; an Overlash-only pole may carry an empty messenger size because Overlash adds fiber only. `attachmentSize` remains readable with or without the messenger prefix, one installation type, and assignments to actual physical spans. One route is created per modeled span at a selected pole, with its compass direction calculated from that endpoint. There is no assumed connection to an Unknown or outside-Collection pole. Existing saved manual assignments may include an outside-Collection destination; the Fiber Assignment group-add UI does not create new external routes.
 
-Same-type routes combine directions in the MR string, for example:
+Only New components carry the messenger prefix. On a pole that mixes New and Overlash, the Overlash fiber is written without it, for example `6.6M 48CT Fiber (NW) / 24CT Fiber (S)`; an Overlash-only pole exports an empty `messengerSize`.
+
+Same-type routes with the same installation combine directions in the MR string, for example:
 
 ```text
 6.6M 144CT Fiber (W/E)

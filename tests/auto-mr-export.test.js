@@ -104,6 +104,12 @@ assert.equal(window.AutoMRExport.attachmentSizeForPole({}, "P3", "6.6M", [
   { poleId: "P3", fiberType: "MST", mstPorts: "16", spanDirection: "E" }
 ]), "6.6M MST 8 Port (W) / 6.6M MST 16 Port (E)",
 "MST port counts remain distinct in the MR attachment text");
+assert.equal(pole2.attachmentSize, "48CT Fiber (N) / 6.6M 24CT Fiber (W)",
+  "on a mixed pole only the New fiber carries the messenger");
+assert.equal(window.AutoMRExport.attachmentSizeForPole({}, "P3", "6.6M", [
+  { poleId: "P3", fiberType: "24CT Fiber", spanDirection: "W", installType: "NEW" },
+  { poleId: "P3", fiberType: "24CT Fiber", spanDirection: "E", installType: "OVERLASH" }
+]), "6.6M 24CT Fiber (W) / 24CT Fiber (E)", "the same fiber splits when one route is New and the other Overlash");
 assert.equal("hoa" in result.payload.poles[0], false,
   "AutoMR has no separate structured HOA calculation fields; the visible MR text may mention HOA");
 assert.equal("diameter" in result.payload.poles[0].assignments[0], false,

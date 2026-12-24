@@ -280,7 +280,8 @@
       const attachment = resolveAttachment(side);
       if (attachment.type === "OVERLASH" && attachment.row) {
         side.proposedHOA = getEffectiveCommHOA(attachment.row);
-        side.proposedHOAChange = getEffectiveCommHOA(attachment.remote);
+        side.proposedHOAChange = "";
+        side.nextPoleProposedAuto = false;
         side.attachmentHeightSource = "OVERLASH";
         side.proposedHOAManual = false;
       } else if (side.attachmentHeightSource === "OVERLASH") {
@@ -1202,10 +1203,14 @@
         effective: H().parseHeight(getEffectiveCommHOA(sc)),
         moved: isCommMovementsActive(sc.poleId) && Boolean(sc.otherHOA || sc.existingHOAChange),
         transferred: Boolean(sc.transferToNewPole),
-        serviceDrop: Boolean(sc.serviceDrop)
+        serviceDrop: Boolean(sc.serviceDrop),
+        sameOwnerDrop: Boolean(sc.serviceDrop) && ownersMatch(sc, S().getState().settings?.proposedOwner || "")
       }))
       .filter(item => item.effective !== null || item.existing !== null)
       .forEach(item => {
+        // The proposed owner's own Service Drop may share the bolt or sit
+        // inside the normal clearance zone, as it does for existing comms.
+        if (item.sameOwnerDrop) return;
         if (item.selectedSupport && item.effective === proposed) {
           overlashMatch = true;
           return;
@@ -1426,10 +1431,12 @@
     let side = S().getSpanSide(spanId, poleId);
     const span = S().getSpan(spanId);
     if (!side || !span) return "";
-    // Overlash follows the existing cable; an endpoint height difference is
-    // not a new attachment's End Drop. Keep endpoint HOA data intact.
+    // Overlash follows the existing cable, so neither Next Pole Proposed nor
+    // End Drop applies. Clear values left by an earlier New assignment.
     if (isOverlashSide(side)) {
-      if (side.endDrop) S().upsertSpanSide({ ...side, endDrop: "" });
+      if (side.endDrop || side.proposedHOAChange) {
+        S().upsertSpanSide({ ...side, endDrop: "", proposedHOAChange: "", nextPoleProposedAuto: false });
+      }
       return "";
     }
     const proposed = H().parseHeight(side.proposedHOA || "");

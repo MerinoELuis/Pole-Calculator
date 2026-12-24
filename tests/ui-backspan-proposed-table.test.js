@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function renderTable(spanRecords) {
+function renderTable(spanRecords, overlashSpanIds = []) {
   const sides = Object.fromEntries(spanRecords.map(span => [span.spanId, {
     spanId: span.spanId,
     poleId: "P34",
@@ -31,6 +31,7 @@ function renderTable(spanRecords) {
     Calculations: {
       isSpanEligibleForProposed: () => true,
       spanHasRealMidspan: () => true,
+      isOverlashSide: side => overlashSpanIds.includes(side.spanId),
       evaluateProposedPoleClearance: () => ({ ok: true }),
       evaluateSpanSideFlagging: () => ({ status: "OK" }),
       isReciprocalBackSpan: () => false,
@@ -107,5 +108,18 @@ assert.ok(
 );
 assert.match(backspanRow, /data-field="ocalcMS"/);
 assert.match(mixedSpans, /data-span="FORE" data-field="ocalcMS"/);
+
+const attachmentSpans = [
+  { spanId: "FORE", fromPole: "P34", toPole: "P35", type: "Forespan" },
+  { spanId: "OTHER", fromPole: "P34", toPole: "P36", type: "Other Span" }
+];
+const allOverlash = renderTable(attachmentSpans, ["FORE", "OTHER"]);
+assert.doesNotMatch(allOverlash, /End Drop|Next Pole Proposed|proposedHOAChange/, "an Overlash-only pole hides both columns");
+const newAndOverlash = renderTable(attachmentSpans, ["FORE"]);
+assert.match(newAndOverlash, /<th>End Drop<\/th><th>Next Pole Proposed<\/th>/);
+assert.doesNotMatch(newAndOverlash, /data-span="FORE" data-field="proposedHOAChange"/);
+assert.match(newAndOverlash, /data-span="OTHER" data-field="proposedHOAChange"/);
+const cellCounts = Array.from(newAndOverlash.match(/<tbody>([\s\S]*?)<\/tbody>/)[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g), row => (row[1].match(/<td\b/g) || []).length);
+assert.ok(cellCounts.length >= 2 && new Set(cellCounts.slice(0, 2)).size === 1, "New and Overlash rows keep the same columns");
 
 console.log("Backspan Proposed table display tests passed");

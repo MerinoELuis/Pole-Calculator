@@ -18,7 +18,13 @@
     return count && Number(count) > 0 ? Number(count) : null;
   }
 
+  // Overlash adds only fiber; a messenger belongs to New routes.
+  function isOverlashRow(row) {
+    return text(row?.installType).toUpperCase() === "OVERLASH";
+  }
+
   function messengerSizeForPole(state, poleId, rows) {
+    if (rows.length && rows.every(isOverlashRow)) return "";
     return text(rows.find(row => text(row?.poleId) === poleId)?.messengerSize
       || state?.poles?.[poleId]?.metadata?.fiberAssignment?.messengerSize);
   }
@@ -71,8 +77,9 @@
       const fiber = fiberToken(row);
       if (fiber === null) return;
       const ports = fiber === "MST" ? Number(row?.mstPorts) || null : null;
-      const key = fiber === "MST" ? `MST:${ports || ""}` : String(fiber);
-      if (!components.has(key)) components.set(key, { fiber, ports, directions: [] });
+      const overlash = isOverlashRow(row);
+      const key = `${fiber === "MST" ? `MST:${ports || ""}` : String(fiber)}|${overlash ? "OVERLASH" : "NEW"}`;
+      if (!components.has(key)) components.set(key, { fiber, ports, overlash, directions: [] });
       const direction = text(row?.spanDirection || row?.direction).toUpperCase();
       if (/^(N|NE|E|SE|S|SW|W|NW)$/.test(direction) && !components.get(key).directions.includes(direction)) {
         components.get(key).directions.push(direction);
@@ -82,7 +89,7 @@
       const fiberLabel = typeof component.fiber === "number" ? `${component.fiber}CT Fiber`
         : component.fiber === "MST" ? `MST${component.ports ? ` ${component.ports} Port` : ""}` : "";
       const directionLabel = component.directions.length ? ` (${component.directions.join("/")})` : "";
-      return fiberLabel ? `${messengerPrefix}${fiberLabel}${directionLabel}` : `${messengerPrefix}${directionLabel}`;
+      return fiberLabel ? `${component.overlash ? "" : messengerPrefix}${fiberLabel}${directionLabel}` : `${messengerPrefix}${directionLabel}`;
     }).join(" / ");
   }
 

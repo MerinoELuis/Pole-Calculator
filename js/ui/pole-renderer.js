@@ -814,8 +814,14 @@
             || String(settings.metronetWI || "").toUpperCase() === "MIDAM"
             || String(settings.metronetWI || "").toUpperCase() === "COMED"
             || String(settings.proposedOwner || "").toUpperCase() === "MNT");
-        const showEndDrop = !isSimplifiedMetronetProposed;
-        const showNextPoleProposed = !isSimplifiedMetronetProposed;
+        const isOverlashSpan = span => {
+          const side = S.getSpanSide(span.spanId, poleId) || { spanId: span.spanId, poleId };
+          return global.Calculations.isOverlashSide?.(side) === true;
+        };
+        // End Drop and Next Pole Proposed only describe New attachments.
+        const hasNewSpan = !spans.length || spans.some(span => !isOverlashSpan(span));
+        const showEndDrop = !isSimplifiedMetronetProposed && hasNewSpan;
+        const showNextPoleProposed = !isSimplifiedMetronetProposed && hasNewSpan;
         const showOcalcMS = !isSimplifiedMetronetProposed;
         const compactBackspanTable = spans.length > 0
           && !pole?.standaloneProposedHOA
@@ -846,6 +852,7 @@
             ].filter(Boolean).join(" ");
             const attachment = global.Calculations.resolveAttachment?.(side) || { type: "NEW" };
             const showAttachment = settings.attachmentType && settings.attachmentType !== "NEW";
+            const isOverlash = global.Calculations.isOverlashSide?.(side, attachment) === true;
             return `<tr class="${rowClasses}">
               <td class="span-cell">
                 <strong class="span-main-line">${spanChip(poleId, physicalSpan.spanId)}${poleLink(span.fromPole)} → ${poleLink(span.toPole)}</strong>
@@ -854,8 +861,8 @@
               ${showAttachment ? `<td><select class="input" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="attachmentTypeOverride" aria-label="Attachment Type"><option value="">Auto · ${attachment.type}</option><option value="NEW" ${side.attachmentTypeOverride === "NEW" ? "selected" : ""}>New</option><option value="OVERLASH" ${side.attachmentTypeOverride === "OVERLASH" ? "selected" : ""}>Overlash</option></select>
                 ${attachment.candidates?.length ? `<select class="input" aria-label="Match Overlash cable" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="attachmentWireKey"><option value="">Select cable</option>${attachment.candidates.map(c => `<option value="${escapeHtml(c.key)}" ${side.attachmentWireKey === c.key ? "selected" : ""}>${escapeHtml(c.owner)} · ${escapeHtml(c.hoa)}</option>`).join("")}</select>` : ""}</td>` : ""}
               <td><input class="input height-input" ${attachment.type === "OVERLASH" ? "readonly" : ""} data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="proposedHOA" value="${escapeHtml(side.proposedHOA || "")}"></td>
-              ${compactBackspanTable ? "" : `${showEndDrop ? `<td><span class="calculated-value">${global.Calculations.isOverlashSide?.(side, attachment) ? "" : escapeHtml(side.endDrop || "")}</span></td>` : ""}
-              ${showNextPoleProposed ? `<td><input class="input height-input" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="proposedHOAChange" value="${escapeHtml(side.proposedHOAChange || "")}"></td>` : ""}
+              ${compactBackspanTable ? "" : `${showEndDrop ? `<td><span class="calculated-value">${isOverlash ? "" : escapeHtml(side.endDrop || "")}</span></td>` : ""}
+              ${showNextPoleProposed ? `<td>${isOverlash ? "" : `<input class="input height-input" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="proposedHOAChange" value="${escapeHtml(side.proposedHOAChange || "")}">`}</td>` : ""}
               <td><input type="checkbox" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="isSlack" ${side.isSlack ? "checked" : ""} aria-label="Proposed span is slack" title="Mark this Proposed span as Slack"></td>
               ${showOcalcMS ? `<td><input class="input decimal-height-input" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="ocalcMS" value="${escapeHtml(displayDecimalFeetInput(side.ocalcMS, side.proposedMidspan))}"></td>` : ""}
               <td><span class="calculated-value">${escapeHtml(side.msProposed || "")}</span></td>

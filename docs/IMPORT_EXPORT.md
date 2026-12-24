@@ -142,7 +142,7 @@ Load restores `state`, normalizes missing fields from older saves, recalculates 
 
 ## Fiber Assignment plan JSON
 
-The `Fiber Assignment` tab accepts a separate, versioned plan contract. It is intentionally not a full Pole Calculator save file or an AutoProposed payload. Use `Import Fiber Plan` to load a plan generated from a Staking Sheet, and `Export Fiber Plan` to save the currently visible plan in the same format.
+The `Fiber Assignment` tab accepts a separate, versioned plan contract. It is intentionally not a full Pole Calculator save file or an AutoProposed payload. Use `Import Fiber Plan` to load a plan generated from a Staking Sheet.
 
 ```json
 {
@@ -150,6 +150,8 @@ The `Fiber Assignment` tab accepts a separate, versioned plan contract. It is in
   "version": 1,
   "project": "INTEC",
   "job": "EXAMPLE-JOB",
+  "fiberSizes": { "24CT Fiber": 0.44, "MST": 0.25 },
+  "messengerDiameters": { "6.6M": 0.25 },
   "rows": [
     {
       "poleNumber": "1",
@@ -158,6 +160,7 @@ The `Fiber Assignment` tab accepts a separate, versioned plan contract. It is in
       "installType": "OVERLASH",
       "messengerSize": "",
       "fiberType": "24CT Fiber",
+      "mstPorts": "",
       "direction": "W",
       "neighborPoleId": "P2",
       "externalTo": "",
@@ -170,6 +173,8 @@ The `Fiber Assignment` tab accepts a separate, versioned plan contract. It is in
 ```
 
 Each row is one fiber instruction. `poleNumber` resolves `1` to the job's P1 pole when the full ID is different; `poleId` and `structureId` provide stronger identity when available. A `neighborPoleId` selects the matching physical span, while `externalTo` supports a destination outside the loaded job such as `PXX`. If no neighbor or direction is supplied, the importer uses every compatible physical span at that pole. The importer skips unresolved poles, blocked UG/PCO poles, invalid installation types, New rows without `6M` or `6.6M`, and directions that contradict modeled geometry. Identical routes are not duplicated. Overlash rows never write a new messenger size.
+
+Optional `fiberSizes` and `messengerDiameters` fill the global diameters, and `mstPorts` (`8` or `16`) fills each MST route. A diameter already set in the job is kept and reported as a warning when the plan differs. Importing a more complete plan again fills missing diameters and ports without duplicating routes. Plans without these fields still import.
 
 ## Update Data
 

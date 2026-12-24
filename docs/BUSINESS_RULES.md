@@ -226,7 +226,7 @@ The `Equipment` sheet contributes only rows owned by Utility/Power and categoriz
 5. The normalized Sequence and first Id block must be exactly equal; `058` does not match `058A`.
 6. Collection Owner must be `UTILITY > MidAm`; empty is an error and another populated owner is a warning.
 
-A Service Drop does not create or receive Pole Bolt-bolt violations. For the same owner it may reuse the same bolt or sit within the normal Bolt-bolt clearance zone. Its Existing HOA also does not reserve a Bolt-bolt exclusion point for Proposed. This exception is exclusive to rows marked `Service Drop`; `DG` alone does not qualify. Service Drops are also excluded from the 4-inch Midspan comm-comm and crossing-order checks; their Midspan remains subject to Low Power and Environment limits.
+A Service Drop does not create or receive Pole Bolt-bolt violations. For the same owner it may reuse the same bolt or sit within the normal Bolt-bolt clearance zone. Its Existing HOA also does not reserve a Bolt-bolt exclusion point for Proposed. Proposed, New or Overlash, also needs no Pole Comm-comm clearance from a Service Drop of the selected Proposed Owner and may share its HOA; another owner's Service Drop still requires Comm-comm clearance. This exception is exclusive to rows marked `Service Drop`; `DG` alone does not qualify. Service Drops are also excluded from the 4-inch Midspan comm-comm and crossing-order checks; their Midspan remains subject to Low Power and Environment limits.
 
 When `Transfer to New Pole` is active, the old `Existing HOA` bolt belongs to the prior pole and is excluded from Bolt-bolt checks on the destination pole. The transferred comm's effective HOA remains subject to Comm-comm and every other applicable clearance.
 
@@ -311,6 +311,8 @@ Next Pole Proposed selection:
 2. Otherwise find the first non-additional forward Proposed owned by the connected pole.
 3. If none exists, use that pole's `standaloneProposedHOA`.
 4. If no value exists, leave Next Pole Proposed and End Drop blank.
+
+Overlash spans use neither value: both are cleared, and their columns are hidden when every span shown at the pole is Overlash. New spans at the same pole keep them.
 
 Editing Next Pole Proposed locally does not change the Proposed value on the connected pole.
 

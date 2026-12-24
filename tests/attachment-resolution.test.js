@@ -32,6 +32,7 @@ S.upsertSpanSide({ ...a, proposedHOA: "18'6\"", proposedHOAChange: "19'", endDro
 assert.equal(C.evaluateProposedPoleClearance(S.getSpanSide("A", "P2")).ok, true);
 assert.equal(C.calculateEndDropForSpanSide("A", "P2"), "");
 assert.equal(S.getSpanSide("A", "P2").endDrop, "");
+assert.equal(S.getSpanSide("A", "P2").proposedHOAChange, "", "Overlash has no Next Pole Proposed");
 a.attachmentWireKey = "missing";
 assert.equal(C.resolveAttachment(a).type, "REVIEW");
 assert.equal(C.evaluateProposedPoleClearance(a).ok, true);
@@ -39,6 +40,19 @@ a.proposedHOA = "22'";
 assert.match(C.evaluateProposedPoleClearance(a).message, /Cox/);
 a.proposedHOA = "18'6\"";
 a.attachmentWireKey = "";
+// The proposed owner's Service Drop needs no spacing from the Overlash and may
+// share its bolt. Another owner's drop and a same-owner regular cable still do.
+const drop = S.upsertSpanComm(S.createSpanComm({ spanId: "A", poleId: "P2", owner: "Century Link", wireId: "D1", size: "Communication Drops", serviceDrop: true, existingHOA: "18'4\"" }));
+assert.equal(C.evaluateProposedPoleClearance(a).ok, true, "same-owner Service Drop 2 inches away is allowed");
+drop.existingHOA = "18'6\"";
+assert.equal(C.evaluateProposedPoleClearance(a).ok, true, "same-owner Service Drop may share the bolt");
+drop.existingHOA = "18'4\"";
+drop.serviceDrop = false;
+assert.match(C.evaluateProposedPoleClearance(a).message, /Comm-comm/, "a regular same-owner cable keeps its clearance");
+Object.assign(drop, { serviceDrop: true, owner: "Cox", ownerBase: "Cox", ownerCanonical: "Cox", ownerDisplay: "Cox", ownerImported: "Cox", rawOwner: "Cox" });
+assert.match(C.evaluateProposedPoleClearance(a).message, /Comm-comm.*Cox/, "another owner's Service Drop keeps its clearance");
+S.deleteSpanComm?.(S.keyForSpanComm("A", "P2", "Century Link", "D1"));
+drop.existingHOA = "";
 const overlaySpan = S.getSpan("A");
 overlaySpan.midspanMaxCommHeight = "15'2\"";
 const overlayResult = C.evaluateSpanSideMidspan(15 * 12 + 6, overlaySpan, "P2");
