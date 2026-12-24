@@ -467,6 +467,31 @@
     ].filter(Boolean);
   }
 
+  // Calculator can hold one record per end of a physical span, plus added
+  // Proposed rows, and shows only some of them. Read them all for one pole.
+  function calculatorSidesForRoute(state, row) {
+    const planned = state?.spans?.[row?.spanId];
+    if (!planned) return [];
+    const ends = span => [canonicalPoleId(span?.fromPole), canonicalPoleId(span?.toPole)].sort().join("|");
+    return Object.values(state.spans)
+      .filter(span => ends(span) === ends(planned))
+      .map(span => global.AppStore?.getSpanSide?.(span.spanId, row.poleId))
+      .filter(side => side && !side.isProposedExcluded);
+  }
+
+  // The import asks Calculator to follow its New routes. An Overlash chosen by
+  // the operator on that span stays, and the notice keeps naming the route.
+  function applyNewInstallToCalculator(state) {
+    let updated = 0;
+    installTypeMismatches(state).forEach(row => {
+      const sides = calculatorSidesForRoute(state, row);
+      if (sides.some(side => text(side.attachmentTypeOverride))) return;
+      sides.forEach(side => global.AppStore.upsertSpanSide({ ...side, attachmentTypeOverride: "NEW" }));
+      updated += 1;
+    });
+    return updated;
+  }
+
   // Routes planned as New whose span the Calculator resolves as Overlash. The
   // MR and the proposed heights would follow different installations.
   function installTypeMismatches(state, rows = buildRows(state, { collectionOnly: true })) {
@@ -474,8 +499,9 @@
     return rows.filter(row => {
       const key = `${row.poleId}|${row.spanId}`;
       if (!row.spanId || row.installType !== "NEW" || seen.has(key)) return false;
-      const side = global.AppStore?.getSpanSide?.(row.spanId, row.poleId);
-      if (!side || global.Calculations?.isOverlashSide?.(side) !== true) return false;
+      const sides = calculatorSidesForRoute(state, row);
+      const chosen = sides.filter(side => text(side.attachmentTypeOverride));
+      if (!(chosen.length ? chosen : sides).some(side => global.Calculations?.isOverlashSide?.(side) === true)) return false;
       seen.add(key);
       return true;
     });
@@ -1171,15 +1197,19 @@
         const plan = normalizeFiberPlan(JSON.parse(rawText));
         recordUndoSnapshot();
         const report = applyFiberPlan(S.getState(), plan);
-        if (report.changed) markDirty();
+        const setToNew = applyNewInstallToCalculator(S.getState());
+        if (report.changed || setToNew) markDirty();
         skippedPlanRows = report.skipped;
         skippedPlanState = S.getState();
+        // Attachment Type changes the MR and clearances, so refresh the whole job.
+        if (setToNew && typeof context.render === "function") context.render();
         render();
         const skipped = report.skipped.length;
         const missing = missingFiberPlanData(S.getState());
         const missingNote = missing.length ? ` This file does not include all ${missing.join(" or ")}; use a newer plan or set them here.` : "";
         const details = [
           report.sizes ? `${report.sizes} diameter${report.sizes === 1 ? "" : "s"} set` : "",
+          setToNew ? `${setToNew} set to New in Calculator` : "",
           report.duplicates ? `${report.duplicates} duplicate${report.duplicates === 1 ? "" : "s"}` : "",
           skipped ? `${skipped} not imported (see the list in Fiber Assignment)` : "",
           report.warnings.length ? `${report.warnings.length} warning${report.warnings.length === 1 ? "" : "s"}` : ""
@@ -1514,6 +1544,7 @@
     applyFiberPlan,
     missingFiberPlanData,
     installTypeMismatches,
+    applyNewInstallToCalculator,
     groupSkippedRows,
     isFiberRowAssigned,
     isNewMessengerAllowed,

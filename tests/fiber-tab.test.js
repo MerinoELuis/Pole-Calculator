@@ -737,15 +737,40 @@ changeAssignment("spanId", directionRow.spanId);
 assert.equal(currentDirection(), directionRow.spanDirection, "selecting a span restores its modeled direction");
 sizedState.fiberAssignments[sizedState.fiberAssignments.findIndex(row => row.id === directionRow.id)] = directionStored;
 
-// The Calculator resolves only the P2-P1 side as Overlash.
-window.AppStore = { getSpanSide: (spanId, poleId) => ({ spanId, poleId }) };
-window.Calculations = { isOverlashSide: side => side.poleId === "P2" };
-const mismatches = FiberTabRenderer.installTypeMismatches(sizedState);
-assert.deepEqual(Array.from(mismatches, row => row.poleId), ["P2"],
-  "only New routes that the Calculator resolves as Overlash are reported");
-assert.match(renderFiberView(sizedState), /1 route is New here but Overlash in Calculator/);
-window.Calculations = { isOverlashSide: () => false };
+// The job default is Overlash, so blank Calculator sides resolve as Overlash.
+const calculatorSides = new Map();
+const sideKey = (spanId, poleId) => `${spanId}|${poleId}`;
+window.AppStore = {
+  getSpanSide: (spanId, poleId) => calculatorSides.get(sideKey(spanId, poleId)) || null,
+  upsertSpanSide: side => calculatorSides.set(sideKey(side.spanId, side.poleId), side)
+};
+window.Calculations = { isOverlashSide: side => side.attachmentTypeOverride !== "NEW" };
+const resetSides = () => Object.values(sizedState.spans).forEach(span => [span.fromPole, span.toPole]
+  .forEach(poleId => window.AppStore.upsertSpanSide({ spanId: span.spanId, poleId, attachmentTypeOverride: "" })));
+const newRoutes = Array.from(FiberTabRenderer.buildRows(sizedState)).filter(row => row.installType === "NEW");
+const mismatchPoles = () => Array.from(FiberTabRenderer.installTypeMismatches(sizedState), row => row.poleId);
+resetSides();
+assert.deepEqual(mismatchPoles(), newRoutes.map(row => row.poleId), "only New routes are compared");
+assert.match(renderFiberView(sizedState), /New here but Overlash in Calculator/);
+
+// A choice on the reciprocal record of the same span counts for the route.
+const plannedSpan = sizedState.spans[newRoutes[0].spanId];
+sizedState.spans.reciprocal = { ...plannedSpan, spanId: "reciprocal", fromPole: plannedSpan.toPole, toPole: plannedSpan.fromPole, type: "Back Span" };
+resetSides();
+window.AppStore.upsertSpanSide({ spanId: "reciprocal", poleId: newRoutes[0].poleId, attachmentTypeOverride: "NEW" });
+assert.equal(mismatchPoles().includes(newRoutes[0].poleId), false, "New chosen on either record clears the notice");
+
+resetSides();
+assert.equal(FiberTabRenderer.applyNewInstallToCalculator(sizedState), newRoutes.length);
+assert.deepEqual(mismatchPoles(), []);
+assert.equal(FiberTabRenderer.applyNewInstallToCalculator(sizedState), 0, "a second import changes nothing");
 assert.doesNotMatch(renderFiberView(sizedState), /New here but Overlash/, "matching installs show no notice");
+assert.equal(window.AppStore.getSpanSide("reciprocal", newRoutes[0].poleId).attachmentTypeOverride, "NEW");
+
+resetSides();
+window.AppStore.upsertSpanSide({ spanId: newRoutes[0].spanId, poleId: newRoutes[0].poleId, attachmentTypeOverride: "OVERLASH" });
+FiberTabRenderer.applyNewInstallToCalculator(sizedState);
+assert.deepEqual(mismatchPoles(), [newRoutes[0].poleId], "an Overlash chosen by the operator is kept and still reported");
 delete window.AppStore;
 delete window.Calculations;
 
