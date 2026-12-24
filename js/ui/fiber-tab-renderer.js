@@ -1435,10 +1435,10 @@
       const portsInput = hasMst ? `<select class="input" aria-label="MST ports for every MST route" data-fiber-default="mstPorts"><option value="">No change</option>${["8", "16"].map(ports => `<option value="${ports}" ${draft.mstPorts === ports ? "selected" : ""}>${ports} Port</option>`).join("")}</select>` : "";
       const defaultsPanel = sizeInputs || messengerDiameterInputs ? `<section class="fiber-defaults-panel" aria-labelledby="fiberDefaultsTitle">
           <h3 id="fiberDefaultsTitle">Global diameters</h3>
-          ${defaultGroup("Messenger", messengerDiameterInputs)}
-          ${defaultGroup("Fiber", sizeInputs)}
+          ${defaultGroup("Messenger diameter (in)", messengerDiameterInputs)}
+          ${defaultGroup("Fiber diameter (in)", sizeInputs)}
           ${defaultGroup("MST ports, all routes", portsInput)}
-          <button class="btn btn-primary fiber-apply-diameters-btn" type="button" data-fiber-action="apply-global-diameters" ${hasStagedGlobals() ? "" : "disabled"}>Apply</button>
+          <div class="fiber-defaults-apply"><button class="btn btn-primary fiber-apply-diameters-btn" type="button" data-fiber-action="apply-global-diameters" ${hasStagedGlobals() ? "" : "disabled"}>Apply</button></div>
         </section>` : "";
       const poleAssignmentCounts = new Map();
       rows.forEach(row => poleAssignmentCounts.set(row.poleId, (poleAssignmentCounts.get(row.poleId) || 0) + 1));
