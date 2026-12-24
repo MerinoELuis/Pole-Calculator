@@ -17,7 +17,7 @@
 | `spanComms` | object map | Physical comm rows keyed by span, pole, owner, and Wire ID. |
 | `spanPower` | object map | Imported power wires and user HOA changes used to derive Midspan and maximum comm heights. |
 | `makeReadyReferences` | array | Imported Make Ready attachment references. |
-| `fiberAssignments` | array | Per-reference or manual fiber assignments for type, MST ports, New/Overlash mode, and selected physical span or explicit outside-Collection destination. Diameter stays global per fiber type in `settings.fiberSizes`. |
+| `fiberAssignments` | array | Per-reference or manual fiber assignments for type, MST ports, New/Overlash mode, selected physical span or explicit outside-Collection destination, and optional `directionOverride` (compass direction edited by the operator on a span route). Diameter stays global per fiber type in `settings.fiberSizes`. |
 | `excelReviewSource` | object | Original headers and rows from Collection, Span, Span.Wire, Equipment, Anchor, Anchor.Guys, Make Ready, and Make Ready.Comm Transfers. |
 | `excelReviewIgnoredChecks` | object map | Stable review finding keys explicitly ignored by the user for this job. |
 | `poleClassChecks` | array | Pole height/class comparison data. |

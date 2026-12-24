@@ -392,12 +392,19 @@
     return { ...plan, rows };
   }
 
+  // The operator's direction wins over the one modeled from the span bearing.
+  function directionForSpan(assignment, span, poleId) {
+    return normalizedDirection(assignment?.directionOverride) || directionAtPole(span, poleId);
+  }
+
   function fiberPlanRowKey(row) {
     return [
       canonicalPoleId(row?.poleId),
       text(row?.spanId),
       text(row?.externalTo).toUpperCase(),
-      text(row?.spanDirection || row?.direction).toUpperCase(),
+      // The span already identifies the route, so an edited direction must not
+      // make the same plan row look new.
+      text(row?.spanId) ? "" : text(row?.spanDirection || row?.direction).toUpperCase(),
       text(row?.fiberType).toUpperCase()
     ].join("|");
   }
@@ -765,7 +772,7 @@
             spanId: externalTo ? "" : selectedSpan ? selectedSpanId : "",
             spanDirection: externalTo
               ? normalizedDirection(override.direction)
-              : selectedSpan ? directionAtPole(selectedSpan, poleId) : "",
+              : selectedSpan ? directionForSpan(override, selectedSpan, poleId) : "",
             externalTo,
             spans
           });
@@ -806,7 +813,7 @@
         spanId: selectedSpan ? selectedSpanId : "",
         spanDirection: externalTo
           ? normalizedDirection(assignment.direction)
-          : selectedSpan ? directionAtPole(selectedSpan, poleId) : normalizedDirection(assignment.direction),
+          : selectedSpan ? directionForSpan(assignment, selectedSpan, poleId) : normalizedDirection(assignment.direction),
         externalTo,
         spans,
         manual: true
@@ -1117,11 +1124,15 @@
         next.spanId = value;
         delete next.externalTo;
         delete next.direction;
+        delete next.directionOverride;
       } else if (field === "externalTo") {
         next.externalTo = value;
         next.spanId = "";
+        delete next.directionOverride;
       } else if (field === "direction") {
         next.direction = normalizedDirection(value);
+      } else if (field === "directionOverride") {
+        next.directionOverride = normalizedDirection(value);
       } else {
         return;
       }
@@ -1417,7 +1428,7 @@
             <td class="fiber-diameter-cell"><span class="fiber-global-size-value">${escapeHtml(row.diameter || "Set globally")}</span></td>
             ${hasMst ? `<td class="fiber-ports-cell">${mst ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="mstPorts"><option value="">Select</option><option value="8" ${row.mstPorts === "8" ? "selected" : ""}>8 Port</option><option value="16" ${row.mstPorts === "16" ? "selected" : ""}>16 Port</option></select>` : `<span class="fiber-not-applicable">—</span>`}</td>` : ""}
             <td class="fiber-install-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="installType"><option value="">Select</option><option value="NEW" ${row.installType === "NEW" ? "selected" : ""}>New</option>${messengerOnly ? "" : `<option value="OVERLASH" ${row.installType === "OVERLASH" ? "selected" : ""}>Overlash</option>`}</select></td>
-            <td class="fiber-direction-cell">${row.externalTo ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="direction"><option value="">Select direction</option>${DIRECTIONS.map(direction => `<option value="${direction}" ${row.spanDirection === direction ? "selected" : ""}>${direction}</option>`).join("")}</select>` : escapeHtml(row.spanDirection || row.direction || "—")}</td>
+            <td class="fiber-direction-cell">${row.externalTo ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="direction"><option value="">Select direction</option>${DIRECTIONS.map(direction => `<option value="${direction}" ${row.spanDirection === direction ? "selected" : ""}>${direction}</option>`).join("")}</select>` : row.spanId ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="directionOverride" aria-label="Direction for ${escapeHtml(row.poleId)}">${row.spanDirection ? "" : `<option value="">Select direction</option>`}${DIRECTIONS.map(direction => `<option value="${direction}" ${row.spanDirection === direction ? "selected" : ""}>${direction}</option>`).join("")}</select>` : escapeHtml(row.spanDirection || row.direction || "—")}</td>
             <td class="fiber-span-cell">${row.externalTo ? `<input class="input" type="text" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="externalTo" value="${escapeHtml(row.externalTo)}" aria-label="External destination for ${escapeHtml(row.poleId)}" />` : `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="spanId"><option value="">Select span</option>${spanOptions}</select>`}</td>
             <td class="fiber-source-column"><div class="fiber-source-cell"><span>${escapeHtml(row.sourceLabel)}</span><small class="${needsAttention ? "fiber-row-status needs-attention" : "fiber-row-status"}">${escapeHtml(status)}</small></div></td>
             <td class="fiber-actions-cell">${row.manual ? `<button class="btn fiber-remove-btn" type="button" title="Remove manual fiber" aria-label="Remove ${escapeHtml(row.fiberType)} on ${escapeHtml(row.poleId)}" data-fiber-action="remove" data-fiber-assignment="${escapeHtml(row.id)}">×</button>` : `<span class="fiber-not-applicable">—</span>`}</td>

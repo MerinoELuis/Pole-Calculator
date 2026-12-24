@@ -713,6 +713,30 @@ const mixedHtml = renderFiberView(sizedState);
 assert.equal((mixedHtml.match(/data-fiber-pole-messenger="P2"/g) || []).length, 1, "a mixed pole offers a messenger only on its New route");
 assert.doesNotMatch(mixedHtml, /data-fiber-pole-messenger="P3"/, "an Overlash-only pole offers no messenger");
 
+// An edited direction reaches the MR text and survives importing the plan again.
+const directionRow = FiberTabRenderer.buildRows(sizedState).find(row => row.poleId === "P1");
+const directionStored = sizedState.fiberAssignments.find(row => row.id === directionRow.id);
+const directionHandlers = {};
+const directionContainer = { innerHTML: "", addEventListener: (type, handler) => { directionHandlers[type] = handler; } };
+FiberTabRenderer.create({
+  els: { fiberPlanResults: directionContainer }, S: { getState: () => sizedState },
+  recordUndoSnapshot() {}, markDirty() {}, toast() {}
+}).render();
+const changeAssignment = (field, value) => directionHandlers.change({
+  target: { dataset: { fiberAssignment: directionRow.id, fiberField: field }, value }
+});
+const currentDirection = () => FiberTabRenderer.buildRows(sizedState).find(row => row.id === directionRow.id).spanDirection;
+const editedDirection = directionRow.spanDirection === "SW" ? "NE" : "SW";
+assert.match(directionContainer.innerHTML, /data-fiber-field="directionOverride"/, "a span route offers an editable direction");
+changeAssignment("directionOverride", editedDirection);
+assert.equal(currentDirection(), editedDirection);
+assert.match(directionContainer.innerHTML, new RegExp(`Fiber \\(${editedDirection}\\)`), "the MR attachment preview uses the edited direction");
+assert.equal(FiberTabRenderer.applyFiberPlan(sizedState, sizedPlan).imported, 0,
+  "an edited direction does not duplicate the route on a later import");
+changeAssignment("spanId", directionRow.spanId);
+assert.equal(currentDirection(), directionRow.spanDirection, "selecting a span restores its modeled direction");
+sizedState.fiberAssignments[sizedState.fiberAssignments.findIndex(row => row.id === directionRow.id)] = directionStored;
+
 // The Calculator resolves only the P2-P1 side as Overlash.
 window.AppStore = { getSpanSide: (spanId, poleId) => ({ spanId, poleId }) };
 window.Calculations = { isOverlashSide: side => side.poleId === "P2" };

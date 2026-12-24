@@ -843,7 +843,7 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 .fiber-plan-table .fiber-ports-cell,
 .fiber-plan-table .fiber-install-cell { min-width: 120px; }
 .fiber-plan-table .fiber-span-cell { min-width: 250px; }
-.fiber-plan-table .fiber-direction-cell { min-width: 90px; text-align: center; font-weight: 800; }
+.fiber-plan-table .fiber-direction-cell { min-width: 96px; text-align: center; font-weight: 800; }
 .fiber-plan-table .fiber-source-column { min-width: 220px; }
 .fiber-source-cell { display: grid; gap: 4px; }
 .fiber-source-cell > span { color: var(--muted); font-size: .78rem; }
