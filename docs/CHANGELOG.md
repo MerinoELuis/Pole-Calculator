@@ -8,6 +8,10 @@ Separate Position from New/Overlash settings, resolve existing cables per physic
 
 Curated starting point; use Git for the complete history. One entry per user-visible change with profile, impact, compatibility and verification. No job data.
 
+## 1.8.297 — ANC direction
+
+- The ANC / Guys panel shows each existing anchor as a cardinal direction (N, NE, E, SE, S, SW, W, NW) selected from a list instead of an angle, in every profile. Saved jobs keep the imported bearing until a direction is chosen. Covered by tests/anchor-editing.test.js.
+
 ## Unreleased — Excel Review collapse
 
 - Collapse closes every open pole, including manually opened PASS rows and ignored findings, even when no active issues remain. Expand still targets active findings.

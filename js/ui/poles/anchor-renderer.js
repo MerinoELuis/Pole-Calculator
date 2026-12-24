@@ -1,8 +1,32 @@
 (function (global) {
   "use strict";
 
+  const COMPASS_DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+
+  // The stored bearing stays as imported; only its presentation is cardinal.
+  // Text that is neither degrees nor a direction is returned unchanged.
+  function cardinalDirection(value) {
+    const text = String(value ?? "").trim();
+    const match = text.match(/^([+-]?\d+(?:\.\d+)?)\s*(?:°|deg(?:rees)?)?$/i);
+    if (match) {
+      const degrees = ((Number(match[1]) % 360) + 360) % 360;
+      return COMPASS_DIRECTIONS[Math.round(degrees / 45) % 8];
+    }
+    const upper = text.toUpperCase();
+    return COMPASS_DIRECTIONS.includes(upper) ? upper : text;
+  }
+
   function create(context = {}) {
     const { S, escapeHtml, renderCollapseEyeIcon } = context;
+
+    function renderDirectionOptions(bearing) {
+      const selected = cardinalDirection(bearing);
+      const options = ["", ...COMPASS_DIRECTIONS];
+      if (!options.includes(selected)) options.push(selected);
+      return options
+        .map(option => `<option value="${escapeHtml(option)}" ${option === selected ? "selected" : ""}>${escapeHtml(option || "Select direction")}</option>`)
+        .join("");
+    }
 
     function renderAnchorTable(poleId) {
       const storedAnchors = S.getPole(poleId)?.metadata?.anchors;
@@ -18,8 +42,8 @@
             <label>Lead Length
               <input class="input height-input" data-scope="anchor" data-pole="${escapeHtml(poleId)}" data-anchor-index="${anchorIndex}" data-field="leadLength" value="${escapeHtml(anchor.leadLength || "")}" aria-label="Anchor lead length">
             </label>
-            <label>Bearing / Angle
-              <input class="input" data-scope="anchor" data-pole="${escapeHtml(poleId)}" data-anchor-index="${anchorIndex}" data-field="bearing" value="${escapeHtml(anchor.bearing || "")}" aria-label="Anchor bearing or angle">
+            <label>Direction
+              <select class="input" data-scope="anchor" data-pole="${escapeHtml(poleId)}" data-anchor-index="${anchorIndex}" data-field="bearing" aria-label="Anchor direction">${renderDirectionOptions(anchor.bearing)}</select>
             </label>
             <label class="anchor-violation-field">
               <span>Groundline Violation (&lt;6&quot; or &gt;18&quot;)</span>
@@ -58,5 +82,5 @@
     return { renderAnchorTable, renderAnchorSection };
   }
 
-  global.AnchorRenderer = { create };
+  global.AnchorRenderer = { create, cardinalDirection };
 })(window);

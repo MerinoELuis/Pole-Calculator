@@ -74,7 +74,7 @@ Excel Review checks communication drop sizes against their owner category. Centu
 
 ## Anchor
 
-The `Anchor` worksheet is captured as an independent raw review source and normalized under each pole's `metadata.anchors` for the collapsed, editable ANC / Guys panel below Equipment. That panel shows Owner, Lead Length, Bearing / Angle, the editable groundline-violation toggle, and associated Guys Size, Owner, and Attachment HOA; it intentionally omits Anchor Type, Pitch, and redundant row counts. Excel Review still checks every existing Anchor row for Collection Id, Id, Anchor Index, Anchor Id, Type, Lead Length, Lead Length provider, bearing, pitch, Owner, and Guys. A populated display value may satisfy its corresponding raw Lead Length, bearing, or pitch field. `Anchor` rows do not set the comm `DG` control.
+The `Anchor` worksheet is captured as an independent raw review source and normalized under each pole's `metadata.anchors` for the collapsed, editable ANC / Guys panel below Equipment. That panel shows Owner, Lead Length, Direction (the imported bearing shown as N, NE, E, SE, S, SW, W or NW), the editable groundline-violation toggle, and associated Guys Size, Owner, and Attachment HOA; it intentionally omits Anchor Type, Pitch, and redundant row counts. Excel Review still checks every existing Anchor row for Collection Id, Id, Anchor Index, Anchor Id, Type, Lead Length, Lead Length provider, bearing, pitch, Owner, and Guys. A populated display value may satisfy its corresponding raw Lead Length, bearing, or pitch field. `Anchor` rows do not set the comm `DG` control.
 
 ## Anchor.Guys
 

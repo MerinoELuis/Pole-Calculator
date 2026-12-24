@@ -72,6 +72,18 @@ assert.match(markup, /<details class="subsection wide anchor-section" open>/, "A
 assert.match(markup, /Groundline Violation/, "the editable groundline toggle should be visible in ANC details");
 assert.match(markup, /EHS 5\/16 DG/, "associated Guys should be listed in the same anchor section");
 assert.doesNotMatch(markup, /Anchor Type|Pitch|Anchor ·/, "ANC details should omit fields and counts the operator excluded");
+assert.match(markup, /<option value="S" selected>S<\/option>/, "an ANC bearing in degrees should be shown as a cardinal direction");
+assert.doesNotMatch(markup, /180|Bearing \/ Angle/, "the ANC angle should not be displayed");
+assert.equal(S.getPole("P1").metadata.anchors[0].bearing, "180°", "displaying the direction should not rewrite the stored bearing");
+const { cardinalDirection } = window.AnchorRenderer;
+for (const [value, expected] of [
+  ["0°", "N"], ["22.4", "N"], ["22.5°", "NE"], ["45", "NE"], ["90°", "E"], ["135 deg", "SE"], ["180", "S"],
+  ["225°", "SW"], ["270°", "W"], ["315°", "NW"], ["337.5°", "N"], ["360°", "N"], ["-90", "W"], [0, "N"],
+  ["nw", "NW"], ["", ""], [undefined, ""], ["Unknown", "Unknown"]
+]) assert.equal(cardinalDirection(value), expected, `ANC bearing ${value} should display as ${expected || "blank"}`);
+S.updateAnchorField("P1", 0, "bearing", "NE");
+assert.match(window.AnchorRenderer.create({ S, escapeHtml: value => String(value ?? ""), renderCollapseEyeIcon: () => "" }).renderAnchorSection("P1"),
+  /<option value="NE" selected>/, "a chosen ANC direction should be displayed after editing");
 const emptyMarkup = window.AnchorRenderer.create({
   S,
   escapeHtml: value => String(value ?? ""),
