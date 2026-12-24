@@ -8,7 +8,7 @@ Separate Position from New/Overlash settings, resolve existing cables per physic
 
 Curated starting point; use Git for the complete history. One entry per user-visible change with profile, impact, compatibility and verification. No job data.
 
-## 1.8.309 — Proposed height and Midspan in Export MR
+## 1.8.311 — Proposed height and Midspan in Export MR
 
 - INTEC Export MR adds each fiber pole's Proposed height (`hoa`) and final Midspan (`midspan`) in inches, taken from the Fore Span and falling back to another aerial span. Poles without those values export as before. Used by AsisMR to fill Attachment Height and Proposed Mid Span in IKE Office. AutoProposed is unchanged. Covered by tests/auto-mr-export.test.js.
 

@@ -129,12 +129,20 @@ assert.deepEqual(proposedFor("P2", { a: backSide, b: foreSide }), { hoa: 244, mi
   "the Fore Span supplies the height and the adjusted final Midspan, in inches");
 assert.deepEqual(proposedFor("P2", { a: backSide, b: { ...foreSide, msProposed: "", finalMidspan: "" } }), { hoa: 244, midspan: 192 },
   "without a Fore Span Midspan the other span's Midspan is used");
+assert.deepEqual(proposedFor("P2", { a: { ...backSide, proposedHOA: "" }, b: { ...foreSide, msProposed: "", finalMidspan: "" } }), { hoa: 244 },
+  "the Midspan of a span without a Proposed is never borrowed");
 assert.deepEqual(proposedFor("P2", { a: { spanId: "p1p2", poleId: "P2", proposedHOA: "18'", finalMidspan: "15'" }, b: foreSide }), { hoa: 244, midspan: 206 },
   "a Fore Span recorded from the other pole is a Back Span at this pole");
 assert.deepEqual(proposedFor("P2", { a: backSide, b: foreSide }, { ...proposedState.spans, p2p3: { ...proposedState.spans.p2p3, ugActive: true } }),
   { hoa: 228, midspan: 192 }, "an underground span has no aerial height");
 assert.deepEqual(JSON.parse(JSON.stringify(window.AutoMRExport.proposedForPole({ poles: { P9: { standaloneProposedHOA: "21'" } } }, "P9"))), { hoa: 252 },
   "a terminal pole exports its standalone Proposed without a Midspan");
+window.Calculations = { isOverlashSide: side => side.spanId === "p2p3" };
+const mixedSides = { ...proposedState, spanSides: { a: foreSide } };
+assert.equal(window.AutoMRExport.proposedForPole(mixedSides, "P2", "NEW").midspan, undefined,
+  "a pole that is only New does not take the Midspan of an existing cable");
+assert.equal(window.AutoMRExport.proposedForPole(mixedSides, "P2", "OVERLASH").midspan, 206);
+delete window.Calculations;
 const proposedPole = window.AutoMRExport.inspect({ ...state, spanSides: { a: { spanId: "p1p2", poleId: "P1", proposedHOA: "20'4\"", finalMidspan: "17'2\"" } } })
   .payload.poles.find(pole => pole.id === "P1");
 assert.equal(proposedPole.hoa, 244);

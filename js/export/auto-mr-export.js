@@ -138,7 +138,7 @@
   // IKE stores one attachment per pole. The Fore Span supplies its height and
   // Midspan; each value falls back separately to another aerial span. The
   // Midspan is the displayed result (finalMidspan), as in Excel Review.
-  function proposedForPole(state, poleId) {
+  function proposedForPole(state, poleId, installType = "") {
     const kindOrder = { F: 0, O: 1, B: 2 };
     const sides = Object.values(state?.spanSides || {})
       .filter(side => text(side?.poleId) === poleId)
@@ -159,7 +159,12 @@
     const first = read => sides.map(item => read(item.side)).find(value => value !== null) ?? null;
     const hoa = first(side => heightInches(side.proposedHOA))
       ?? heightInches(state?.poles?.[poleId]?.standaloneProposedHOA);
-    const midspan = first(side => heightInches(side.finalMidspan) ?? heightInches(side.msProposed));
+    // The Midspan of an existing cable is not a Proposed: skip sides without a
+    // Proposed, and sides calculated as Overlash on a pole that is only New.
+    const borrowed = side => heightInches(side.proposedHOA) === null
+      || installType === "NEW" && global.Calculations?.isOverlashSide?.(side) === true;
+    const midspan = first(side => borrowed(side) ? null
+      : heightInches(side.finalMidspan) ?? heightInches(side.msProposed));
     return { ...(hoa === null ? {} : { hoa }), ...(midspan === null ? {} : { midspan }) };
   }
 
@@ -188,7 +193,7 @@
         messengerSize,
         attachmentSize: attachmentSizeForPole(state || {}, id, messengerSize, poleRows),
         installType: poleInstallType(poleRows),
-        ...proposedForPole(state || {}, id),
+        ...proposedForPole(state || {}, id, poleInstallType(poleRows)),
         assignments
       };
     }).sort((left, right) => comparePoleIds(left.id, right.id));
