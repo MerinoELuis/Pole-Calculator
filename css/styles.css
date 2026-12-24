@@ -814,11 +814,19 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 }
 .fiber-section-heading h3 { margin: 0; font-size: .95rem; }
 .fiber-section-heading > span { color: var(--muted); font-size: .8rem; }
+.fiber-defaults-panel { gap: 18px; padding: 18px 14px; }
 .fiber-defaults-panel > .fiber-section-heading { align-items: center; }
 .fiber-defaults-panel > .table-wrap { scrollbar-gutter: auto; }
 .fiber-defaults-table { min-width: 660px; table-layout: fixed; }
-.fiber-defaults-table .fiber-defaults-group-start:not(:first-child) { border-left: 1px solid var(--line); }
 .fiber-defaults-table td .input { width: 112px; min-width: 0; max-width: 100%; }
+/* Native spin buttons push the number off the column center. */
+.fiber-defaults-table input { appearance: textfield; -moz-appearance: textfield; }
+.fiber-defaults-table input::-webkit-inner-spin-button,
+.fiber-defaults-table input::-webkit-outer-spin-button { margin: 0; appearance: none; -webkit-appearance: none; }
+.fiber-defaults-panel .fiber-defaults-table td input.input[readonly],
+.fiber-defaults-panel .fiber-defaults-table td select.input:not(:focus) { border-color: transparent; background: transparent; box-shadow: none; }
+.fiber-defaults-panel .fiber-defaults-table td input.input[readonly] { cursor: default; touch-action: manipulation; }
+.fiber-defaults-panel .fiber-defaults-table td input.input[readonly]:focus { text-decoration: underline; }
 .fiber-apply-diameters-btn { width: auto; min-height: 36px; padding: 6px 22px; }
 .fiber-add-grid {
   display: grid;
