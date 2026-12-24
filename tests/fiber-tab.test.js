@@ -793,4 +793,12 @@ assert.deepEqual(mismatchPoles(), [newRoutes[0].poleId], "an Overlash chosen by 
 delete window.AppStore;
 delete window.Calculations;
 
+const indexedHtml = renderFiberView(strandState);
+assert.match(indexedHtml, /data-fiber-index="pole:P1"/, "the index links to each pole with routes");
+assert.match(indexedHtml, /data-fiber-index-target="pole:P1"/, "the first route of a pole is the index target");
+for (const target of ["top", "diameters", "poles", "routes"]) {
+  assert.ok(indexedHtml.includes(`data-fiber-index="${target}"`) && indexedHtml.includes(`data-fiber-index-target="${target}"`),
+    `the index reaches ${target}`);
+}
+
 console.log("fiber tab tests passed");

@@ -655,10 +655,61 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
   grid-template-columns: repeat(auto-fit, minmax(246px, 1fr));
 }
 .fiber-grid { grid-auto-columns: minmax(190px, 1fr); }
+/* Clip instead of hidden: a hidden body is a scroll container and would keep
+   the index from staying on screen. */
+body.fiber-view { overflow-x: clip; overflow-y: visible; }
 .fiber-plan-content {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 18px;
   min-width: 0;
+}
+.fiber-plan-content > * { min-width: 0; }
+.fiber-notices { display: grid; gap: 12px; }
+.fiber-index {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px 16px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, .14);
+}
+.fiber-index-sections { display: flex; flex: 0 0 auto; gap: 4px; }
+.fiber-index-poles { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.fiber-index-link,
+.fiber-index-pole {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.fiber-index-pole { min-width: 38px; padding: 3px 5px; }
+.fiber-index-link { border-color: var(--primary); }
+.fiber-index-pole.needs-attention { border-color: var(--warning); }
+.fiber-index-link:hover,
+.fiber-index-pole:hover,
+.fiber-index-link:focus-visible,
+.fiber-index-pole:focus-visible { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 18%, var(--panel-2)); }
+.fiber-index-current > .fiber-pole-cell,
+.fiber-index-current > .fiber-mr-attachment-cell { background: color-mix(in srgb, var(--primary) 14%, var(--panel)); }
+@media (max-width: 1300px) {
+  .fiber-index { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 1000px) {
+  .fiber-index-sections,
+  .fiber-index-poles { flex-wrap: nowrap; overflow-x: auto; }
 }
 .fiber-plan-header { align-items: flex-start; }
 .fiber-plan-header h2 { margin-bottom: 4px; }

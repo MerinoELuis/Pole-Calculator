@@ -585,6 +585,7 @@
           panel.classList.toggle("hidden", panel.dataset.viewPanel !== activeView || (projectRestricted && !isIntec));
         });
         document.body.classList.toggle("pole-class-view", isPoleClassView);
+        document.body.classList.toggle("fiber-view", activeView === "fiber");
         document.body.classList.toggle("excel-review-view", activeView === "excelReview");
         if (activeView !== "calculator") setPoleIndexOpen(false);
         updatePoleIndexToggleVisibility();
