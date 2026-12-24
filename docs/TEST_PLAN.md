@@ -33,6 +33,18 @@ For repeatable large-job local recalculation checks, run an 80-pole and a 200-po
 npm run test:perf
 ```
 
+For a private real-job Excel Review check, run the local-only Playwright harness with a supplied workbook and matching saved calculator JSON:
+
+```powershell
+npm run test:job-local -- "<path-to-workbook.xlsx>" "<path-to-Pole_Calculator.json>"
+```
+
+The harness imports each source in a separate disposable browser context, checks imported/reviewed row counts, compares Collection pole identities in memory, measures Ignore/Restore interactions, and writes only aggregate results (counts, check codes, timings) under `%LOCALAPPDATA%/PoleCalculator/LocalJobTests`. Both input paths and the output directory must stay outside the Git repository. It never copies job inputs or calculator state into the repository and does not include pole IDs or review message text in its report.
+
+To additionally capture a private, unapproved calculator candidate from the raw workbook, run `node tests/local-job-review-check.js --excel "<workbook.xlsx>" --calculator "<Pole_Calculator.json>" --capture-candidate`. The candidate may contain customer data; inspect it locally before treating it as an expected result. It is written only to the external local test directory, never to Git.
+
+After reviewing a local report, use `--baseline "<review-run.json>"` with the same Node command to check subsequent aggregate Review summaries against it. Timings are measured but not compared as exact values. Baselines must also remain outside the repository.
+
 Node is optional development tooling only. It is not a runtime requirement and does not add a GitHub Pages build step.
 
 ## Verification Levels
