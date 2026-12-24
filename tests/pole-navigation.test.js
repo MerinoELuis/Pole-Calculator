@@ -51,4 +51,18 @@ assert.ok(calls.some(call => call[0] === "undo"));
 assert.ok(calls.some(call => call[0] === "render"));
 assert.ok(calls.some(call => call[0] === "scroll"));
 
+state.ui.activeView = "fiber";
+state.ui.hiddenPoleIds = ["P3"];
+document.querySelectorAll = () => [];
+card.classList = { add: name => calls.push(["mark", name]) };
+calls.length = 0;
+navigation.updateToggleVisibility();
+assert.ok(calls.some(call => call[0] === "toggleAdd"), "the index is offered in Fiber Assignment");
+navigation.selectPole("P3");
+assert.equal(state.ui.activeView, "fiber", "the index does not leave Fiber Assignment");
+assert.deepEqual(state.ui.hiddenPoleIds, ["P3"], "navigating in Fiber Assignment does not unhide a pole in Calculator");
+assert.ok(calls.some(call => call[0] === "scroll") && !calls.some(call => call[0] === "render"));
+state.ui.activeView = "poleClass";
+assert.equal(navigation.isAvailable(), false);
+
 console.log("Pole navigation tests passed");

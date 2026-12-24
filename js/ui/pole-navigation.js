@@ -3,7 +3,7 @@
 
   global.PoleNavigation = {
     create(context) {
-      const { document, els, mobileKeyboard, recordUndoSnapshot, render, S } = context;
+      const { document, els, mobileKeyboard, recordUndoSnapshot, render, S, toast } = context;
 
       function setOpen(open) {
         const isOpen = Boolean(open);
@@ -20,9 +20,17 @@
         }
       }
 
+      function activeView() {
+        return S.getState().ui.activeView || "calculator";
+      }
+
+      function isAvailable() {
+        return ["calculator", "fiber"].includes(activeView());
+      }
+
       function updateToggleVisibility() {
         if (!els.poleIndexToggle) return;
-        if ((S.getState().ui.activeView || "calculator") !== "calculator") {
+        if (!isAvailable()) {
           els.poleIndexToggle.classList.remove("visible");
           return;
         }
@@ -34,7 +42,30 @@
         if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
       }
 
+      // From Fiber Assignment the index stays in that tab: it goes to the pole's
+      // routes, or to its button in Choose poles when it has none and that block shows.
+      function selectFiberPole(poleId) {
+        const id = global.CSS.escape(poleId);
+        const target = document.querySelector(`[data-fiber-pole-row="${id}"]`)
+          || document.querySelector(`[data-fiber-pole-option="${id}"]`);
+        if (!target || target.closest?.(".hidden")) {
+          toast?.(`${poleId} has no fiber routes yet.`, "info");
+          return;
+        }
+        S.getState().selectedPoleId = poleId;
+        document.querySelectorAll("[data-pole-select]").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.poleSelect === poleId);
+        });
+        document.querySelectorAll(".fiber-index-current").forEach(row => row.classList.remove("fiber-index-current"));
+        target.classList.add("fiber-index-current");
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
       function selectPole(poleId) {
+        if (activeView() === "fiber") {
+          selectFiberPole(poleId);
+          return;
+        }
         const state = S.getState();
         if ((state.ui.hiddenPoleIds || []).includes(poleId)) {
           recordUndoSnapshot();
@@ -50,7 +81,7 @@
         scrollToPole(poleId);
       }
 
-      return { setOpen, updateToggleVisibility, scrollToPole, selectPole };
+      return { setOpen, isAvailable, updateToggleVisibility, scrollToPole, selectPole };
     }
   };
 })(window);

@@ -769,6 +769,7 @@
   }
 
   let calculatorDirty = true;
+  let fiberPoleListShown = false;
 
   function showActiveView() {
     renderActiveView();
@@ -776,12 +777,21 @@
     if (view === "poleClass") renderPoleClassResults();
     if (view === "plaExisting") plaExistingRenderer?.render();
     if (view === "excelReview") renderExcelReviewResults();
-    if (view === "fiber") fiberTabRenderer?.render();
+    if (view === "fiber") {
+      renderPoleLists();
+      fiberPoleListShown = true;
+      fiberTabRenderer?.render();
+    }
     if (view === "calculator" && calculatorDirty) {
       renderClearanceSettings();
       renderPoleLists();
       renderAllPolesWorkspace();
       calculatorDirty = false;
+      fiberPoleListShown = false;
+    }
+    if (view === "calculator" && fiberPoleListShown) {
+      renderPoleLists();
+      fiberPoleListShown = false;
     }
     updateAutoCalculateButtonState();
   }
@@ -1031,9 +1041,7 @@
         else calculatorDirty = true;
       });
     }
-    els.poleSearchInput.addEventListener("input", event => { S.getState().ui.search = event.target.value; filterWorkspace(); });
     els.warningFilterSelect.addEventListener("change", event => { S.getState().ui.filter = event.target.value; filterWorkspace(); });
-    els.poleSearchInputTop.addEventListener("input", event => { S.getState().ui.search = event.target.value; filterWorkspace(); });
     els.warningFilterSelectTop.addEventListener("change", event => { S.getState().ui.filter = event.target.value; filterWorkspace(); });
     els.poleIndexToggle.addEventListener("click", () => {
       const isOpen = els.poleIndexDrawer?.classList.contains("open");
@@ -1075,7 +1083,7 @@
     });
     document.addEventListener("keydown", event => {
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.code === "Space") {
-        if ((S.getState().ui.activeView || "calculator") !== "calculator") return;
+        if (!poleNavigation?.isAvailable()) return;
         event.preventDefault();
         const isOpen = els.poleIndexDrawer?.classList.contains("open");
         setPoleIndexOpen(!isOpen);
@@ -1136,10 +1144,9 @@
       themeToggleBtn: qs("themeToggleBtn"),
       projectMeta: qs("projectMeta"),
       jobNameInput: qs("jobNameInput"),
-      poleSearchInput: qs("poleSearchInput"),
+      poleIndexFilters: qs("poleIndexFilters"),
       warningFilterSelect: qs("warningFilterSelect"),
       polesList: qs("polesList"),
-      poleSearchInputTop: qs("poleSearchInputTop"),
       warningFilterSelectTop: qs("warningFilterSelectTop"),
       polesListTop: qs("polesListTop"),
       poleIndexToggle: qs("poleIndexToggle"),
@@ -1221,7 +1228,8 @@
           btn.classList.toggle("active", btn.dataset.poleSelect === id);
         });
       },
-      S
+      S,
+      toast
     });
 
     const rendererContext = {

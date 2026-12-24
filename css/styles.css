@@ -356,6 +356,7 @@ html[data-theme="dark"] .pole-index-toggle:hover {
 .pole-index-toolbar { margin: 0; }
 .pole-index-drawer .pole-index-links {
   display: grid;
+  grid-row: 3;
   align-content: start;
   gap: 7px;
   overflow-y: auto;
@@ -660,6 +661,10 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
   gap: 18px;
   min-width: 0;
 }
+[data-fiber-pole-row],
+[data-fiber-pole-option] { scroll-margin-top: 12px; }
+.fiber-index-current > .fiber-pole-cell,
+.fiber-index-current > .fiber-mr-attachment-cell { background: color-mix(in srgb, var(--primary) 14%, var(--panel)); }
 .fiber-plan-header { align-items: flex-start; }
 .fiber-plan-header h2 { margin-bottom: 4px; }
 .fiber-plan-header-actions {
@@ -783,7 +788,6 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 }
 .fiber-global-install-controls > .btn { flex: 0 0 auto; min-height: 40px; width: auto; }
 .fiber-global-install-controls > span { padding: 0 0 11px; color: var(--muted); font-size: .78rem; }
-.fiber-apply-diameters-btn { min-height: 40px; }
 @media (min-width: 701px) and (max-width: 1000px) {
   .clearance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -810,12 +814,35 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 }
 .fiber-section-heading h3 { margin: 0; font-size: .95rem; }
 .fiber-section-heading > span { color: var(--muted); font-size: .8rem; }
-.fiber-defaults-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-  align-items: end;
-  gap: 10px;
+/* One cell per group. The 1px gap shows the line color, so the dividers stay
+   correct when the cells wrap. */
+.fiber-defaults-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 1px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--line);
 }
+.fiber-defaults-panel > * {
+  display: grid;
+  flex: 1 1 auto;
+  place-content: center;
+  justify-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--panel-2);
+}
+.fiber-defaults-panel > h3 { font-size: .95rem; }
+.fiber-default-group { gap: 8px; }
+.fiber-default-group > strong { color: var(--text); font-size: .78rem; text-align: center; }
+.fiber-default-group > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; }
+.fiber-default-group .fiber-default-field { display: flex; align-items: center; gap: 6px; }
+.fiber-default-group .fiber-default-field .input { width: 80px; min-height: 34px; padding: 5px 8px; text-align: center; }
+.fiber-default-group select.input { width: 124px; min-height: 34px; padding: 5px 8px; }
+.fiber-apply-diameters-btn { width: auto; min-height: 36px; padding: 6px 22px; }
 .fiber-add-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -831,7 +858,6 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
   font-weight: 800;
 }
 .fiber-default-field .input { width: 100%; }
-.fiber-apply-all-btn { align-self: end; min-height: 40px; }
 .fiber-plan-table-wrap { max-width: 100%; }
 .fiber-plan-table { min-width: 1100px; }
 .fiber-plan-table th,
