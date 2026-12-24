@@ -672,6 +672,10 @@
     }
 
     if (scope === "spanSide") {
+      if (field === "proposedHOA") {
+        const side = S.getSpanSide(el.dataset.span, el.dataset.pole);
+        if (side && global.Calculations.resolveAttachment?.(side).type === "NEW") side.proposedHOAManual = true;
+      }
       const previousProposed = field === "proposedHOA"
         ? H.parseHeight(S.getSpanSide(el.dataset.span, el.dataset.pole)?.proposedHOA || "")
         : null;

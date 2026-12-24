@@ -1,5 +1,9 @@
 # Change history
 
+## Unreleased — Attachment Type
+
+Separate Position from New/Overlash settings, resolve existing cables per physical span and generate independent attachment instructions. Legacy Overlash settings migrate on load.
+
 Curated starting point; use Git for the complete history. One entry per user-visible change with profile, impact, compatibility and verification. No job data.
 
 ## Unreleased — Excel Review collapse

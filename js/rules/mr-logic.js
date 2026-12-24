@@ -525,17 +525,21 @@
     return Boolean(spanSide && overlashReferencesForSpan(S().getSpan(spanSide.spanId || "")).length);
   }
 
-  function generateOverlashMRForPole() {
-    // Temporarily suppress automatic Overlash lines until pole/span matching
-    // and the target HOA are corrected. Keep imported references and proposal
-    // calculations intact; only the generated Make Ready instruction is off.
-    return [];
+  function generateOverlashMRForPole(poleId) {
+    const heights = S().getSpanSidesForPole(poleId)
+      .filter(side => global.Calculations?.resolveAttachment?.(side)?.type === "OVERLASH")
+      .map(side => H().parseHeight(side.proposedHOA || ""))
+      .filter(value => value !== null).sort((a, b) => a - b);
+    if (!heights.length) return [];
+    return [`Overlash ${proposedOwnerForMR()} at HOA ${joinMRList([...new Set(heights)].map(value => H().formatHeight(value)))}.`];
   }
 
   function generateAttachMRForPole(poleId) {
     if (isMetronetMR()) return "";
     const heights = S().getSpanSidesForPole(poleId)
-      .filter(side => !isOverlashSpanSide(side))
+      .filter(side => global.Calculations?.resolveAttachment
+        ? global.Calculations.resolveAttachment(side).type === "NEW"
+        : !isOverlashSpanSide(side))
       .map(side => H().parseHeight(side.proposedHOA || ""))
       .concat(H().parseHeight(S().getPole(poleId)?.standaloneProposedHOA || ""))
       .filter(value => value !== null)

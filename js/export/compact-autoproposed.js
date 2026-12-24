@@ -103,7 +103,8 @@
 
   function allowsOverlashExportWithoutProposedFiber(state = S()?.getState?.()) {
     return profileName(state) === "OLSSON_OPPD"
-      && text(state?.settings?.position).toUpperCase() === "OVERLASH";
+      && (text(state?.settings?.attachmentType).toUpperCase() === "OVERLASH"
+        || text(state?.settings?.position).toUpperCase() === "OVERLASH");
   }
 
   function exportProjectContext(state) {

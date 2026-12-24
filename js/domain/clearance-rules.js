@@ -68,6 +68,8 @@
   }
 
   function getSettingPosition() {
+    if (String(S().getState().settings?.attachmentType || "NEW").toUpperCase() === "OVERLASH"
+      || String(S().getState().settings?.position || "").toUpperCase() === "OVERLASH") return "OVERLASH";
     const value = String(S().getState().settings?.position || "TOP_COMM").toUpperCase();
     if (value === "OVERLASH") return "OVERLASH";
     return value === "LOW_COMM" ? "LOW_COMM" : "TOP_COMM";
@@ -233,6 +235,49 @@
     const left = ownerTokens(a);
     const right = ownerTokens(b);
     return Array.from(left).some(token => right.has(token));
+  }
+
+  // Resolve per physical span, never by a neighboring pole's cable.
+  function resolveAttachment(side) {
+    const settings = S().getState().settings || {};
+    const mode = side?.attachmentTypeOverride || (settings.position === "OVERLASH" ? "OVERLASH" : settings.attachmentType) || "NEW";
+    if (mode === "NEW") return { type: "NEW", row: null };
+    const span = S().getSpan(side?.spanId || "");
+    if (!span) return { type: mode === "OVERLASH" ? "REVIEW" : "NEW", row: null };
+    const rows = physicalCommCandidates(span).filter(row =>
+      row.poleId === side.poleId && !row.serviceDrop
+      && ownersMatch(row, settings.proposedOwner || "")
+      && !/self.support|service drop/i.test(String(row.size || ""))
+    );
+    const key = row => S().keyForSpanComm(row.spanId, row.poleId, row.owner, row.wireId || "");
+    const candidates = side.attachmentWireKey ? rows.filter(row => key(row) === side.attachmentWireKey) : rows;
+    if (!rows.length) {
+      const remote = physicalCommCandidates(span).some(row => row.poleId !== side.poleId
+        && !row.serviceDrop && ownersMatch(row, settings.proposedOwner || ""));
+      return { type: mode === "OVERLASH" || remote ? "REVIEW" : "NEW", row: null };
+    }
+    if (candidates.length !== 1) return { type: "REVIEW", row: null, candidates: rows.map(row => ({ key: key(row), hoa: getEffectiveCommHOA(row), owner: commOwnerLabel(row) })) };
+    const row = candidates[0];
+    const match = getRemoteCommMatchResult(row.spanId, row.poleId, row.owner, row.wireId || "", row);
+    if (!match.row) return { type: "REVIEW", row: null };
+    return { type: "OVERLASH", row, remote: match.row, key: key(row),
+      candidates: rows.length > 1 ? rows.map(item => ({ key: key(item), hoa: getEffectiveCommHOA(item), owner: commOwnerLabel(item) })) : [] };
+  }
+
+  function syncAttachmentHeights(sides) {
+    for (const side of sides) {
+      const attachment = resolveAttachment(side);
+      if (attachment.type === "OVERLASH" && attachment.row) {
+        side.proposedHOA = getEffectiveCommHOA(attachment.row);
+        side.proposedHOAChange = getEffectiveCommHOA(attachment.remote);
+      }
+    }
+    for (const side of sides) {
+      if (side.proposedHOAManual || side.proposedHOA || resolveAttachment(side).type !== "NEW") continue;
+      const overlay = S().getSpanSidesForPole(side.poleId).find(other =>
+        other.spanId !== side.spanId && resolveAttachment(other).type === "OVERLASH");
+      if (overlay) side.proposedHOA = overlay.proposedHOA;
+    }
   }
 
   function normalizedHeightLabelForCalc(value) {
@@ -1087,7 +1132,7 @@
     if (proposed === null) return { ok: true, message: "" };
     const boltRequired = getPoleBoltBoltClearance();
     const commRequired = getPoleCommCommClearance();
-    const overlash = getSettingPosition() === "OVERLASH";
+    const overlash = getSettingPosition() === "OVERLASH" || resolveAttachment(spanSide).type === "OVERLASH";
     const issues = [];
     let overlashMatch = false;
 
@@ -1359,7 +1404,8 @@
   function calculateProposedMidspanBase(side, span) {
     // A manually entered/imported O-CALC value remains authoritative.
     const explicit = parseMidspanValue(side?.ocalcMS || side?.proposedMidspan || "");
-    const overlash = getSettingPosition() === "OVERLASH";
+    const attachment = resolveAttachment(side);
+    const overlash = getSettingPosition() === "OVERLASH" || attachment.type === "OVERLASH";
     if (explicit !== null || !side || !span || (!supportsAutomaticProposedMidspan() && !overlash)) return explicit;
 
     // CSU keeps the measured Midspan calculation active whenever the physical
@@ -1377,6 +1423,9 @@
     }
 
     if (overlash) {
+      if (attachment.row) {
+        return getMidspanInchesForComm(attachment.row) ?? parseMidspanValue(ownMidspanValue(attachment.row));
+      }
       // Reuse the measured/calculated Midspan of the cable being overlashed.
       // Do not add the normal 12-inch Proposed separation. Search reciprocal
       // rows too because the imported cable may live on the other endpoint.
@@ -1509,10 +1558,10 @@
   }
 
   function updateSpanSideField(spanId, poleId, field, value, defer = false) {
-    const allowed = ["proposedHOA", "proposedHOAChange", "proposedMidspan", "ocalcMS", "endDrop", "clearanceReference", "notes", "isSlack"];
+    const allowed = ["proposedHOA", "proposedHOAChange", "proposedMidspan", "ocalcMS", "endDrop", "clearanceReference", "notes", "isSlack", "attachmentTypeOverride", "attachmentWireKey", "proposedHOAManual"];
     if (!allowed.includes(field)) return null;
     const side = S().getSpanSide(spanId, poleId) || S().upsertSpanSide({ spanId, poleId });
-    const data = { ...side, [field]: field === "isSlack" ? Boolean(value) : (value || "") };
+    const data = { ...side, [field]: ["isSlack", "proposedHOAManual"].includes(field) ? Boolean(value) : (value || "") };
 
     if (field === "endDrop") data.lockedEndDrop = Boolean(value);
     if (["ocalcMS", "proposedMidspan", "proposedHOA", "proposedHOAChange"].includes(field)) {
@@ -1706,6 +1755,7 @@
       for (const sc of Object.values(state.spanComms)) {
         if (spanIds.has(sc.spanId)) calculateMidspanForComm(sc);
       }
+      syncAttachmentHeights(Object.values(state.spanSides).filter(side => spanIds.has(side.spanId)));
       for (const side of Object.values(state.spanSides)) {
         if (!spanIds.has(side.spanId)) continue;
         calculateEndDropForSpanSide(side.spanId, side.poleId);
@@ -1728,6 +1778,7 @@
       Object.keys(state.spans).forEach(calculateSpanPowerDerived);
       Object.keys(state.poles).forEach(calculatePoleDerived);
       Object.values(state.spanComms).forEach(sc => calculateMidspanForComm(sc));
+      syncAttachmentHeights(Object.values(state.spanSides));
       Object.values(state.spanSides).forEach(side => {
         calculateEndDropForSpanSide(side.spanId, side.poleId);
         calculateSpanSideMidspan(side.spanId, side.poleId);
@@ -1776,6 +1827,7 @@
     getPoleBoltBoltClearance: getPoleBoltBoltClearance,
     getPoleCommCommClearance: getPoleCommCommClearance,
     getSettingPosition: getSettingPosition,
+    resolveAttachment,
     H: H,
     hasMakeReadyFiberReference: hasMakeReadyFiberReference,
     hasOverlashMakeReadyReference: hasOverlashMakeReadyReference,

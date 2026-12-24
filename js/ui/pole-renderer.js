@@ -828,7 +828,7 @@
         });
         return `<div class="table-wrap"><table class="span-proposed-table wide-table${compactBackspanTable ? " backspan-proposed-only-table" : ""}">
           <thead><tr>
-            <th>Span</th><th>Proposed</th>${compactBackspanTable ? "" : `${showEndDrop ? "<th>End Drop</th>" : ""}${showNextPoleProposed ? "<th>Next Pole Proposed</th>" : ""}<th>Slack</th>${showOcalcMS ? "<th>O-CALC MS</th>" : ""}<th>MS Proposed</th><th>Max Height at MS</th><th>Adjusted Final MS</th><th>Flagging</th><th>Environment</th><th>Environment Clearance</th>`}<th>Actions</th>
+            <th>Span</th>${settings.attachmentType && settings.attachmentType !== "NEW" ? "<th>Attachment Type</th>" : ""}<th>Proposed</th>${compactBackspanTable ? "" : `${showEndDrop ? "<th>End Drop</th>" : ""}${showNextPoleProposed ? "<th>Next Pole Proposed</th>" : ""}<th>Slack</th>${showOcalcMS ? "<th>O-CALC MS</th>" : ""}<th>MS Proposed</th><th>Max Height at MS</th><th>Adjusted Final MS</th><th>Flagging</th><th>Environment</th><th>Environment Clearance</th>`}<th>Actions</th>
           </tr></thead>
           <tbody>${spans.map(span => {
             const side = S.getSpanSide(span.spanId, poleId) || S.upsertSpanSide({ spanId: span.spanId, poleId });
@@ -844,12 +844,16 @@
               side.proposedHOA || side.isSlack || side.ocalcMS || side.msProposed || side.finalMidspan || side.proposedMidspan || side.endDrop || spanUG ? "changed-row" : "",
               aboveMax || midspanIssue || !boltIssue.ok || proposedFlaggingIssue ? "warning-row" : ""
             ].filter(Boolean).join(" ");
+            const attachment = global.Calculations.resolveAttachment?.(side) || { type: "NEW" };
+            const showAttachment = settings.attachmentType && settings.attachmentType !== "NEW";
             return `<tr class="${rowClasses}">
               <td class="span-cell">
                 <strong class="span-main-line">${spanChip(poleId, physicalSpan.spanId)}${poleLink(span.fromPole)} → ${poleLink(span.toPole)}</strong>
                 ${spanLengthDisplay(physicalSpan) ? `<span class="span-distance-line">${escapeHtml(spanLengthDisplay(physicalSpan))}</span>` : ""}
               </td>
-              <td><input class="input height-input" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="proposedHOA" value="${escapeHtml(side.proposedHOA || "")}"></td>
+              ${showAttachment ? `<td><select class="input" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="attachmentTypeOverride" aria-label="Attachment Type"><option value="">Auto · ${attachment.type}</option><option value="NEW" ${side.attachmentTypeOverride === "NEW" ? "selected" : ""}>New</option><option value="OVERLASH" ${side.attachmentTypeOverride === "OVERLASH" ? "selected" : ""}>Overlash</option></select>
+                ${attachment.candidates?.length ? `<select class="input" aria-label="Match Overlash cable" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="attachmentWireKey"><option value="">Select cable</option>${attachment.candidates.map(c => `<option value="${escapeHtml(c.key)}">${escapeHtml(c.owner)} · ${escapeHtml(c.hoa)}</option>`).join("")}</select>` : ""}</td>` : ""}
+              <td><input class="input height-input" ${attachment.type === "OVERLASH" ? "readonly" : ""} data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="proposedHOA" value="${escapeHtml(side.proposedHOA || "")}"></td>
               ${compactBackspanTable ? "" : `${showEndDrop ? `<td><span class="calculated-value">${escapeHtml(side.endDrop || "")}</span></td>` : ""}
               ${showNextPoleProposed ? `<td><input class="input height-input" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="proposedHOAChange" value="${escapeHtml(side.proposedHOAChange || "")}"></td>` : ""}
               <td><input type="checkbox" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="isSlack" ${side.isSlack ? "checked" : ""} aria-label="Proposed span is slack" title="Mark this Proposed span as Slack"></td>
