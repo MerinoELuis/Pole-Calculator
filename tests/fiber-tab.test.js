@@ -793,6 +793,7 @@ assert.deepEqual(mismatchPoles(), [newRoutes[0].poleId], "an Overlash chosen by 
 delete window.AppStore;
 delete window.Calculations;
 
+assert.match(renderFiberView(strandState), /title="Export PLA Proposed does not include[^"]*">Ready · MR only</, "a strand row keeps a short status with its reason in the tooltip");
 assert.match(renderFiberView(strandState), /data-fiber-pole-row="P1"/, "the Pole Index can reach the first route of a pole");
 
 console.log("fiber tab tests passed");

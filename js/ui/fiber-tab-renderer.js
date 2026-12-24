@@ -1495,7 +1495,7 @@
                   : (mst && !row.mstPorts)
                     ? "Select port count"
                     : row.strandWithOwnSize
-                      ? "Ready for MR · add this strand in O-Calc by hand"
+                      ? "Ready · MR only"
                       : "Ready";
           return `<tr data-fiber-plan-row="${escapeHtml(row.id)}"${isFirstPoleRow ? ` data-fiber-pole-row="${escapeHtml(row.poleId)}"` : ""}>
             ${poleCell}
@@ -1507,7 +1507,7 @@
             <td class="fiber-install-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="installType"><option value="">Select</option><option value="NEW" ${row.installType === "NEW" ? "selected" : ""}>New</option>${messengerOnly ? "" : `<option value="OVERLASH" ${row.installType === "OVERLASH" ? "selected" : ""}>Overlash</option>`}</select></td>
             <td class="fiber-direction-cell">${row.externalTo ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="direction"><option value="">Select direction</option>${DIRECTIONS.map(direction => `<option value="${direction}" ${row.spanDirection === direction ? "selected" : ""}>${direction}</option>`).join("")}</select>` : row.spanId ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="directionOverride" aria-label="Direction for ${escapeHtml(row.poleId)}">${row.spanDirection ? "" : `<option value="">Select direction</option>`}${DIRECTIONS.map(direction => `<option value="${direction}" ${row.spanDirection === direction ? "selected" : ""}>${direction}</option>`).join("")}</select>` : escapeHtml(row.spanDirection || row.direction || "—")}</td>
             <td class="fiber-span-cell">${row.externalTo ? `<input class="input" type="text" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="externalTo" value="${escapeHtml(row.externalTo)}" aria-label="External destination for ${escapeHtml(row.poleId)}" />` : `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="spanId"><option value="">Select span</option>${spanOptions}</select>`}</td>
-            <td class="fiber-source-column"><div class="fiber-source-cell"><span>${escapeHtml(row.sourceLabel)}</span><small class="${needsAttention ? "fiber-row-status needs-attention" : "fiber-row-status"}">${escapeHtml(status)}</small></div></td>
+            <td class="fiber-source-column"><div class="fiber-source-cell"><span>${escapeHtml(row.sourceLabel)}</span><small class="${needsAttention ? "fiber-row-status needs-attention" : "fiber-row-status"}"${row.strandWithOwnSize ? ` title="Export PLA Proposed does not include a strand without fiber. Add it in O-Calc by hand."` : ""}>${escapeHtml(status)}</small></div></td>
             <td class="fiber-actions-cell">${row.manual ? `<button class="btn fiber-remove-btn" type="button" title="Remove manual fiber" aria-label="Remove ${escapeHtml(row.fiberType)} on ${escapeHtml(row.poleId)}" data-fiber-action="remove" data-fiber-assignment="${escapeHtml(row.id)}">×</button>` : `<span class="fiber-not-applicable">—</span>`}</td>
           </tr>`;
         }).join("")}</tbody>
