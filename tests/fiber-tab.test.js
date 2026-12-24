@@ -639,6 +639,15 @@ const fiberPlanReport = FiberTabRenderer.applyFiberPlan(fiberPlanImportState, {
 assert.equal(fiberPlanReport.imported, 3, "the Fiber Assignment plan imports valid physical and external routes");
 assert.equal(fiberPlanReport.duplicates, 1, "the Fiber Assignment plan skips an identical route");
 assert.equal(fiberPlanReport.skipped.length, 1, "the Fiber Assignment plan reports an unresolved pole");
+assert.ok(fiberPlanReport.skipped[0].route, "a skipped plan row names its planned route");
+assert.deepEqual(JSON.parse(JSON.stringify(FiberTabRenderer.groupSkippedRows([
+  { row: 1, reason: "P7 is fully UG or PCO.", route: "7 → P6" },
+  { row: 2, reason: "Fiber type is missing or invalid.", route: "" },
+  { row: 3, reason: "P7 is fully UG or PCO.", route: "6 → P7" }
+]))), [
+  { reason: "P7 is fully UG or PCO.", routes: ["7 → P6", "6 → P7"] },
+  { reason: "Fiber type is missing or invalid.", routes: ["Row 2"] }
+], "skipped plan rows are grouped by reason");
 assert.equal(fiberPlanImportState.poles.P1.metadata.fiberAssignment.messengerSize, "6.6M",
   "New Fiber Assignment plan rows store the selected messenger per pole");
 assert.equal(fiberPlanImportState.poles.P2.metadata, undefined,
@@ -688,5 +697,17 @@ assert.match(presetReport.warnings[0].reason, /24CT Fiber diameter stays 0\.5/);
 const mixedHtml = renderFiberView(sizedState);
 assert.equal((mixedHtml.match(/data-fiber-pole-messenger="P2"/g) || []).length, 1, "a mixed pole offers a messenger only on its New route");
 assert.doesNotMatch(mixedHtml, /data-fiber-pole-messenger="P3"/, "an Overlash-only pole offers no messenger");
+
+// The Calculator resolves only the P2-P1 side as Overlash.
+window.AppStore = { getSpanSide: (spanId, poleId) => ({ spanId, poleId }) };
+window.Calculations = { isOverlashSide: side => side.poleId === "P2" };
+const mismatches = FiberTabRenderer.installTypeMismatches(sizedState);
+assert.deepEqual(Array.from(mismatches, row => row.poleId), ["P2"],
+  "only New routes that the Calculator resolves as Overlash are reported");
+assert.match(renderFiberView(sizedState), /1 route is New here but Overlash in Calculator/);
+window.Calculations = { isOverlashSide: () => false };
+assert.doesNotMatch(renderFiberView(sizedState), /New here but Overlash/, "matching installs show no notice");
+delete window.AppStore;
+delete window.Calculations;
 
 console.log("fiber tab tests passed");

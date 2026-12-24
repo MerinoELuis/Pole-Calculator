@@ -458,6 +458,30 @@
     ].filter(Boolean);
   }
 
+  // Routes planned as New whose span the Calculator resolves as Overlash. The
+  // MR and the proposed heights would follow different installations.
+  function installTypeMismatches(state, rows = buildRows(state, { collectionOnly: true })) {
+    const seen = new Set();
+    return rows.filter(row => {
+      const key = `${row.poleId}|${row.spanId}`;
+      if (!row.spanId || row.installType !== "NEW" || seen.has(key)) return false;
+      const side = global.AppStore?.getSpanSide?.(row.spanId, row.poleId);
+      if (!side || global.Calculations?.isOverlashSide?.(side) !== true) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  function groupSkippedRows(skipped) {
+    const groups = new Map();
+    (skipped || []).forEach(item => {
+      const label = item.route || `Row ${item.row}`;
+      if (!groups.has(item.reason)) groups.set(item.reason, []);
+      groups.get(item.reason).push(label);
+    });
+    return Array.from(groups, ([reason, routes]) => ({ reason, routes }));
+  }
+
   function applyFiberPlan(state, inputPlan) {
     const plan = normalizeFiberPlan(inputPlan);
     const assignments = Array.isArray(state.fiberAssignments) ? [...state.fiberAssignments] : [];
@@ -493,23 +517,27 @@
       const structureId = text(raw.structureId || raw.structure || raw.collectionId);
       const poleReference = text(raw.poleId || raw.pole || raw.poleNumber || raw.number);
       const normalizedPoleReference = /^\d+$/.test(poleReference) ? `P${poleReference}` : poleReference;
+      const plannedDestination = text(raw.externalTo || raw.externalPoleId || raw.neighborPoleId
+        || raw.connectedPoleId || raw.toPoleId || raw.neighbor || raw.direction || raw.poleDirection || raw.spanId);
+      const route = [poleReference || structureId, plannedDestination].filter(Boolean).join(" → ");
+      const skip = reason => report.skipped.push({ row: sourceRow, reason, route });
       const resolved = resolvePoleReference(state, normalizedPoleReference, structureId);
       if (resolved.ambiguous) {
-        report.skipped.push({ row: sourceRow, reason: "Pole reference matches more than one job pole." });
+        skip("Pole reference matches more than one job pole.");
         return;
       }
       const poleId = resolved.poleId;
       const pole = poleId ? poleRecord(state, poleId) : null;
       if (!poleId || !pole) {
-        report.skipped.push({ row: sourceRow, reason: `Pole ${poleReference || "(blank)"} was not found in the job.` });
+        skip(`Pole ${poleReference || "(blank)"} was not found in the job.`);
         return;
       }
       if (!isCollectionPole(state, poleId)) {
-        report.skipped.push({ row: sourceRow, reason: `${poleId} is not a loaded Collection pole.` });
+        skip(`${poleId} is not a loaded Collection pole.`);
         return;
       }
       if (isBlockedPole(state, poleId)) {
-        report.skipped.push({ row: sourceRow, reason: `${poleId} is fully UG or PCO.` });
+        skip(`${poleId} is fully UG or PCO.`);
         return;
       }
       if (structureId && !structureMatchesPole(poleId, pole, structureId)) {
@@ -524,21 +552,21 @@
       const neighborReference = text(raw.neighborPoleId || raw.connectedPoleId || raw.toPoleId || raw.neighbor);
       const directSpanId = text(raw.spanId);
       if (!fiberType || !isFiberType(fiberType)) {
-        report.skipped.push({ row: sourceRow, reason: "Fiber type is missing or invalid." });
+        skip("Fiber type is missing or invalid.");
         return;
       }
       if (!install) {
-        report.skipped.push({ row: sourceRow, reason: "Install type must be New or Overlash." });
+        skip("Install type must be New or Overlash.");
         return;
       }
       if (install === "NEW" && !isNewMessengerAllowed(messengerSize)) {
-        report.skipped.push({ row: sourceRow, reason: "New fiber requires a 6M or 6.6M messenger." });
+        skip("New fiber requires a 6M or 6.6M messenger.");
         return;
       }
       if (install === "NEW") {
         const previousMessenger = plannedMessenger.get(poleId);
         if (previousMessenger && previousMessenger !== messengerSize) {
-          report.skipped.push({ row: sourceRow, reason: `${poleId} has two different New messenger sizes in the plan.` });
+          skip(`${poleId} has two different New messenger sizes in the plan.`);
           return;
         }
       }
@@ -550,18 +578,18 @@
       let routeSpans = [];
       if (externalTo) {
         if (!requestedDirection) {
-          report.skipped.push({ row: sourceRow, reason: `External destination ${externalTo} requires a direction.` });
+          skip(`External destination ${externalTo} requires a direction.`);
           return;
         }
       } else if (directSpanId) {
         const direct = state?.spans?.[directSpanId];
         if (!direct || (direct.fromPole !== poleId && direct.toPole !== poleId)) {
-          report.skipped.push({ row: sourceRow, reason: `Span ${directSpanId} was not found at ${poleId}.` });
+          skip(`Span ${directSpanId} was not found at ${poleId}.`);
           return;
         }
         routeSpans = spans.filter(span => text(span.spanId) === directSpanId);
       } else if (neighbor.ambiguous) {
-        report.skipped.push({ row: sourceRow, reason: `Neighbor ${neighborReference} matches more than one job pole.` });
+        skip(`Neighbor ${neighborReference} matches more than one job pole.`);
         return;
       } else if (neighbor.poleId) {
         routeSpans = spans.filter(span => {
@@ -575,7 +603,9 @@
         routeSpans = spans;
       }
       if (!externalTo && !routeSpans.length) {
-        report.skipped.push({ row: sourceRow, reason: `No compatible physical span was found at ${poleId}.` });
+        skip(neighbor.poleId && isBlockedPole(state, neighbor.poleId)
+          ? `${neighbor.poleId} is fully UG or PCO.`
+          : `No compatible physical span was found at ${poleId}.`);
         return;
       }
 
@@ -586,7 +616,7 @@
       let acceptedRoute = false;
       routes.forEach(({ span, direction }) => {
         if (requestedDirection && direction && requestedDirection !== direction) {
-          report.skipped.push({ row: sourceRow, reason: `${poleId} direction ${requestedDirection} contradicts the modeled ${direction} span.` });
+          skip(`${poleId} direction ${requestedDirection} contradicts the modeled ${direction} span.`);
           return;
         }
         acceptedRoute = true;
@@ -856,6 +886,8 @@
     let selectionAnchor = "";
     let manualRowSequence = 0;
     let lastStateRef = null;
+    let skippedPlanRows = [];
+    let skippedPlanState = null;
 
     function assignmentId() {
       return `manual-fiber:${Date.now()}:${++manualRowSequence}`;
@@ -1126,17 +1158,17 @@
         const plan = normalizeFiberPlan(JSON.parse(rawText));
         recordUndoSnapshot();
         const report = applyFiberPlan(S.getState(), plan);
-        if (report.changed) {
-          markDirty();
-          render();
-        }
+        if (report.changed) markDirty();
+        skippedPlanRows = report.skipped;
+        skippedPlanState = S.getState();
+        render();
         const skipped = report.skipped.length;
         const missing = missingFiberPlanData(S.getState());
         const missingNote = missing.length ? ` This file does not include all ${missing.join(" or ")}; use a newer plan or set them here.` : "";
         const details = [
           report.sizes ? `${report.sizes} diameter${report.sizes === 1 ? "" : "s"} set` : "",
           report.duplicates ? `${report.duplicates} duplicate${report.duplicates === 1 ? "" : "s"}` : "",
-          skipped ? `${skipped} skipped` : "",
+          skipped ? `${skipped} not imported (see the list in Fiber Assignment)` : "",
           report.warnings.length ? `${report.warnings.length} warning${report.warnings.length === 1 ? "" : "s"}` : ""
         ].filter(Boolean);
         toast?.(`Fiber plan: ${report.imported} route${report.imported === 1 ? "" : "s"} imported${details.length ? ` · ${details.join(" · ")}` : ""}.${missingNote}`, skipped || missing.length ? "warning" : "success");
@@ -1233,6 +1265,11 @@
         addFiberToSelectedPoles();
         return;
       }
+      if (action === "dismiss-skipped-rows") {
+        skippedPlanRows = [];
+        render();
+        return;
+      }
       if (action === "apply-global-install") {
         applyGlobalInstallType();
         return;
@@ -1265,6 +1302,7 @@
         draft.globalInstallType = defaultInstallType(state);
         lastStateRef = state;
       }
+      if (skippedPlanState !== state) skippedPlanRows = [];
       const settings = state.settings || {};
       const defaults = settings.fiberPlanDefaults || {};
       const types = collectFiberTypes(state);
@@ -1385,8 +1423,20 @@
         }).join("")}</tbody>
       </table></div>` : `<div class="detail-placeholder">${escapeHtml(emptyRowsMessage)}</div>`;
 
+      const skippedNotice = skippedPlanRows.length ? `<section class="fiber-notice" aria-labelledby="fiberSkippedTitle">
+          <div class="fiber-notice-heading"><h3 id="fiberSkippedTitle">${skippedPlanRows.length} plan route${skippedPlanRows.length === 1 ? " was" : "s were"} not imported</h3><button class="btn btn-secondary" type="button" data-fiber-action="dismiss-skipped-rows">Dismiss</button></div>
+          <ul>${groupSkippedRows(skippedPlanRows).map(group => `<li><strong>${escapeHtml(group.reason)}</strong> <span>${escapeHtml(group.routes.join(", "))}</span></li>`).join("")}</ul>
+        </section>` : "";
+      const mismatches = installTypeMismatches(state, rows);
+      const mismatchNotice = mismatches.length ? `<section class="fiber-notice" aria-labelledby="fiberMismatchTitle">
+          <div class="fiber-notice-heading"><h3 id="fiberMismatchTitle">${mismatches.length} route${mismatches.length === 1 ? " is" : "s are"} New here but Overlash in Calculator</h3></div>
+          <p>Make both match before you export. Change Install below, or Attachment Type for that span in Calculator.</p>
+          <ul>${mismatches.map(row => `<li>${escapeHtml(spanLabel(state, row.poleId, state.spans?.[row.spanId] || row))}</li>`).join("")}</ul>
+        </section>` : "";
+
       container.innerHTML = `<div class="fiber-plan-content">
         <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Choose poles, a messenger size, and a fiber type. Each real connected span gets its own route; the MR attachment preview is grouped by pole and direction.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
+        ${skippedNotice}${mismatchNotice}
         <section class="fiber-defaults-panel" aria-labelledby="fiberDefaultsTitle"><div class="fiber-section-heading"><h3 id="fiberDefaultsTitle">Global diameters</h3><span>Set the diameter once for each messenger and fiber size used above.</span></div><div class="fiber-defaults-grid">
           ${messengerDiameterInputs}
           ${sizeInputs}
@@ -1450,6 +1500,8 @@
     create,
     applyFiberPlan,
     missingFiberPlanData,
+    installTypeMismatches,
+    groupSkippedRows,
     isFiberRowAssigned,
     isNewMessengerAllowed,
     messengerDiameterFor,
