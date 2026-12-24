@@ -282,6 +282,25 @@ assert.equal(manuallyAddedMessengerOnly[0].fiberType, "Messenger only");
 assert.equal(manuallyAddedMessengerOnly[0].diameter, "0.242", "manual Messenger only assignment uses the global messenger size");
 assert.equal(manuallyAddedMessengerOnly[0].installType, "NEW");
 
+const strandState = {
+  ...noImportedFiberState,
+  settings: { ...baseState.settings, attachmentMessengerSize: "0.25" },
+  poles: JSON.parse(JSON.stringify(noImportedFiberState.poles)),
+  fiberAssignments: []
+};
+const strandRow = { poleId: "P1", direction: "E", installType: "NEW", fiberType: "10MM Strand" };
+const strandReport = FiberTabRenderer.applyFiberPlan(strandState, {
+  format: "pole-calculator-fiber-plan", version: 1,
+  rows: [strandRow, { ...strandRow, installType: "OVERLASH" }, { ...strandRow, fiberType: "Strand" }]
+});
+assert.equal(strandReport.imported, 1, "a 10MM strand without fiber can be imported");
+assert.equal(strandReport.skipped.length, 2, "an Overlash strand or one without size is not imported");
+const [strandPlanRow] = FiberTabRenderer.buildRows(strandState).filter(row => row.fiberType === "Messenger only");
+assert.equal(strandPlanRow.messengerSize, "10M", "10MM on the staking sheet is the 10M messenger");
+assert.equal(strandPlanRow.diameter, "0.306", "the strand uses the diameter of its own size");
+assert.equal(strandState.poles.P1.metadata?.fiberAssignment?.messengerSize, undefined,
+  "a strand never replaces the messenger of the pole's New fiber");
+
 const staleFiberSettingsState = {
   ...baseState,
   settings: {

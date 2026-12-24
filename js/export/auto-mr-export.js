@@ -25,7 +25,10 @@
 
   function messengerSizeForPole(state, poleId, rows) {
     if (rows.length && rows.every(isOverlashRow)) return "";
-    return text(rows.find(row => text(row?.poleId) === poleId)?.messengerSize
+    // The pole's messenger is the one its New fiber uses. A strand without fiber
+    // names the pole only when there is no New fiber.
+    const own = rows.filter(row => text(row?.poleId) === poleId && !isOverlashRow(row));
+    return text((own.find(row => fiberToken(row) !== "MESSENGER_ONLY") || own[0])?.messengerSize
       || state?.poles?.[poleId]?.metadata?.fiberAssignment?.messengerSize);
   }
 
@@ -61,6 +64,8 @@
     return numericSize(sizes[key]);
   }
 
+  // The attachment text names MST without its port count; the count stays in
+  // each route's assignment.
   function attachmentSizeForPole(state, poleId, messengerSize, rows) {
     const messengerPrefix = text(messengerSize) ? `${text(messengerSize)} ` : "";
     const directionOrder = ["N", "S", "W", "E", "NW", "NE", "SW", "SE"];
@@ -76,10 +81,10 @@
     routeRows.forEach(row => {
       const fiber = fiberToken(row);
       if (fiber === null) return;
-      const ports = fiber === "MST" ? Number(row?.mstPorts) || null : null;
       const overlash = isOverlashRow(row);
-      const key = `${fiber === "MST" ? `MST:${ports || ""}` : String(fiber)}|${overlash ? "OVERLASH" : "NEW"}`;
-      if (!components.has(key)) components.set(key, { fiber, ports, overlash, directions: [] });
+      const strandSize = fiber === "MESSENGER_ONLY" ? text(row?.messengerSize) || text(messengerSize) : "";
+      const key = `${fiber}|${overlash ? "OVERLASH" : "NEW"}|${strandSize}`;
+      if (!components.has(key)) components.set(key, { fiber, overlash, strandSize, directions: [] });
       const direction = text(row?.spanDirection || row?.direction).toUpperCase();
       if (/^(N|NE|E|SE|S|SW|W|NW)$/.test(direction) && !components.get(key).directions.includes(direction)) {
         components.get(key).directions.push(direction);
@@ -87,9 +92,9 @@
     });
     return Array.from(components.values()).map(component => {
       const fiberLabel = typeof component.fiber === "number" ? `${component.fiber}CT Fiber`
-        : component.fiber === "MST" ? `MST${component.ports ? ` ${component.ports} Port` : ""}` : "";
+        : component.fiber === "MST" ? "MST" : "";
       const directionLabel = component.directions.length ? ` (${component.directions.join("/")})` : "";
-      return fiberLabel ? `${component.overlash ? "" : messengerPrefix}${fiberLabel}${directionLabel}` : `${messengerPrefix}${directionLabel}`;
+      return fiberLabel ? `${component.overlash ? "" : messengerPrefix}${fiberLabel}${directionLabel}` : `${component.strandSize}${directionLabel}`.trim();
     }).join(" / ");
   }
 
@@ -148,7 +153,10 @@
       };
     }).sort((left, right) => comparePoleIds(left.id, right.id));
 
-    const usedMessengerSizes = new Set(poles.map(pole => pole.messengerSize).filter(Boolean));
+    const usedMessengerSizes = new Set([
+      ...poles.map(pole => pole.messengerSize),
+      ...rows.filter(row => fiberToken(row) === "MESSENGER_ONLY").map(row => text(row.messengerSize))
+    ].filter(Boolean));
     const usedFiberTypes = new Set(rows.map(row => {
       const token = fiberToken(row);
       if (typeof token === "number") return `${token}CT Fiber`;

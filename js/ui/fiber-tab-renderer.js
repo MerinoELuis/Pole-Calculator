@@ -67,7 +67,7 @@
   }
 
   function normalizedMessengerSize(value) {
-    const match = text(value).match(/\b(12\.5|25|20|10|6\.6|6)\s*M\b/i);
+    const match = text(value).match(/\b(12\.5|25|20|10|6\.6|6)\s*MM?\b/i);
     return match ? `${match[1]}M` : "";
   }
 
@@ -314,6 +314,24 @@
   function defaultInstallType(state, fiberType = "") {
     const value = installType(state?.settings?.fiberPlanDefaults?.installType);
     return value === "OVERLASH" && fiberType === MESSENGER_ONLY ? "NEW" : value;
+  }
+
+  // A strand placed without fiber, such as "10MM Strand" on a staking sheet.
+  function plannedCableType(value) {
+    const raw = text(value);
+    return normalizedFiberType(raw)
+      || (/\bstrand\b/i.test(raw) || raw.toLowerCase() === MESSENGER_ONLY.toLowerCase() ? MESSENGER_ONLY : "");
+  }
+
+  // A strand can differ from the messenger that the pole's New fiber uses, so
+  // its size belongs to the route. Rows without one keep the pole's messenger.
+  function strandSizing(state, assignment, poleSize) {
+    const own = normalizedMessengerSize(assignment?.messengerSize);
+    return {
+      hasOwnSize: Boolean(own),
+      messengerSize: own || poleSize,
+      diameter: own ? messengerDiameterFor(own, state?.settings) : text(state?.settings?.attachmentMessengerSize)
+    };
   }
 
   function isFiberType(value) {
@@ -579,14 +597,17 @@
         report.warnings.push({ row: sourceRow, reason: `Structure ID ${structureId} did not match ${poleId}; pole number was used.` });
       }
 
-      const fiberType = normalizedFiberType(raw.fiberType || raw.fiber || raw.wireType);
+      const cable = raw.fiberType || raw.fiber || raw.wireType;
+      const fiberType = plannedCableType(cable);
+      const messengerOnly = fiberType === MESSENGER_ONLY;
       const install = installType(raw.installType || raw.installation || raw.type);
       const mstPorts = fiberType === "MST" ? normalizedMstPorts(raw.mstPorts || raw.ports) : "";
-      const messengerSize = normalizedMessengerSize(raw.messengerSize || raw.messenger);
+      const messengerSize = normalizedMessengerSize(raw.messengerSize || raw.messenger)
+        || (messengerOnly ? normalizedMessengerSize(cable) : "");
       const requestedDirection = normalizedDirection(raw.direction || raw.poleDirection);
       const neighborReference = text(raw.neighborPoleId || raw.connectedPoleId || raw.toPoleId || raw.neighbor);
       const directSpanId = text(raw.spanId);
-      if (!fiberType || !isFiberType(fiberType)) {
+      if (!fiberType) {
         skip("Fiber type is missing or invalid.");
         return;
       }
@@ -594,11 +615,19 @@
         skip("Install type must be New or Overlash.");
         return;
       }
-      if (install === "NEW" && !isNewMessengerAllowed(messengerSize)) {
+      if (messengerOnly && install !== "NEW") {
+        skip("A strand without fiber must be New.");
+        return;
+      }
+      if (messengerOnly && !messengerSize) {
+        skip("A strand without fiber requires a messenger size.");
+        return;
+      }
+      if (install === "NEW" && !messengerOnly && !isNewMessengerAllowed(messengerSize)) {
         skip("New fiber requires a 6M or 6.6M messenger.");
         return;
       }
-      if (install === "NEW") {
+      if (install === "NEW" && !messengerOnly) {
         const previousMessenger = plannedMessenger.get(poleId);
         if (previousMessenger && previousMessenger !== messengerSize) {
           skip(`${poleId} has two different New messenger sizes in the plan.`);
@@ -686,6 +715,7 @@
           direction,
           fiberType,
           ...(mstPorts ? { mstPorts } : {}),
+          ...(messengerOnly ? { messengerSize } : {}),
           installType: install,
           sourceLabel: `Fiber plan row ${sourceRow}`,
           sourceRow,
@@ -696,7 +726,7 @@
         report.changed = true;
       });
 
-      if (install === "NEW" && acceptedRoute) {
+      if (install === "NEW" && !messengerOnly && acceptedRoute) {
         plannedMessenger.set(poleId, messengerSize);
         pole.metadata = pole.metadata && typeof pole.metadata === "object" ? pole.metadata : {};
         pole.metadata.fiberAssignment = {
@@ -773,6 +803,7 @@
             : baseSpanId;
           const selectedSpan = spans.find(span => text(span.spanId) === selectedSpanId) || null;
           const externalTo = text(override.externalTo);
+          const strand = messengerOnly ? strandSizing(state, override, messengerSize) : null;
           rows.push({
             id,
             poleId,
@@ -781,13 +812,14 @@
             sourceLabel: component.raw,
             componentIndex,
             sourceInstallType: text(reference.attachmentType),
-            messengerSize,
+            messengerSize: strand ? strand.messengerSize : messengerSize,
+            strandWithOwnSize: strand?.hasOwnSize === true,
             direction: slot.direction,
             fiberType,
             // Fiber size is configured once per fiber type and exported in
             // sizes.fiber. Do not keep a per-span diameter override.
-            diameter: messengerOnly
-              ? text(state?.settings?.attachmentMessengerSize)
+            diameter: strand
+              ? strand.diameter
               : text(state?.settings?.fiberSizes?.[key]),
             mstPorts: Object.prototype.hasOwnProperty.call(override, "mstPorts")
               ? text(override.mstPorts)
@@ -818,6 +850,8 @@
         : FIBER_TYPES[0];
       const messengerOnly = fiberType === MESSENGER_ONLY;
       const sizeKey = messengerOnly ? "" : sizeSettingKey(state?.settings, fiberType);
+      const poleSize = poleMessengerSize(state, poleId);
+      const strand = messengerOnly ? strandSizing(state, assignment, poleSize) : null;
       rows.push({
         id: text(assignment.id),
         poleId,
@@ -826,11 +860,12 @@
           || (externalTo ? `External destination ${externalTo}` : "Manual assignment"),
         componentIndex: Number.MAX_SAFE_INTEGER,
         sourceInstallType: "",
-        messengerSize: poleMessengerSize(state, poleId),
+        messengerSize: strand ? strand.messengerSize : poleSize,
+        strandWithOwnSize: strand?.hasOwnSize === true,
         direction: "",
         fiberType,
-        diameter: messengerOnly
-          ? text(state?.settings?.attachmentMessengerSize)
+        diameter: strand
+          ? strand.diameter
           : text(state?.settings?.fiberSizes?.[sizeKey]),
         mstPorts: Object.prototype.hasOwnProperty.call(assignment, "mstPorts")
           ? text(assignment.mstPorts)
@@ -969,7 +1004,12 @@
         toast?.("Select New or Overlash first.", "warning");
         return;
       }
-      if (routeInstallType === "NEW" && !isNewMessengerAllowed(messengerSize)) {
+      const messengerOnly = fiberType === MESSENGER_ONLY;
+      if (messengerOnly && !messengerSize) {
+        toast?.("Select a messenger size first.", "warning");
+        return;
+      }
+      if (routeInstallType === "NEW" && !messengerOnly && !isNewMessengerAllowed(messengerSize)) {
         toast?.("New fiber requires a 6M or 6.6M messenger.", "warning");
         return;
       }
@@ -981,7 +1021,7 @@
         const spans = assignablePhysicalSpans(state, poleId);
         const connectedSpans = connectedPhysicalSpans(state, poleId);
         const pole = poleRecord(state, poleId);
-        if (pole && routeInstallType === "NEW" && messengerSize && poleMessengerSize(state, poleId) !== messengerSize) {
+        if (pole && routeInstallType === "NEW" && !messengerOnly && messengerSize && poleMessengerSize(state, poleId) !== messengerSize) {
           poleMessengerUpdates.push({ pole, messengerSize });
         }
         const slots = spans.length ? spans : connectedSpans.length ? [] : [null];
@@ -1002,6 +1042,7 @@
               fiberType,
               spanId,
               mstPorts: fiberType === "MST" ? text(existing.mstPorts || state.settings?.fiberPlanDefaults?.mstPorts) : "",
+              ...(messengerOnly ? { messengerSize } : {}),
               installType: routeInstallType
             };
             if (currentIndex >= 0) assignments[currentIndex] = next;
@@ -1019,6 +1060,7 @@
             spanId,
             fiberType,
             mstPorts: fiberType === "MST" ? text(state.settings?.fiberPlanDefaults?.mstPorts) : "",
+            ...(messengerOnly ? { messengerSize } : {}),
             installType: routeInstallType
           });
           plannedRows.push({ poleId, spanId, fiberType, externalTo: "" });
@@ -1142,6 +1184,9 @@
         next.fiberType = value;
         delete next.diameter;
         if (value !== "MST") delete next.mstPorts;
+        if (value !== MESSENGER_ONLY) delete next.messengerSize;
+      } else if (field === "messengerSize") {
+        next.messengerSize = normalizedMessengerSize(value);
       } else if (field === "mstPorts") {
         next.mstPorts = value === "8" || value === "16" ? value : "";
       } else if (field === "installType") {
@@ -1424,7 +1469,7 @@
             ? `<td class="fiber-mr-attachment-cell" rowspan="${rowsPerPole.get(row.poleId)}"><strong>${escapeHtml(attachmentPreview || "Set messenger and route details")}</strong></td>`
             : "";
           const messengerCell = usesMessenger(row)
-            ? `<td class="fiber-messenger-cell"><select class="input" data-fiber-pole-messenger="${escapeHtml(row.poleId)}"><option value="">Select</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${row.messengerSize === size ? "selected" : ""}>${size}</option>`).join("")}</select></td>`
+            ? `<td class="fiber-messenger-cell"><select class="input" ${row.fiberType === MESSENGER_ONLY ? `data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="messengerSize"` : `data-fiber-pole-messenger="${escapeHtml(row.poleId)}"`}><option value="">Select</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${row.messengerSize === size ? "selected" : ""}>${size}</option>`).join("")}</select></td>`
             : `<td class="fiber-messenger-cell"><span class="fiber-not-applicable">—</span></td>`;
           const spanOptions = row.spans.map(span => `<option value="${escapeHtml(span.spanId)}" ${row.spanId === span.spanId ? "selected" : ""}>${escapeHtml(spanLabel(state, row.poleId, span))}</option>`).join("");
           const messengerOnly = row.fiberType === MESSENGER_ONLY;
@@ -1449,7 +1494,9 @@
                   ? "Set global diameter"
                   : (mst && !row.mstPorts)
                     ? "Select port count"
-                    : "Ready";
+                    : row.strandWithOwnSize
+                      ? "Ready for MR · add this strand in O-Calc by hand"
+                      : "Ready";
           return `<tr data-fiber-plan-row="${escapeHtml(row.id)}">
             ${poleCell}
             ${attachmentCell}

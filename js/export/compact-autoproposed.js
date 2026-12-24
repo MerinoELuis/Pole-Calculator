@@ -386,8 +386,10 @@
     return count ? Number(count) : null;
   }
 
+  // The contract has one messenger size for the job and requires a fiber with
+  // every height, so a strand with its own size stays out of the proposal.
   function isMessengerOnlyPlan(row) {
-    return text(row?.fiberType).toLowerCase() === "messenger only";
+    return row?.strandWithOwnSize !== true && text(row?.fiberType).toLowerCase() === "messenger only";
   }
 
   function fiberPlanRows(state) {

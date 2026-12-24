@@ -565,6 +565,19 @@ assert.equal("fiber" in p32ToP30, false);
 assert.deepEqual(JSON.parse(JSON.stringify(api.validationErrors(reverseMessengerPayload, reverseMessengerOnlyState))), [],
   "reverse-oriented imported spans validate when the row's own endpoint has a matching HOA-only output");
 
+const sizedStrandState = structuredClone(reverseMessengerOnlyState);
+sizedStrandState.makeReadyReferences = sizedStrandState.makeReadyReferences.filter(row => row.poleId === "P40");
+sizedStrandState.fiberAssignments = [{
+  id: "strand", manual: true, poleId: "P30-505934", spanId: "JkdVskftjn",
+  fiberType: "Messenger only", messengerSize: "10M", installType: "NEW"
+}];
+const sizedStrandPayload = api.buildCompactPayload(sizedStrandState);
+const sizedStrandSpan = sizedStrandPayload.poles.find(pole => pole.id === "P30-505934").spans
+  .find(span => span.to === "P32-719913");
+assert.equal("hoa" in sizedStrandSpan || "fiber" in sizedStrandSpan, false,
+  "a strand with its own size exports geometry only: the contract cannot carry it");
+assert.deepEqual(JSON.parse(JSON.stringify(api.validationErrors(sizedStrandPayload, sizedStrandState))), []);
+
 const p10 = payload.poles.find(pole => pole.id === "P10");
 const p10ToP11 = p10.spans.find(span => span.to === "P11");
 const p10ToP12 = p10.spans.find(span => span.to === "P12");

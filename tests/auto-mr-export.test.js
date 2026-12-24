@@ -103,8 +103,8 @@ assert.equal(window.AutoMRExport.attachmentSizeForPole({}, "P3", "6.6M", [
 assert.equal(window.AutoMRExport.attachmentSizeForPole({}, "P3", "6.6M", [
   { poleId: "P3", fiberType: "MST", mstPorts: "8", spanDirection: "W" },
   { poleId: "P3", fiberType: "MST", mstPorts: "16", spanDirection: "E" }
-]), "6.6M MST 8 Port (W) / 6.6M MST 16 Port (E)",
-"MST port counts remain distinct in the MR attachment text");
+]), "6.6M MST (W/E)",
+"the MR attachment text names MST without its port count");
 assert.equal(pole2.attachmentSize, "48CT Fiber (N) / 6.6M 24CT Fiber (W)",
   "on a mixed pole only the New fiber carries the messenger");
 assert.equal(window.AutoMRExport.attachmentSizeForPole({}, "P3", "6.6M", [
@@ -115,6 +115,17 @@ assert.equal("hoa" in result.payload.poles[0], false,
   "AutoMR has no separate structured HOA calculation fields; the visible MR text may mention HOA");
 assert.equal("diameter" in result.payload.poles[0].assignments[0], false,
   "diameter is global in the sizes maps, not repeated on each physical route");
+
+const withStrand = window.AutoMRExport.inspect({ ...state, fiberAssignments: [
+  { id: "p2-strand", manual: true, poleId: "P2", spanId: "p2p3", fiberType: "Messenger only", messengerSize: "10M", installType: "NEW" },
+  ...state.fiberAssignments.filter(row => row.id === "p1-24" || row.id === "p2-24")
+] });
+assert.equal(withStrand.canExport, true, withStrand.reason);
+const strandPole = withStrand.payload.poles.find(pole => pole.id === "P2");
+assert.equal(strandPole.messengerSize, "6.6M", "the pole's messenger stays the one of its New fiber");
+assert.deepEqual(strandPole.attachmentSize.split(" / ").sort(), ["10M (N)", "6.6M 24CT Fiber (W)"],
+  "a strand without fiber exports its own size and direction");
+assert.equal(withStrand.payload.sizes.messenger["10M"], 0.306);
 
 const missingDirection = window.AutoMRExport.inspect({
   ...state,
