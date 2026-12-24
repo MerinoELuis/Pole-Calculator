@@ -769,6 +769,7 @@
   }
 
   let calculatorDirty = true;
+  let fiberPoleListShown = false;
 
   function showActiveView() {
     renderActiveView();
@@ -777,7 +778,8 @@
     if (view === "plaExisting") plaExistingRenderer?.render();
     if (view === "excelReview") renderExcelReviewResults();
     if (view === "fiber") {
-      if (calculatorDirty) renderPoleLists();
+      renderPoleLists();
+      fiberPoleListShown = true;
       fiberTabRenderer?.render();
     }
     if (view === "calculator" && calculatorDirty) {
@@ -785,6 +787,11 @@
       renderPoleLists();
       renderAllPolesWorkspace();
       calculatorDirty = false;
+      fiberPoleListShown = false;
+    }
+    if (view === "calculator" && fiberPoleListShown) {
+      renderPoleLists();
+      fiberPoleListShown = false;
     }
     updateAutoCalculateButtonState();
   }

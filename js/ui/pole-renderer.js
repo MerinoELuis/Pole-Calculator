@@ -712,15 +712,24 @@
         </button>`;
       }
 
+      function renderFiberPoleListItem(poleId) {
+        const active = S.getState().selectedPoleId === poleId ? " active" : "";
+        return `<button class="pole-index-link${active}" data-pole-select="${escapeHtml(poleId)}" type="button" title="Go to this pole"><span>${escapeHtml(poleId)}</span></button>`;
+      }
+
       function renderPoleLists() {
         // Keep generated Unknown endpoints addressable in the index. They remain
         // hidden from the workspace through hiddenPoleIds and carry a Hidden badge.
-        const poleIds = filteredPoles({ includeUnknown: true });
+        // Fiber Assignment works on Collection poles only and needs no badges.
+        const fiberPoleIds = S.getState().ui.activeView === "fiber"
+          ? new Set(global.FiberTabRenderer?.collectionJobPoleIds?.(S.getState()) || [])
+          : null;
+        const poleIds = filteredPoles({ includeUnknown: true }).filter(id => !fiberPoleIds || fiberPoleIds.has(id));
         els.poleSearchInput.value = S.getState().ui.search || "";
         els.warningFilterSelect.value = S.getState().ui.filter || "all";
         els.poleSearchInputTop.value = S.getState().ui.search || "";
         els.warningFilterSelectTop.value = S.getState().ui.filter || "all";
-        const markup = poleIds.map(id => renderPoleListItem(id)).join("") || `<div class="detail-placeholder">No poles match that filter.</div>`;
+        const markup = poleIds.map(id => fiberPoleIds ? renderFiberPoleListItem(id) : renderPoleListItem(id)).join("") || `<div class="detail-placeholder">No poles match that filter.</div>`;
         [els.polesList, els.polesListTop].forEach(list => {
           list.innerHTML = markup;
           list.querySelectorAll("[data-pole-select]").forEach(btn => {
