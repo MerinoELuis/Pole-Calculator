@@ -270,13 +270,25 @@
       if (attachment.type === "OVERLASH" && attachment.row) {
         side.proposedHOA = getEffectiveCommHOA(attachment.row);
         side.proposedHOAChange = getEffectiveCommHOA(attachment.remote);
+        side.attachmentHeightSource = "OVERLASH";
+        side.proposedHOAManual = false;
+      } else if (side.attachmentHeightSource === "OVERLASH") {
+        side.proposedHOA = "";
+        side.proposedHOAChange = "";
+        side.attachmentHeightSource = "";
       }
     }
     for (const side of sides) {
-      if (side.proposedHOAManual || side.proposedHOA || resolveAttachment(side).type !== "NEW") continue;
+      if (side.proposedHOAManual || (side.proposedHOA && side.attachmentHeightSource !== "TRANSITION") || resolveAttachment(side).type !== "NEW") continue;
       const overlay = S().getSpanSidesForPole(side.poleId).find(other =>
         other.spanId !== side.spanId && resolveAttachment(other).type === "OVERLASH");
-      if (overlay) side.proposedHOA = overlay.proposedHOA;
+      if (overlay) {
+        side.proposedHOA = overlay.proposedHOA;
+        side.attachmentHeightSource = "TRANSITION";
+      } else if (side.attachmentHeightSource === "TRANSITION") {
+        side.proposedHOA = "";
+        side.attachmentHeightSource = "";
+      }
     }
   }
 

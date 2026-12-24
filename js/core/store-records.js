@@ -281,6 +281,7 @@
         attachmentTypeOverride: ["NEW", "OVERLASH"].includes(data.attachmentTypeOverride) ? data.attachmentTypeOverride : "",
         attachmentWireKey: trim(data.attachmentWireKey || ""),
         proposedHOAManual: Boolean(data.proposedHOAManual),
+        attachmentHeightSource: ["OVERLASH", "TRANSITION"].includes(data.attachmentHeightSource) ? data.attachmentHeightSource : "",
         spanId: trim(data.spanId || ""),
         poleId: trim(data.poleId || ""),
         isManualProposed: Boolean(data.isManualProposed),
