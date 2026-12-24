@@ -675,6 +675,8 @@
    * @returns {Object} Formatted result, status, reason, and adjustment message.
    */
   function evaluateSpanSideMidspan(baseInches, span, poleId = "") {
+    const attachmentSide = span && poleId ? S().getSpanSide(span.spanId, poleId) : null;
+    const isOverlay = attachmentSide && resolveAttachment(attachmentSide).type === "OVERLASH";
     if (baseInches === null || !span) {
       return {
         baseFormatted: "",
@@ -709,6 +711,23 @@
     let environmentIssue = false;
     let clearanceMSReason = "";
     const messages = [];
+
+    // Overlash follows the selected existing cable. Report violations, but
+    // never move its Midspan to satisfy a new-attachment clearance target.
+    if (isOverlay) {
+      const exceedsPower = maxMS !== null && baseInches > maxMS;
+      const belowEnvironment = envMin !== null && baseInches < envMin;
+      return {
+        baseFormatted: format(baseInches), finalFormatted: format(baseInches),
+        status: exceedsPower || belowEnvironment ? "PROBLEM" : "OK",
+        issue: exceedsPower || belowEnvironment, impossible: exceedsPower,
+        needsAdjustment: false,
+        clearanceMSReason: exceedsPower ? "LOW_POWER" : belowEnvironment ? "ENVIRONMENT" : "",
+        message: exceedsPower ? `MS ${format(baseInches)} exceeds max height at MS ${format(maxMS)}.`
+          : belowEnvironment ? `Environment: ${format(baseInches)} < ${format(envMin)}.` : "Existing Overlash Midspan; no adjustment.",
+        position
+      };
+    }
 
     const csuMovementRule = isCsuProfile()
       && S().getPole(poleId)?.commMovementsActive !== false
@@ -1423,6 +1442,9 @@
     // A manually entered/imported O-CALC value remains authoritative.
     const explicit = parseMidspanValue(side?.ocalcMS || side?.proposedMidspan || "");
     const attachment = resolveAttachment(side);
+    if (attachment.type === "OVERLASH" && attachment.row) {
+      return getMidspanInchesForComm(attachment.row) ?? parseMidspanValue(ownMidspanValue(attachment.row));
+    }
     const overlash = attachment.type === "OVERLASH" || (!side?.attachmentTypeOverride && getSettingPosition() === "OVERLASH");
     if (explicit !== null || !side || !span || (!supportsAutomaticProposedMidspan() && !overlash)) return explicit;
 
