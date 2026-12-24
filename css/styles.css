@@ -814,34 +814,11 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 }
 .fiber-section-heading h3 { margin: 0; font-size: .95rem; }
 .fiber-section-heading > span { color: var(--muted); font-size: .8rem; }
-/* One cell per group. The 1px gap shows the line color, so the dividers stay
-   correct when the cells wrap. */
-.fiber-defaults-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 1px;
-  padding: 0;
-  overflow: hidden;
-  background: var(--line);
-}
-.fiber-defaults-panel > * {
-  display: grid;
-  flex: 1 1 auto;
-  place-content: center;
-  justify-items: center;
-  min-width: 0;
-  margin: 0;
-  padding: 12px 14px;
-  background: var(--panel-2);
-}
-.fiber-defaults-panel > h3 { font-size: .95rem; }
-.fiber-default-group { gap: 8px; }
-.fiber-default-group > strong { color: var(--text); font-size: .78rem; text-align: center; }
-.fiber-default-group > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; }
-.fiber-default-group .fiber-default-field { display: flex; align-items: center; gap: 6px; }
-.fiber-default-group .fiber-default-field .input { width: 80px; min-height: 34px; padding: 5px 8px; text-align: center; }
-.fiber-default-group select.input { width: 124px; min-height: 34px; padding: 5px 8px; }
+.fiber-defaults-panel > .fiber-section-heading { align-items: center; }
+.fiber-defaults-panel > .table-wrap { scrollbar-gutter: auto; }
+.fiber-defaults-table { min-width: 660px; table-layout: fixed; }
+.fiber-defaults-table .fiber-defaults-group-start:not(:first-child) { border-left: 1px solid var(--line); }
+.fiber-defaults-table td .input { width: 112px; min-width: 0; max-width: 100%; }
 .fiber-apply-diameters-btn { width: auto; min-height: 36px; padding: 6px 22px; }
 .fiber-add-grid {
   display: grid;
