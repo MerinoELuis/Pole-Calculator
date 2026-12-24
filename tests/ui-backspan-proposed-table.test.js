@@ -114,11 +114,15 @@ const attachmentSpans = [
   { spanId: "OTHER", fromPole: "P34", toPole: "P36", type: "Other Span" }
 ];
 const allOverlash = renderTable(attachmentSpans, ["FORE", "OTHER"]);
-assert.doesNotMatch(allOverlash, /End Drop|Next Pole Proposed|proposedHOAChange/, "an Overlash-only pole hides both columns");
+assert.doesNotMatch(allOverlash, /End Drop|Next Pole Proposed|proposedHOAChange|Adjusted Final MS|midspan-highlight-display/, "an Overlash-only pole hides the New-only columns");
+assert.match(allOverlash, /<th>MS Proposed<\/th>/, "Overlash keeps MS Proposed");
+assert.equal((allOverlash.match(/<th>/g) || []).length, (allOverlash.match(/<tbody><tr\b[^>]*>([\s\S]*?)<\/tr>/)[1].match(/<td\b/g) || []).length, "hidden columns keep the header and cells aligned");
 const newAndOverlash = renderTable(attachmentSpans, ["FORE"]);
 assert.match(newAndOverlash, /<th>End Drop<\/th><th>Next Pole Proposed<\/th>/);
 assert.doesNotMatch(newAndOverlash, /data-span="FORE" data-field="proposedHOAChange"/);
 assert.match(newAndOverlash, /data-span="OTHER" data-field="proposedHOAChange"/);
+assert.match(newAndOverlash, /<th>Adjusted Final MS<\/th>/);
+assert.equal((newAndOverlash.match(/midspan-highlight-display/g) || []).length, 1, "only the New row shows Adjusted Final MS");
 const cellCounts = Array.from(newAndOverlash.match(/<tbody>([\s\S]*?)<\/tbody>/)[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g), row => (row[1].match(/<td\b/g) || []).length);
 assert.ok(cellCounts.length >= 2 && new Set(cellCounts.slice(0, 2)).size === 1, "New and Overlash rows keep the same columns");
 

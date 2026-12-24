@@ -312,7 +312,7 @@ Next Pole Proposed selection:
 3. If none exists, use that pole's `standaloneProposedHOA`.
 4. If no value exists, leave Next Pole Proposed and End Drop blank.
 
-Overlash spans use neither value: both are cleared, and their columns are hidden when every span shown at the pole is Overlash. New spans at the same pole keep them.
+Overlash spans use neither value: both are cleared, and their columns are hidden when every span shown at the pole is Overlash. New spans at the same pole keep them. `Adjusted Final MS` follows the same display rule, because Overlash uses `MS Proposed` without adjustment; clearance violations at midspan are still reported in Flagging.
 
 Editing Next Pole Proposed locally does not change the Proposed value on the connected pole.
 

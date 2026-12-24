@@ -448,6 +448,16 @@
     });
   }
 
+  // Name what the job still lacks after an import, so a plan without sizes or
+  // port counts never looks complete.
+  function missingFiberPlanData(state) {
+    const rows = buildRows(state, { collectionOnly: true });
+    return [
+      rows.some(row => !text(row.diameter)) ? "diameters" : "",
+      rows.some(row => row.fiberType === "MST" && !text(row.mstPorts)) ? "MST ports" : ""
+    ].filter(Boolean);
+  }
+
   function applyFiberPlan(state, inputPlan) {
     const plan = normalizeFiberPlan(inputPlan);
     const assignments = Array.isArray(state.fiberAssignments) ? [...state.fiberAssignments] : [];
@@ -1121,13 +1131,15 @@
           render();
         }
         const skipped = report.skipped.length;
+        const missing = missingFiberPlanData(S.getState());
+        const missingNote = missing.length ? ` This file does not include all ${missing.join(" or ")}; use a newer plan or set them here.` : "";
         const details = [
           report.sizes ? `${report.sizes} diameter${report.sizes === 1 ? "" : "s"} set` : "",
           report.duplicates ? `${report.duplicates} duplicate${report.duplicates === 1 ? "" : "s"}` : "",
           skipped ? `${skipped} skipped` : "",
           report.warnings.length ? `${report.warnings.length} warning${report.warnings.length === 1 ? "" : "s"}` : ""
         ].filter(Boolean);
-        toast?.(`Fiber plan: ${report.imported} route${report.imported === 1 ? "" : "s"} imported${details.length ? ` · ${details.join(" · ")}` : ""}.`, skipped ? "warning" : "success");
+        toast?.(`Fiber plan: ${report.imported} route${report.imported === 1 ? "" : "s"} imported${details.length ? ` · ${details.join(" · ")}` : ""}.${missingNote}`, skipped || missing.length ? "warning" : "success");
       } catch (error) {
         console.error(error);
         toast?.(`Fiber plan could not be imported: ${error.message}`, "error");
@@ -1437,6 +1449,7 @@
     collectFiberTypes,
     create,
     applyFiberPlan,
+    missingFiberPlanData,
     isFiberRowAssigned,
     isNewMessengerAllowed,
     messengerDiameterFor,

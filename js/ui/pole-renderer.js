@@ -818,11 +818,13 @@
           const side = S.getSpanSide(span.spanId, poleId) || { spanId: span.spanId, poleId };
           return global.Calculations.isOverlashSide?.(side) === true;
         };
-        // End Drop and Next Pole Proposed only describe New attachments.
+        // End Drop, Next Pole Proposed and Adjusted Final MS only describe New
+        // attachments. Overlash uses MS Proposed as is.
         const hasNewSpan = !spans.length || spans.some(span => !isOverlashSpan(span));
         const showEndDrop = !isSimplifiedMetronetProposed && hasNewSpan;
         const showNextPoleProposed = !isSimplifiedMetronetProposed && hasNewSpan;
         const showOcalcMS = !isSimplifiedMetronetProposed;
+        const showAdjustedFinalMS = hasNewSpan;
         const compactBackspanTable = spans.length > 0
           && !pole?.standaloneProposedHOA
           && spans.every(span => isBackspan(span.sourceSpanId ? S.getSpan(span.sourceSpanId) || span : span));
@@ -834,7 +836,7 @@
         });
         return `<div class="table-wrap"><table class="span-proposed-table wide-table${compactBackspanTable ? " backspan-proposed-only-table" : ""}">
           <thead><tr>
-            <th>Span</th>${settings.attachmentType && settings.attachmentType !== "NEW" ? "<th>Attachment Type</th>" : ""}<th>Proposed</th>${compactBackspanTable ? "" : `${showEndDrop ? "<th>End Drop</th>" : ""}${showNextPoleProposed ? "<th>Next Pole Proposed</th>" : ""}<th>Slack</th>${showOcalcMS ? "<th>O-CALC MS</th>" : ""}<th>MS Proposed</th><th>Max Height at MS</th><th>Adjusted Final MS</th><th>Flagging</th><th>Environment</th><th>Environment Clearance</th>`}<th>Actions</th>
+            <th>Span</th>${settings.attachmentType && settings.attachmentType !== "NEW" ? "<th>Attachment Type</th>" : ""}<th>Proposed</th>${compactBackspanTable ? "" : `${showEndDrop ? "<th>End Drop</th>" : ""}${showNextPoleProposed ? "<th>Next Pole Proposed</th>" : ""}<th>Slack</th>${showOcalcMS ? "<th>O-CALC MS</th>" : ""}<th>MS Proposed</th><th>Max Height at MS</th>${showAdjustedFinalMS ? "<th>Adjusted Final MS</th>" : ""}<th>Flagging</th><th>Environment</th><th>Environment Clearance</th>`}<th>Actions</th>
           </tr></thead>
           <tbody>${spans.map(span => {
             const side = S.getSpanSide(span.spanId, poleId) || S.upsertSpanSide({ spanId: span.spanId, poleId });
@@ -867,7 +869,7 @@
               ${showOcalcMS ? `<td><input class="input decimal-height-input" data-scope="spanSide" data-pole="${escapeHtml(poleId)}" data-span="${escapeHtml(span.spanId)}" data-field="ocalcMS" value="${escapeHtml(displayDecimalFeetInput(side.ocalcMS, side.proposedMidspan))}"></td>` : ""}
               <td><span class="calculated-value">${escapeHtml(side.msProposed || "")}</span></td>
               <td>${escapeHtml(physicalSpan.midspanMaxCommHeight || "")}</td>
-              <td><span class="calculated-value midspan-highlight-display ${spanColorClass(poleId, physicalSpan.spanId)}">${attachment.type === "OVERLASH" ? "—" : escapeHtml(side.finalMidspan || "")}</span></td>
+              ${showAdjustedFinalMS ? `<td>${isOverlash ? "" : `<span class="calculated-value midspan-highlight-display ${spanColorClass(poleId, physicalSpan.spanId)}">${escapeHtml(side.finalMidspan || "")}</span>`}</td>` : ""}
               <td>${renderCombinedSpanFlagging(side)}</td>
               <td><select class="input environment-input" data-scope="span" data-span="${escapeHtml(physicalSpan.spanId)}" data-field="environment">${renderEnvironmentOptions(physicalSpan.environment)}</select></td>
               <td><input class="input" data-scope="span" data-span="${escapeHtml(physicalSpan.spanId)}" data-field="environmentClearance" value="${escapeHtml(physicalSpan.environmentClearance || "")}"></td>`}
@@ -876,7 +878,7 @@
           }).join("")}${showStandalone ? `<tr class="standalone-proposed-row ${pole?.standaloneProposedHOA ? "changed-row" : ""} ${standaloneFlagging.status === "PROBLEM" ? "warning-row" : ""}">
               <td class="span-cell"></td>
               <td><input class="input height-input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="standaloneProposedHOA" value="${escapeHtml(pole?.standaloneProposedHOA || "")}" aria-label="Proposed attachment on terminal pole"></td>
-              ${compactBackspanTable ? "" : `${showEndDrop ? "<td></td>" : ""}${showNextPoleProposed ? "<td></td>" : ""}${showOcalcMS ? "<td></td>" : ""}<td></td><td></td><td></td><td></td>`}
+              ${compactBackspanTable ? "" : `${showEndDrop ? "<td></td>" : ""}${showNextPoleProposed ? "<td></td>" : ""}${showOcalcMS ? "<td></td>" : ""}<td></td><td></td><td></td>${showAdjustedFinalMS ? "<td></td>" : ""}`}
               <td>${standaloneFlagging.status === "PROBLEM"
                 ? `<div class="flagging-cell"><span class="badge danger">Clearance Issue</span><div class="flagging-message">${escapeHtml(standaloneFlagging.message || "")}</div></div>`
                 : (pole?.standaloneProposedHOA ? `<span class="badge changed">OK</span>` : "")}</td>
