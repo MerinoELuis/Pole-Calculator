@@ -452,7 +452,7 @@
         S.withRelations(() => {
           renderSummary();
           renderPoleLists();
-          if ((ui.filter || "all") !== "all" || ui.search) renderAllPolesWorkspace(true);
+          if ((ui.filter || "all") !== "all") renderAllPolesWorkspace(true);
           else affected.forEach(replacePoleCard);
           updateAutoCalculateButtonState();
         });
@@ -659,7 +659,6 @@
 
       function filteredPoles({ includeHidden = true, includeUnknown = true } = {}) {
         const state = S.getState();
-        const search = (state.ui.search || "").toLowerCase();
         const filter = state.ui.filter || "all";
         const hidden = new Set(state.ui.hiddenPoleIds || []);
         return Object.keys(state.poles).filter(poleId => {
@@ -671,14 +670,12 @@
           // endpoint placeholders beginning with Unknown- stay out of the index.
           if (!includeUnknown && /^unknown(?:-|\b)/i.test(String(poleId))) return false;
           if (!includeHidden && hidden.has(poleId)) return false;
-          if (filter === "all" && !search) return true;
+          if (filter === "all") return true;
           const summary = poleSummary(poleId);
           const pole = summary.pole;
           const comms = Array.isArray(pole.comms) ? pole.comms : [];
           const flagging = poleFlaggingSummary(poleId);
           const hasComms = comms.length > 0 || S.getSpanCommsForPole(poleId).length > 0;
-          const text = `${poleId} ${pole.sequence || ""} ${pole.poleHeight || ""} ${pole.lowPower || ""} ${pole.maxCommHeight || ""} ${comms.map(c => `${c.owner || ""} ${c.existingHOA || ""}`).join(" ")}`.toLowerCase();
-          if (search && !text.includes(search)) return false;
           if (filter === "warnings" && summary.warnings.length === 0 && flagging.issueCount === 0) return false;
           if (filter === "changed" && !summary.hasChanges) return false;
           if (filter === "ug" && poleResolutionOf(pole) !== "UG") return false;
@@ -720,14 +717,13 @@
       function renderPoleLists() {
         // Keep generated Unknown endpoints addressable in the index. They remain
         // hidden from the workspace through hiddenPoleIds and carry a Hidden badge.
-        // Fiber Assignment works on Collection poles only and needs no badges.
+        // Fiber Assignment lists every Collection pole, without badges or filter.
         const fiberPoleIds = S.getState().ui.activeView === "fiber"
-          ? new Set(global.FiberTabRenderer?.collectionJobPoleIds?.(S.getState()) || [])
+          ? global.FiberTabRenderer?.collectionJobPoleIds?.(S.getState()) || []
           : null;
-        const poleIds = filteredPoles({ includeUnknown: true }).filter(id => !fiberPoleIds || fiberPoleIds.has(id));
-        els.poleSearchInput.value = S.getState().ui.search || "";
+        const poleIds = fiberPoleIds || filteredPoles({ includeUnknown: true });
+        els.poleIndexFilters?.classList.toggle("hidden", Boolean(fiberPoleIds));
         els.warningFilterSelect.value = S.getState().ui.filter || "all";
-        els.poleSearchInputTop.value = S.getState().ui.search || "";
         els.warningFilterSelectTop.value = S.getState().ui.filter || "all";
         const markup = poleIds.map(id => fiberPoleIds ? renderFiberPoleListItem(id) : renderPoleListItem(id)).join("") || `<div class="detail-placeholder">No poles match that filter.</div>`;
         [els.polesList, els.polesListTop].forEach(list => {

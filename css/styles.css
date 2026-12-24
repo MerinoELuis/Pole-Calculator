@@ -356,6 +356,7 @@ html[data-theme="dark"] .pole-index-toggle:hover {
 .pole-index-toolbar { margin: 0; }
 .pole-index-drawer .pole-index-links {
   display: grid;
+  grid-row: 3;
   align-content: start;
   gap: 7px;
   overflow-y: auto;

@@ -1041,9 +1041,7 @@
         else calculatorDirty = true;
       });
     }
-    els.poleSearchInput.addEventListener("input", event => { S.getState().ui.search = event.target.value; filterWorkspace(); });
     els.warningFilterSelect.addEventListener("change", event => { S.getState().ui.filter = event.target.value; filterWorkspace(); });
-    els.poleSearchInputTop.addEventListener("input", event => { S.getState().ui.search = event.target.value; filterWorkspace(); });
     els.warningFilterSelectTop.addEventListener("change", event => { S.getState().ui.filter = event.target.value; filterWorkspace(); });
     els.poleIndexToggle.addEventListener("click", () => {
       const isOpen = els.poleIndexDrawer?.classList.contains("open");
@@ -1146,10 +1144,9 @@
       themeToggleBtn: qs("themeToggleBtn"),
       projectMeta: qs("projectMeta"),
       jobNameInput: qs("jobNameInput"),
-      poleSearchInput: qs("poleSearchInput"),
+      poleIndexFilters: qs("poleIndexFilters"),
       warningFilterSelect: qs("warningFilterSelect"),
       polesList: qs("polesList"),
-      poleSearchInputTop: qs("poleSearchInputTop"),
       warningFilterSelectTop: qs("warningFilterSelectTop"),
       polesListTop: qs("polesListTop"),
       poleIndexToggle: qs("poleIndexToggle"),
