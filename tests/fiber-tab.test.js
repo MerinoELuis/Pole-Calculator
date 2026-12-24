@@ -530,6 +530,19 @@ const diameterState = {
 const diameterUi = createInteractiveFiberView(diameterState);
 assert.match(diameterUi.container.innerHTML, /data-fiber-action="apply-global-diameters"[^>]*disabled/,
   "global diameter changes start unapplied");
+assert.match(diameterUi.container.innerHTML, /<input[^>]*readonly[^>]*data-fiber-default="size:24CT Fiber"/,
+  "a global diameter reads as a plain value until it is edited");
+{
+  const input = { value: "0.44", readOnly: true, dataset: { fiberDefault: "size:24CT Fiber" }, matches: () => true };
+  const apply = () => diameterUi.container.querySelector('[data-fiber-action="apply-global-diameters"]').disabled;
+  diameterUi.container.handlers.dblclick({ target: input });
+  assert.equal(input.readOnly, false, "a double-click opens the value");
+  input.value = "0.9";
+  diameterUi.container.handlers.input({ target: input });
+  assert.equal(apply(), false);
+  diameterUi.container.handlers.keydown({ target: input, key: "Escape", preventDefault() {} });
+  assert.deepEqual([input.value, input.readOnly, apply()], ["0.44", true, true], "Escape discards the edit");
+}
 diameterUi.inputGlobalDiameter("size:24CT Fiber", "0.47");
 assert.equal(diameterUi.container.querySelector('[data-fiber-action="apply-global-diameters"]').disabled, false,
   "typing a global diameter enables Apply immediately without requiring blur");

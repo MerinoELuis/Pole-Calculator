@@ -1278,6 +1278,46 @@
       stageGlobalDiameter(event.target);
     });
 
+    // Global diameters read as plain values until a double-click (or Enter).
+    let diameterEdit = null;
+    function beginDiameterEdit(input) {
+      if (!input?.readOnly) return;
+      const field = input.dataset.fiberDefault;
+      diameterEdit = { value: input.value, staged: Object.prototype.hasOwnProperty.call(draft.diameters, field) };
+      input.readOnly = false;
+      input.focus?.();
+      input.select?.();
+    }
+
+    function endDiameterEdit(input, { cancel = false } = {}) {
+      if (!diameterEdit || !input || input.readOnly) return;
+      if (cancel) {
+        input.value = diameterEdit.value;
+        stageGlobalDiameter(input);
+        if (!diameterEdit.staged) {
+          delete draft.diameters[input.dataset.fiberDefault];
+          const applyButton = container.querySelector?.('[data-fiber-action="apply-global-diameters"]');
+          if (applyButton) applyButton.disabled = !hasStagedGlobals();
+        }
+      }
+      diameterEdit = null;
+      input.readOnly = true;
+    }
+
+    const diameterInput = target => target?.matches?.("input[data-fiber-default]") ? target : null;
+    container.addEventListener("dblclick", event => {
+      beginDiameterEdit(diameterInput(event.target) || event.target?.closest?.(".fiber-defaults-table td")?.querySelector("input[data-fiber-default]"));
+    });
+    container.addEventListener("focusout", event => endDiameterEdit(diameterInput(event.target)));
+    container.addEventListener("keydown", event => {
+      const input = diameterInput(event.target);
+      if (!input || !["Enter", "Escape"].includes(event.key)) return;
+      event.preventDefault();
+      if (input.readOnly) {
+        if (event.key === "Enter") beginDiameterEdit(input);
+      } else endDiameterEdit(input, { cancel: event.key === "Escape" });
+    });
+
     container.addEventListener("change", event => {
       const target = event.target;
       if (target?.dataset && Object.prototype.hasOwnProperty.call(target.dataset, "fiberGroupType")) {
@@ -1417,28 +1457,29 @@
             ? "No imported aerial poles are available for fiber assignment."
             : "Import Collection poles to list them here.";
       const usedMessengerTypes = collectMessengerSizes(state);
-      const sizeInputs = types.map(type => {
-        const key = sizeSettingKey(settings, type);
-        const field = `size:${type}`;
-        const value = Object.prototype.hasOwnProperty.call(draft.diameters, field) ? draft.diameters[field] : (settings.fiberSizes?.[key] || "");
-        return `<label class="fiber-default-field"><span>${escapeHtml(type.replace(/ Fiber$/, ""))}</span><input class="input" type="number" min="0" step="0.001" data-fiber-default="${escapeHtml(field)}" value="${escapeHtml(value)}" /></label>`;
-      }).join("");
-      const messengerDiameterInputs = usedMessengerTypes.map(messengerSize => {
-        const field = `messengerDiameter:${messengerSize}`;
-        const diameter = Object.prototype.hasOwnProperty.call(draft.diameters, field)
-          ? draft.diameters[field]
-          : messengerDiameterFor(messengerSize, settings);
-        return `<label class="fiber-default-field"><span>${escapeHtml(messengerSize)}</span><input class="input" type="number" min="0" step="0.001" data-fiber-default="messengerDiameter:${escapeHtml(messengerSize)}" value="${escapeHtml(diameter)}" /></label>`;
-      }).join("");
-      const defaultGroup = (name, content) => content
-        ? `<div class="fiber-default-group" role="group" aria-label="${name}"><strong>${name}</strong><div>${content}</div></div>` : "";
-      const portsInput = hasMst ? `<select class="input" aria-label="MST ports for every MST route" data-fiber-default="mstPorts"><option value="">No change</option>${["8", "16"].map(ports => `<option value="${ports}" ${draft.mstPorts === ports ? "selected" : ""}>${ports} Port</option>`).join("")}</select>` : "";
-      const defaultsPanel = sizeInputs || messengerDiameterInputs ? `<section class="fiber-defaults-panel" aria-labelledby="fiberDefaultsTitle">
-          <h3 id="fiberDefaultsTitle">Global diameters</h3>
-          ${defaultGroup("Messenger diameter (in)", messengerDiameterInputs)}
-          ${defaultGroup("Fiber diameter (in)", sizeInputs)}
-          ${defaultGroup("MST ports, all routes", portsInput)}
-          <div class="fiber-defaults-apply"><button class="btn btn-primary fiber-apply-diameters-btn" type="button" data-fiber-action="apply-global-diameters" ${hasStagedGlobals() ? "" : "disabled"}>Apply</button></div>
+      const diameterColumn = (group, label, field, value) => ({
+        label,
+        control: `<input class="input" type="number" min="0" step="0.001" readonly title="Double-click to edit" aria-label="${escapeHtml(`${group} ${label} diameter`)}" data-fiber-default="${escapeHtml(field)}" value="${escapeHtml(Object.prototype.hasOwnProperty.call(draft.diameters, field) ? draft.diameters[field] : value)}" />`
+      });
+      // Same table as the assignments below: one column per value, under its group title.
+      const defaultGroups = [
+        { title: "MESSENGER DIAMETER", columns: usedMessengerTypes.map(size => diameterColumn("Messenger", size, `messengerDiameter:${size}`, messengerDiameterFor(size, settings))) },
+        { title: "FIBER DIAMETER", columns: types.map(type => diameterColumn("Fiber", type.replace(/ Fiber$/, ""), `size:${type}`, settings.fiberSizes?.[sizeSettingKey(settings, type)] || "")) }
+      ].filter(group => group.columns.length);
+      if (defaultGroups.length && hasMst) {
+        defaultGroups.push({ title: "MST PORTS", columns: [{
+          label: "ALL ROUTES",
+          control: `<select class="input" aria-label="MST ports for every MST route" data-fiber-default="mstPorts"><option value="">No change</option>${["8", "16"].map(ports => `<option value="${ports}" ${draft.mstPorts === ports ? "selected" : ""}>${ports} Port</option>`).join("")}</select>`
+        }] });
+      }
+      const defaultCells = (tag, field) => defaultGroups.map(group => group.columns.map(column =>
+        `<${tag}>${tag === "th" ? escapeHtml(column[field]) : column[field]}</${tag}>`).join("")).join("");
+      const defaultsPanel = defaultGroups.length ? `<section class="fiber-defaults-panel" aria-labelledby="fiberDefaultsTitle">
+          <div class="fiber-section-heading"><h3 id="fiberDefaultsTitle">Global diameters</h3><button class="btn btn-primary fiber-apply-diameters-btn" type="button" data-fiber-action="apply-global-diameters" ${hasStagedGlobals() ? "" : "disabled"}>Apply</button></div>
+          <div class="table-wrap"><table class="fiber-defaults-table">
+            <thead><tr>${defaultGroups.map(group => `<th colspan="${group.columns.length}">${group.title}</th>`).join("")}</tr><tr>${defaultCells("th", "label")}</tr></thead>
+            <tbody><tr>${defaultCells("td", "control")}</tr></tbody>
+          </table></div>
         </section>` : "";
       const poleAssignmentCounts = new Map();
       rows.forEach(row => poleAssignmentCounts.set(row.poleId, (poleAssignmentCounts.get(row.poleId) || 0) + 1));
