@@ -45,8 +45,9 @@
           );
         }
         const rawPosition = String(settings.position || "TOP_COMM").toUpperCase();
-        const position = rawPosition === "LOW_COMM" ? "LOW_COMM"
-          : rawPosition === "OVERLASH" ? "OVERLASH" : "TOP_COMM";
+        const position = rawPosition === "LOW_COMM" ? "LOW_COMM" : "TOP_COMM";
+        const attachmentType = ["NEW", "OVERLASH", "NEW_OVERLASH"].includes(String(settings.attachmentType || "").toUpperCase())
+          ? String(settings.attachmentType).toUpperCase() : "NEW";
         const proposedOwner = settings.proposedOwner || "Wecom";
         const metronetWI = String(settings.metronetWI || (String(proposedOwner).toUpperCase() === "MNT" ? "CSU" : String(proposedOwner).toUpperCase() === "POWER" ? "COMED" : "MIDAM")).toUpperCase();
         const profileSettings = global.ProjectProfiles?.getProfileSettings?.(selectedProfile) || {};
@@ -85,7 +86,14 @@
                 <select class="input position-select" data-scope="settings" data-field="position">
                   <option value="TOP_COMM" ${position === "TOP_COMM" ? "selected" : ""}>Top Comm</option>
                   <option value="LOW_COMM" ${position === "LOW_COMM" ? "selected" : ""}>Low Comm</option>
-                  <option value="OVERLASH" ${position === "OVERLASH" ? "selected" : ""}>Overlash</option>
+                </select>
+              </label>
+              <label class="clearance-row position-row">
+                <span>Attachment Type</span>
+                <select class="input position-select" data-scope="settings" data-field="attachmentType">
+                  <option value="NEW" ${attachmentType === "NEW" ? "selected" : ""}>New</option>
+                  <option value="OVERLASH" ${attachmentType === "OVERLASH" ? "selected" : ""}>Overlash</option>
+                  <option value="NEW_OVERLASH" ${attachmentType === "NEW_OVERLASH" ? "selected" : ""}>New/Overlash</option>
                 </select>
               </label>
               <label class="clearance-row position-row">
@@ -125,7 +133,7 @@
         const allowsOverlashWithoutFiber = global.CompactAutoProposed?.allowsOverlashExportWithoutProposedFiber?.(state) === true;
         const position = String(state.settings?.position || "TOP_COMM").toUpperCase();
         const isLowComm = position === "LOW_COMM";
-        const isOverlash = position === "OVERLASH";
+        const isOverlash = String(state.settings?.attachmentType || "NEW").toUpperCase() === "OVERLASH";
         const disableAuto = !hasPoleData || isLowComm || isOverlash || context.autoCalculateRunning;
         els.autoCalculateBtn.disabled = disableAuto;
         els.autoCalculateBtn.classList.toggle("btn-disabled", disableAuto);

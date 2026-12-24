@@ -122,6 +122,7 @@
       plaExistingLoadingProfile: "MEDIUM",
       metronetWI: "MIDAM",
       position: "TOP_COMM",
+      attachmentType: "NEW",
       mrCase: "LOWER",
       proposedOwner: "Wecom",
       calculateBackspanMidspan: false,
@@ -587,6 +588,11 @@
       state.settings[field] = value === true || String(value).toLowerCase() === "true";
       return state.settings;
     }
+    if (field === "position") {
+      if (String(value).toUpperCase() === "OVERLASH") state.settings.attachmentType = "OVERLASH";
+      value = String(value).toUpperCase() === "LOW_COMM" ? "LOW_COMM" : "TOP_COMM";
+    }
+    if (field === "attachmentType") value = ["NEW", "OVERLASH", "NEW_OVERLASH"].includes(String(value).toUpperCase()) ? String(value).toUpperCase() : "NEW";
     state.settings[field] = trim(value);
     if (field === "polePowerCommsClearance") state.settings.clearanceToPower = trim(value);
     if (field === "clearanceToPower") state.settings.polePowerCommsClearance = trim(value);
@@ -1249,6 +1255,12 @@
     // while older JSON files automatically receive newly introduced profile
     // rules such as MidAm streetlight and Back Span behavior.
     next.settings = { ...emptyState().settings, ...profileDefaults, ...rawSettings };
+    if (String(rawSettings.position || "").toUpperCase() === "OVERLASH") {
+      next.settings.position = "TOP_COMM";
+      next.settings.attachmentType = rawSettings.attachmentType || "OVERLASH";
+    }
+    if (!["TOP_COMM", "LOW_COMM"].includes(String(next.settings.position).toUpperCase())) next.settings.position = "TOP_COMM";
+    if (!["NEW", "OVERLASH", "NEW_OVERLASH"].includes(String(next.settings.attachmentType).toUpperCase())) next.settings.attachmentType = "NEW";
     next.settings.autoMoveCommsToProposed = next.settings.autoMoveCommsToProposed === true
       || String(next.settings.autoMoveCommsToProposed).toLowerCase() === "true";
     if (requestedProfile === "CSU") {

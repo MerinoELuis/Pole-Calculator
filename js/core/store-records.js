@@ -278,6 +278,9 @@
      */
     function createSpanSide(data = {}) {
       return {
+        attachmentTypeOverride: ["NEW", "OVERLASH"].includes(data.attachmentTypeOverride) ? data.attachmentTypeOverride : "",
+        attachmentWireKey: trim(data.attachmentWireKey || ""),
+        proposedHOAManual: Boolean(data.proposedHOAManual),
         spanId: trim(data.spanId || ""),
         poleId: trim(data.poleId || ""),
         isManualProposed: Boolean(data.isManualProposed),
