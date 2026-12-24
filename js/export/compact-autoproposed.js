@@ -665,11 +665,15 @@
           // span and must not be exported as geometry-only.
           proposedHOA: findPole(state, poleId)?.standaloneProposedHOA || ""
         } : null);
+    const resolvedAttachment = exactSide && global.Calculations?.resolveAttachment?.(exactSide);
+    const useAttachmentSetting = text(state?.settings?.attachmentType || "NEW").toUpperCase() !== "NEW";
     const isOverlash = !messengerOnly && (fiberPlan === null
-      ? isDirectionalFiberOnlyOverlash(reference, span)
+      ? useAttachmentSetting ? resolvedAttachment?.type === "OVERLASH" : isDirectionalFiberOnlyOverlash(reference, span)
       : plannedFiber?.installType === "OVERLASH");
     const hoa = isOverlash
-      ? existingJobMessengerHoa(state, span, poleId, state.settings?.proposedOwner || "")
+      ? fiberPlan === null && resolvedAttachment?.type === "OVERLASH"
+        ? inches(exactSide?.proposedHOA)
+        : existingJobMessengerHoa(state, span, poleId, state.settings?.proposedOwner || "")
       : inches(proposal?.proposedHOA);
     if (hoa === null) return item;
 
