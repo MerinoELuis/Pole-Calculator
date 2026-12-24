@@ -124,6 +124,45 @@
     return values.length && values.every(value => value === "NEW") ? "NEW" : "";
   }
 
+  function spanKindAtPole(span, poleId) {
+    const kind = spanKind(span);
+    if (!span || text(span.fromPole) === poleId) return kind;
+    return { F: "B", B: "F" }[kind] || kind;
+  }
+
+  function heightInches(value) {
+    const parsed = global.HeightUtils?.parseHeight?.(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  // IKE stores one attachment per pole. The Fore Span supplies its height and
+  // Midspan; each value falls back separately to another aerial span. The
+  // Midspan is the displayed result (finalMidspan), as in Excel Review.
+  function proposedForPole(state, poleId) {
+    const kindOrder = { F: 0, O: 1, B: 2 };
+    const sides = Object.values(state?.spanSides || {})
+      .filter(side => text(side?.poleId) === poleId)
+      .map(side => {
+        const own = state?.spans?.[side.spanId];
+        const span = own?.sourceSpanId ? state?.spans?.[own.sourceSpanId] || own : own;
+        const index = Number(span?.spanIndex);
+        return {
+          side,
+          span,
+          additional: Number(Boolean(side.isAdditionalProposed)),
+          kind: kindOrder[spanKindAtPole(span, poleId)],
+          index: Number.isFinite(index) ? index : Number.MAX_SAFE_INTEGER
+        };
+      })
+      .filter(item => item.span && item.span.ugActive !== true)
+      .sort((left, right) => left.kind - right.kind || left.additional - right.additional || left.index - right.index);
+    const first = read => sides.map(item => read(item.side)).find(value => value !== null) ?? null;
+    const hoa = first(side => heightInches(side.proposedHOA))
+      ?? heightInches(state?.poles?.[poleId]?.standaloneProposedHOA);
+    const midspan = first(side => heightInches(side.finalMidspan) ?? heightInches(side.msProposed));
+    return { ...(hoa === null ? {} : { hoa }), ...(midspan === null ? {} : { midspan }) };
+  }
+
   function inspect(state = global.AppStore?.getState?.()) {
     const rows = global.FiberTabRenderer?.buildRows?.(state || {}, { collectionOnly: true }) || [];
     const collectionIds = global.FiberTabRenderer?.collectionJobPoleIds?.(state || {}) || [];
@@ -149,6 +188,7 @@
         messengerSize,
         attachmentSize: attachmentSizeForPole(state || {}, id, messengerSize, poleRows),
         installType: poleInstallType(poleRows),
+        ...proposedForPole(state || {}, id),
         assignments
       };
     }).sort((left, right) => comparePoleIds(left.id, right.id));
@@ -218,6 +258,8 @@
         messengerSize: pole.messengerSize,
         attachmentSize: pole.attachmentSize,
         installType: pole.installType,
+        ...("hoa" in pole ? { hoa: pole.hoa } : {}),
+        ...("midspan" in pole ? { midspan: pole.midspan } : {}),
         assignments: pole.assignments
       }))
     };
@@ -237,5 +279,5 @@
     return { ...result, ok: true, filename, folderSavePending: direct };
   }
 
-  global.AutoMRExport = Object.freeze({ assignmentForRow, attachmentSizeForPole, exportAutoMRJson, inspect, poleInstallType });
+  global.AutoMRExport = Object.freeze({ assignmentForRow, attachmentSizeForPole, exportAutoMRJson, inspect, poleInstallType, proposedForPole });
 })(window);

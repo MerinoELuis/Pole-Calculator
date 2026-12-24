@@ -2,7 +2,7 @@
 
 [Schema](../../schemas/automr.schema.json) · [producer](../../js/export/auto-mr-export.js) · [checks](../../tests/auto-mr-export.test.js)
 
-`AutoMR` version 3 is the separate INTEC export for the generated Make Ready text of every Collection pole plus per-pole messenger/fiber routes and New/Overlash installation. It is not AutoProposed. It adds no structured HOA, span length, proposed height, or calculated Midspan values; the human-readable MR text may mention heights. The AutoProposed payload and its eligibility rules are unchanged.
+`AutoMR` version 3 is the separate INTEC export for the generated Make Ready text of every Collection pole plus per-pole messenger/fiber routes and New/Overlash installation. It is not AutoProposed. It adds no span lengths. Each pole in `poles` may carry its Proposed height and Midspan (see below). The AutoProposed payload and its eligibility rules are unchanged.
 
 The root `makeReady` array contains `{ id, text }` for every real Excel `Collection` pole in natural pole order, including poles with no fiber and poles resolved UG or PCO. `text` is exactly the currently generated Make Ready block shown in the calculator (`state.mr`); it is an empty string if no MR was generated. Generated Unknown endpoints and poles outside Collection are omitted. The exporter does not regenerate or reinterpret MR text.
 
@@ -25,6 +25,8 @@ Different fiber types remain separate components:
 The root `sizes` object contains positive diameters once per used type. `sizes.messenger` is keyed by messenger size and `sizes.fiber` by fiber type (such as `144CT Fiber` or `MST`). Route assignments contain `to`, `direction`, physical span kind (`F`, `B`, or `O`), and fiber count; MST adds `ports` (8 or 16), while the attachment text says only `MST`. A strand without fiber uses `MESSENGER_ONLY` as its fiber and shows its own size, such as `10M (E)`. An explicitly entered destination outside the imported job uses `external: true`.
 
 Installation is summarized once per fiber pole. If any assigned fiber route at that pole is Overlash, `installType` is `OVERLASH`; otherwise every route must be New for the pole to export as `NEW`. New fiber routes require a `6M` or `6.6M` messenger; Overlash-only routes do not require a new messenger. Export still requires at least one fiber assignment and waits until each fiber row has a destination, direction, fiber, installation value, and every used component has a positive diameter. Full-pole UG poles are omitted from aerial assignments but remain in `makeReady`; PCO poles keep their assignments.
+
+IKE Office stores one attachment per pole, so each pole carries at most one `hoa` (Proposed attachment height) and one `midspan` (Proposed Midspan), both integer inches. The Fore Span supplies them, seen from that pole. When the Fore Span lacks one of the values, that value comes from another aerial span of the pole; a terminal pole uses its standalone Proposed. The Midspan is the same final value that Excel Review expects in `Proposed Mid Span`. Underground spans are ignored. A value that does not exist is omitted, never exported as zero, and does not block Export MR. AsisMR writes them to `Attachment Height` and `Proposed Mid Span`.
 
 Example:
 
@@ -50,6 +52,8 @@ Example:
       "messengerSize": "6.6M",
       "attachmentSize": "6.6M 144CT Fiber (W/E)",
       "installType": "NEW",
+      "hoa": 244,
+      "midspan": 206,
       "assignments": [
         { "to": "P2", "direction": "W", "kind": "B", "fiber": 144 },
         { "to": "P4", "direction": "E", "kind": "F", "fiber": 144 }

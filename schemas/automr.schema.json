@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://merinoeluis.github.io/Pole-Calculator/schemas/automr.schema.json",
   "title": "Pole Calculator AutoMR Export",
-  "description": "INTEC per-pole generated Make Ready text plus messenger, fiber routes, global component diameters, and installation plan for the Make Ready plugin. It contains no HOA or span-length calculations.",
+  "description": "INTEC per-pole generated Make Ready text plus messenger, fiber routes, global component diameters, and installation plan for the Make Ready plugin. Each pole may carry its Proposed attachment height and Midspan in inches. It contains no span-length calculations.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "project", "job", "owner", "sizes", "makeReady", "poles"],
@@ -87,6 +87,8 @@
         "messengerSize": { "enum": ["", "6.6M", "6M", "10M", "12.5M", "20M", "25M"] },
         "attachmentSize": { "type": "string", "minLength": 1 },
         "installType": { "enum": ["NEW", "OVERLASH"] },
+        "hoa": { "type": "integer", "minimum": 1 },
+        "midspan": { "type": "integer", "minimum": 1 },
         "assignments": {
           "type": "array",
           "minItems": 1,

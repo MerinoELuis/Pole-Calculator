@@ -6,7 +6,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const window = {};
-for (const relativePath of ["js/ui/fiber-tab-renderer.js", "js/export/auto-mr-export.js"]) {
+for (const relativePath of ["js/domain/height-math.js", "js/ui/fiber-tab-renderer.js", "js/export/auto-mr-export.js"]) {
   const filename = path.join(__dirname, "..", relativePath);
   vm.runInNewContext(fs.readFileSync(filename, "utf8"), { window, console }, { filename });
 }
@@ -112,7 +112,33 @@ assert.equal(window.AutoMRExport.attachmentSizeForPole({}, "P3", "6.6M", [
   { poleId: "P3", fiberType: "24CT Fiber", spanDirection: "E", installType: "OVERLASH" }
 ]), "6.6M 24CT Fiber (W) / 24CT Fiber (E)", "the same fiber splits when one route is New and the other Overlash");
 assert.equal("hoa" in result.payload.poles[0], false,
-  "AutoMR has no separate structured HOA calculation fields; the visible MR text may mention HOA");
+  "a pole without a Proposed omits hoa instead of exporting a blank height");
+const proposedState = {
+  ...state,
+  spans: {
+    p1p2: { spanId: "p1p2", fromPole: "P1", toPole: "P2", type: "Fore Span", bearingDegrees: 90, spanIndex: 2 },
+    p2p1: { spanId: "p2p1", fromPole: "P2", toPole: "P1", type: "Back Span", bearingDegrees: 270, spanIndex: 1 },
+    p2p3: { spanId: "p2p3", fromPole: "P2", toPole: "P3", type: "Fore Span", bearingDegrees: 0, spanIndex: 2 }
+  }
+};
+const proposedFor = (poleId, spanSides, spans = proposedState.spans) => JSON.parse(JSON.stringify(
+  window.AutoMRExport.proposedForPole({ ...proposedState, spans, spanSides }, poleId)));
+const backSide = { spanId: "p2p1", poleId: "P2", proposedHOA: "19'", finalMidspan: "16'" };
+const foreSide = { spanId: "p2p3", poleId: "P2", proposedHOA: "20'4\"", msProposed: "17'", finalMidspan: "17'2\"" };
+assert.deepEqual(proposedFor("P2", { a: backSide, b: foreSide }), { hoa: 244, midspan: 206 },
+  "the Fore Span supplies the height and the adjusted final Midspan, in inches");
+assert.deepEqual(proposedFor("P2", { a: backSide, b: { ...foreSide, msProposed: "", finalMidspan: "" } }), { hoa: 244, midspan: 192 },
+  "without a Fore Span Midspan the other span's Midspan is used");
+assert.deepEqual(proposedFor("P2", { a: { spanId: "p1p2", poleId: "P2", proposedHOA: "18'", finalMidspan: "15'" }, b: foreSide }), { hoa: 244, midspan: 206 },
+  "a Fore Span recorded from the other pole is a Back Span at this pole");
+assert.deepEqual(proposedFor("P2", { a: backSide, b: foreSide }, { ...proposedState.spans, p2p3: { ...proposedState.spans.p2p3, ugActive: true } }),
+  { hoa: 228, midspan: 192 }, "an underground span has no aerial height");
+assert.deepEqual(JSON.parse(JSON.stringify(window.AutoMRExport.proposedForPole({ poles: { P9: { standaloneProposedHOA: "21'" } } }, "P9"))), { hoa: 252 },
+  "a terminal pole exports its standalone Proposed without a Midspan");
+const proposedPole = window.AutoMRExport.inspect({ ...state, spanSides: { a: { spanId: "p1p2", poleId: "P1", proposedHOA: "20'4\"", finalMidspan: "17'2\"" } } })
+  .payload.poles.find(pole => pole.id === "P1");
+assert.equal(proposedPole.hoa, 244);
+assert.equal(proposedPole.midspan, 206);
 assert.equal("diameter" in result.payload.poles[0].assignments[0], false,
   "diameter is global in the sizes maps, not repeated on each physical route");
 
@@ -157,6 +183,8 @@ assert.equal(schema.properties.format.const, "AutoMR");
 assert.equal(schema.properties.version.const, 3);
 assert.deepEqual(schema.required, ["format", "version", "project", "job", "owner", "sizes", "makeReady", "poles"]);
 assert.deepEqual(schema.$defs.makeReadyPole.required, ["id", "text"]);
+assert.equal(schema.$defs.pole.properties.hoa.type, "integer");
+assert.equal(schema.$defs.pole.properties.midspan.type, "integer");
 assert.equal(schema.$defs.assignment.additionalProperties, false);
 
 let saved;
