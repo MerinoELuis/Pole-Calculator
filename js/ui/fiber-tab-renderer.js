@@ -12,6 +12,9 @@
     "20M": "0.444",
     "25M": "0.519"
   });
+  // Choose poles is hidden at the operator's request while routes come from an
+  // imported plan. Set to true to show it again.
+  const SHOW_POLE_SELECTION = false;
   const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const OPPOSITE = { N: "S", NE: "SW", E: "W", SE: "NW", S: "N", SW: "NE", W: "E", NW: "SE" };
   const DIRECTION_BEARING = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
@@ -950,7 +953,8 @@
       fiberType: FIBER_TYPES[0],
       messengerSize: MESSENGER_SIZES[0],
       globalInstallType: "",
-      diameters: {}
+      diameters: {},
+      mstPorts: ""
     };
     const selectedPoleIds = new Set();
     let selectionAnchor = "";
@@ -1147,27 +1151,41 @@
         : `Saved ${desired === "NEW" ? "New" : "Overlash"} as the default for new routes.`, "success");
     }
 
+    // One action applies every staged change: diameters, and the MST port count
+    // on all MST routes.
     function applyGlobalDiameters() {
       const entries = Object.entries(draft.diameters);
-      if (!entries.length) {
-        toast?.("Change at least one diameter before applying.", "warning");
+      const ports = draft.mstPorts;
+      if (!entries.length && !ports) {
+        toast?.("Change a diameter or the MST ports before applying.", "warning");
         return;
       }
       recordUndoSnapshot();
       entries.forEach(([field, value]) => saveDefault({ dataset: { fiberDefault: field }, value }));
+      const portRoutes = ports ? applyMstPorts(ports) : 0;
       draft.diameters = {};
+      draft.mstPorts = "";
       markDirty();
       render();
-      toast?.(`Applied ${entries.length} global diameter${entries.length === 1 ? "" : "s"}.`, "success");
+      const applied = [
+        entries.length ? `${entries.length} diameter${entries.length === 1 ? "" : "s"}` : "",
+        ports ? `${ports} ports on ${portRoutes} MST route${portRoutes === 1 ? "" : "s"}` : ""
+      ].filter(Boolean);
+      toast?.(`Applied ${applied.join(" and ")}.`, "success");
     }
 
     function stageGlobalDiameter(target) {
       const field = target?.dataset?.fiberDefault || "";
-      if (!field.startsWith("size:") && !field.startsWith("messengerDiameter:")) return false;
-      draft.diameters[field] = text(target.value);
+      if (field === "mstPorts") draft.mstPorts = normalizedMstPorts(target.value);
+      else if (field.startsWith("size:") || field.startsWith("messengerDiameter:")) draft.diameters[field] = text(target.value);
+      else return false;
       const applyButton = container.querySelector?.('[data-fiber-action="apply-global-diameters"]');
-      if (applyButton) applyButton.disabled = Object.keys(draft.diameters).length === 0;
+      if (applyButton) applyButton.disabled = !hasStagedGlobals();
       return true;
+    }
+
+    function hasStagedGlobals() {
+      return Object.keys(draft.diameters).length > 0 || Boolean(draft.mstPorts);
     }
 
     function updateAssignment(target) {
@@ -1212,27 +1230,17 @@
       state.fiberAssignments = rows;
     }
 
-    function applyToAll() {
+    function applyMstPorts(ports) {
       const state = S.getState();
-      const rows = buildRows(state, { collectionOnly: true });
-      if (!rows.length) {
-        toast?.("There are no fiber assignments to update.", "warning");
-        return;
-      }
-      const defaults = state.settings?.fiberPlanDefaults || {};
-      const ports = text(defaults.mstPorts);
-      const assignments = Array.isArray(state.fiberAssignments) ? state.fiberAssignments : [];
-      const byId = new Map(assignments.filter(row => row?.id).map(row => [row.id, row]));
-      rows.forEach(row => {
-        const next = { ...(byId.get(row.id) || {}), id: row.id, poleId: row.poleId, spanId: row.spanId, fiberType: row.fiberType };
-        delete next.diameter;
-        if (row.fiberType === "MST" && (ports === "8" || ports === "16")) next.mstPorts = ports;
-        byId.set(row.id, next);
-      });
+      saveDefault({ dataset: { fiberDefault: "mstPorts" }, value: ports });
+      const rows = buildRows(state, { collectionOnly: true }).filter(row => row.fiberType === "MST");
+      const byId = new Map((Array.isArray(state.fiberAssignments) ? state.fiberAssignments : [])
+        .filter(row => row?.id).map(row => [row.id, row]));
+      rows.forEach(row => byId.set(row.id, {
+        ...(byId.get(row.id) || {}), id: row.id, poleId: row.poleId, spanId: row.spanId, fiberType: row.fiberType, mstPorts: ports
+      }));
       state.fiberAssignments = Array.from(byId.values());
-      markDirty();
-      render();
-      toast?.("MST port count applied. You can still edit individual rows.", "success");
+      return rows.length;
     }
 
     async function importPlanFile(file) {
@@ -1287,10 +1295,7 @@
         return;
       }
       if (target?.dataset?.fiberDefault) {
-        if (stageGlobalDiameter(target)) return;
-        recordUndoSnapshot();
-        saveDefault(target);
-        markDirty();
+        stageGlobalDiameter(target);
         return;
       }
       if (target?.dataset && Object.prototype.hasOwnProperty.call(target.dataset, "fiberPoleMessenger")) {
@@ -1366,11 +1371,6 @@
         applyGlobalDiameters();
         return;
       }
-      if (action === "apply-all") {
-        recordUndoSnapshot();
-        applyToAll();
-        return;
-      }
       if (action === "remove") {
         const id = button.dataset.fiberAssignment;
         const state = S.getState();
@@ -1387,6 +1387,7 @@
       const state = S.getState();
       if (lastStateRef !== state) {
         draft.diameters = {};
+        draft.mstPorts = "";
         draft.globalInstallType = defaultInstallType(state);
         lastStateRef = state;
       }
@@ -1409,7 +1410,9 @@
       const emptyRowsMessage = allPoleIds.length > 0 && availablePoleIds.length === 0
         ? "All poles are fully UG; no fiber assignment rows are needed."
         : availablePoleIds.length
-          ? "No fiber rows yet. Select poles above and add an attachment."
+          ? SHOW_POLE_SELECTION
+            ? "No fiber rows yet. Select poles above and add an attachment."
+            : "No fiber rows yet. Use Import Fiber Plan to add them."
           : allPoleIds.length
             ? "No imported aerial poles are available for fiber assignment."
             : "Import Collection poles to list them here.";
@@ -1418,15 +1421,25 @@
         const key = sizeSettingKey(settings, type);
         const field = `size:${type}`;
         const value = Object.prototype.hasOwnProperty.call(draft.diameters, field) ? draft.diameters[field] : (settings.fiberSizes?.[key] || "");
-        return `<label class="fiber-default-field"><span>${escapeHtml(type === "MST" ? "MST Diameter" : `${type} Size`)}</span><input class="input" type="number" min="0" step="0.001" data-fiber-default="${escapeHtml(field)}" value="${escapeHtml(value)}" /></label>`;
+        return `<label class="fiber-default-field"><span>${escapeHtml(type.replace(/ Fiber$/, ""))}</span><input class="input" type="number" min="0" step="0.001" data-fiber-default="${escapeHtml(field)}" value="${escapeHtml(value)}" /></label>`;
       }).join("");
       const messengerDiameterInputs = usedMessengerTypes.map(messengerSize => {
         const field = `messengerDiameter:${messengerSize}`;
         const diameter = Object.prototype.hasOwnProperty.call(draft.diameters, field)
           ? draft.diameters[field]
           : messengerDiameterFor(messengerSize, settings);
-        return `<label class="fiber-default-field"><span>${escapeHtml(messengerSize)} Messenger Diameter</span><input class="input" type="number" min="0" step="0.001" data-fiber-default="messengerDiameter:${escapeHtml(messengerSize)}" value="${escapeHtml(diameter)}" /></label>`;
+        return `<label class="fiber-default-field"><span>${escapeHtml(messengerSize)}</span><input class="input" type="number" min="0" step="0.001" data-fiber-default="messengerDiameter:${escapeHtml(messengerSize)}" value="${escapeHtml(diameter)}" /></label>`;
       }).join("");
+      const defaultGroup = (name, content) => content
+        ? `<div class="fiber-default-group" role="group" aria-label="${name}"><strong>${name}</strong><div>${content}</div></div>` : "";
+      const portsInput = hasMst ? `<select class="input" aria-label="MST ports for every MST route" data-fiber-default="mstPorts"><option value="">No change</option>${["8", "16"].map(ports => `<option value="${ports}" ${draft.mstPorts === ports ? "selected" : ""}>${ports} Port</option>`).join("")}</select>` : "";
+      const defaultsPanel = sizeInputs || messengerDiameterInputs ? `<section class="fiber-defaults-panel" aria-labelledby="fiberDefaultsTitle">
+          <h3 id="fiberDefaultsTitle">Global diameters</h3>
+          ${defaultGroup("Messenger", messengerDiameterInputs)}
+          ${defaultGroup("Fiber", sizeInputs)}
+          ${defaultGroup("MST ports, all routes", portsInput)}
+          <button class="btn btn-primary fiber-apply-diameters-btn" type="button" data-fiber-action="apply-global-diameters" ${hasStagedGlobals() ? "" : "disabled"}>Apply</button>
+        </section>` : "";
       const poleAssignmentCounts = new Map();
       rows.forEach(row => poleAssignmentCounts.set(row.poleId, (poleAssignmentCounts.get(row.poleId) || 0) + 1));
       const attachmentPreviewByPole = new Map();
@@ -1439,7 +1452,7 @@
           rows
         ) || "");
       });
-      const poleSelection = allPoleIds.length ? `<div class="fiber-pole-selection">
+      const poleSelection = allPoleIds.length ? `<div class="fiber-pole-selection${SHOW_POLE_SELECTION ? "" : " hidden"}">
         <div class="fiber-pole-selection-heading"><div><strong>Choose poles</strong><span>${selectedAvailable.length} selected · select one or several poles. Shift-click selects a range.</span></div><div class="fiber-pole-selection-actions"><button class="btn btn-secondary" type="button" data-fiber-action="select-all-poles">Select All</button><button class="btn btn-secondary" type="button" data-fiber-action="invert-pole-selection">Invert Selection</button><button class="btn btn-secondary" type="button" data-fiber-action="select-no-poles">Select None</button></div></div>
         <div class="fiber-pole-selection-grid">${allPoleIds.map(poleId => {
           const blocked = isBlockedPole(state, poleId);
@@ -1525,16 +1538,10 @@
         </section>` : "";
 
       container.innerHTML = `<div class="fiber-plan-content">
-        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Choose poles, a messenger size, and a fiber type. Each real connected span gets its own route; the MR attachment preview is grouped by pole and direction.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
+        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Import a fiber plan and review each route. Each real connected span gets its own route; the MR attachment preview is grouped by pole and direction.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
         ${skippedNotice}${mismatchNotice}
-        <section class="fiber-defaults-panel" aria-labelledby="fiberDefaultsTitle"><div class="fiber-section-heading"><h3 id="fiberDefaultsTitle">Global diameters</h3><span>Set the diameter once for each messenger and fiber size used above.</span></div><div class="fiber-defaults-grid">
-          ${messengerDiameterInputs}
-          ${sizeInputs}
-          ${hasMst ? `<label class="fiber-default-field"><span>MST ports for bulk apply</span><select class="input" data-fiber-default="mstPorts"><option value="">Keep current / select per row</option><option value="8" ${defaults.mstPorts === "8" ? "selected" : ""}>8 Port</option><option value="16" ${defaults.mstPorts === "16" ? "selected" : ""}>16 Port</option></select></label>` : ""}
-          ${hasMst ? `<button class="btn btn-primary fiber-apply-all-btn" type="button" data-fiber-action="apply-all">Apply MST ports to rows</button>` : ""}
-          ${types.length || usedMessengerTypes.length ? `<button class="btn btn-secondary fiber-apply-diameters-btn" type="button" data-fiber-action="apply-global-diameters" ${Object.keys(draft.diameters).length ? "" : "disabled"}>Apply Global Diameters</button>` : ""}
-        </div></section>
-        <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Only job poles appear here. Each real span at a selected pole receives its own direction-specific fiber route.</span></div>${poleSelection}${table}</section>
+        ${defaultsPanel}
+        <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Only job poles appear here. Each real span has its own direction-specific fiber route.</span></div>${poleSelection}${table}</section>
       </div>`;
       const exportAction = container.querySelector?.(".fiber-plan-export-action");
       if (exportAction && els.importFiberPlanBtn) exportAction.append(els.importFiberPlanBtn);

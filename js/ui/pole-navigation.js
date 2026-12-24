@@ -43,13 +43,13 @@
       }
 
       // From Fiber Assignment the index stays in that tab: it goes to the pole's
-      // routes, or to its button in Choose poles when it has none yet.
+      // routes, or to its button in Choose poles when it has none and that block shows.
       function selectFiberPole(poleId) {
         const id = global.CSS.escape(poleId);
         const target = document.querySelector(`[data-fiber-pole-row="${id}"]`)
           || document.querySelector(`[data-fiber-pole-option="${id}"]`);
-        if (!target) {
-          toast?.(`${poleId} is not listed in Fiber Assignment.`, "info");
+        if (!target || target.closest?.(".hidden")) {
+          toast?.(`${poleId} has no fiber routes yet.`, "info");
           return;
         }
         S.getState().selectedPoleId = poleId;

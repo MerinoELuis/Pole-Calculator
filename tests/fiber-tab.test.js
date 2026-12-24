@@ -112,8 +112,8 @@ assert.doesNotMatch(fullyUgHtml, /<option value="P1-F739640 STEEL UG"/,
   "full-pole UG poles are not offered in the individual aerial fiber selector");
 assert.match(fullyUgHtml, /data-fiber-pole-option="P1-F739640 STEEL UG"[^>]*disabled/,
   "full-pole UG poles remain visible in the job pole list but cannot receive aerial fiber");
-assert.match(fullyUgHtml, /No fiber rows yet\. Select poles above and add an attachment\./,
-  "poles stay available for selecting even when no fiber rows were imported");
+assert.match(fullyUgHtml, /No fiber rows yet\. Use Import Fiber Plan to add them\./,
+  "an empty plan points to the import while Choose poles is hidden");
 const onlyUgHtml = renderFiberView({
   ...fullyUgPoleState,
   poles: { "P1-F739640 STEEL UG": fullyUgPoleState.poles["P1-F739640 STEEL UG"] }
@@ -546,6 +546,22 @@ assert.equal(diameterState.settings.attachmentMessengerSize, "0.28",
   "applying 6.6M diameter also updates the legacy messenger-size setting used by exports");
 assert.equal(diameterUi.snapshots.length, 1, "global diameters are accepted as one undoable change");
 
+const portsState = { ...noImportedFiberState, settings: { ...baseState.settings, fiberPlanDefaults: {} }, fiberAssignments: [
+  { id: "mst", manual: true, poleId: "P1", spanId: "east", fiberType: "MST", mstPorts: "8", installType: "NEW" }
+] };
+const portsUi = createInteractiveFiberView(portsState);
+portsUi.changeGlobalDiameter("mstPorts", "16");
+assert.equal(portsState.fiberAssignments[0].mstPorts, "8", "the port count waits for Apply");
+portsUi.changeGlobalDiameter("size:MST", "0.3");
+portsUi.clickAction("apply-global-diameters");
+assert.equal(portsState.fiberAssignments[0].mstPorts, "16", "one Apply sets the ports on every MST route");
+assert.ok(Object.values(portsState.settings.fiberSizes).includes("0.3"), "the same Apply sets the diameters");
+assert.equal(portsUi.snapshots.length, 1);
+portsUi.changeGlobalDiameter("size:MST", "0.31");
+portsState.fiberAssignments[0].mstPorts = "8";
+portsUi.clickAction("apply-global-diameters");
+assert.equal(portsState.fiberAssignments[0].mstPorts, "8", "applying only diameters keeps the ports of each route");
+
 const multiSpanPoleState = {
   settings: { fiberSizes: { "144CT Fiber": "0.50" }, fiberPlanDefaults: { messengerDiameters: { "6.6M": "0.25" } } },
   poles: { P2: {}, P3: {}, P4: {} },
@@ -794,6 +810,7 @@ delete window.AppStore;
 delete window.Calculations;
 
 assert.match(renderFiberView(strandState), /title="Export PLA Proposed does not include[^"]*">Ready · MR only</, "a strand row keeps a short status with its reason in the tooltip");
+assert.match(renderFiberView(strandState), /class="fiber-pole-selection hidden"/, "Choose poles stays hidden for now");
 assert.match(renderFiberView(strandState), /data-fiber-pole-row="P1"/, "the Pole Index can reach the first route of a pole");
 
 console.log("fiber tab tests passed");
