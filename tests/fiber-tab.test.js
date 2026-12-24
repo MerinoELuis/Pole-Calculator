@@ -118,9 +118,9 @@ const onlyUgHtml = renderFiberView({
   ...fullyUgPoleState,
   poles: { "P1-F739640 STEEL UG": fullyUgPoleState.poles["P1-F739640 STEEL UG"] }
 });
-assert.match(onlyUgHtml, /All poles are fully UG or PCO; no fiber assignment rows are needed/,
-  "when every pole is blocked as UG or PCO, the empty state explains that no fiber data is required");
-assert.match(onlyUgHtml, /All poles are fully UG or PCO; no fiber assignment rows are needed/,
+assert.match(onlyUgHtml, /All poles are fully UG; no fiber assignment rows are needed/,
+  "when every pole is blocked as UG, the empty state explains that no fiber data is required");
+assert.match(onlyUgHtml, /All poles are fully UG; no fiber assignment rows are needed/,
   "an all-UG job has no aerial assignment rows");
 
 const pcoPoleState = {
@@ -137,14 +137,29 @@ const pcoPoleState = {
     id: "manual-pco-fiber", manual: true, poleId: "P1", fiberType: "48CT Fiber", installType: "NEW"
   }]
 };
-assert.equal(FiberTabRenderer.buildRows(pcoPoleState).length, 0,
-  "PCO poles are omitted from fiber assignment rows just like full-pole UG poles");
-assert.deepEqual(Array.from(FiberTabRenderer.collectFiberTypes(pcoPoleState)), [],
-  "fiber types referenced only on PCO poles do not populate the assignment view");
-assert.doesNotMatch(renderFiberView(pcoPoleState), /<option value="P1"/,
-  "PCO poles cannot be selected for an individual aerial fiber assignment");
-assert.match(renderFiberView(pcoPoleState), /data-fiber-pole-option="P1"[^>]*disabled/,
-  "full-pole PCO poles remain visible in the job pole list but cannot receive aerial fiber");
+assert.deepEqual(Array.from(FiberTabRenderer.buildRows(pcoPoleState), row => row.poleId), ["P1", "P1"],
+  "PCO poles keep their fiber assignment rows");
+assert.deepEqual(Array.from(FiberTabRenderer.collectFiberTypes(pcoPoleState)), ["24CT Fiber", "48CT Fiber"],
+  "fiber types on PCO poles populate the assignment view");
+assert.doesNotMatch(renderFiberView(pcoPoleState), /data-fiber-pole-option="P1"[^>]*disabled/,
+  "PCO poles can receive aerial fiber");
+const pcoPlanState = {
+  settings: {}, makeReadyReferences: [], fiberAssignments: [],
+  poles: { P1: { poleId: "P1", pcoActive: true }, P2: { poleId: "P2" }, P3: { poleId: "P3", pcoActive: true, ugActive: true } },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }, { poleId: "P3" }],
+  spans: {
+    p1p2: { spanId: "p1p2", fromPole: "P1", toPole: "P2", bearingDegrees: 90, type: "Fore Span" },
+    p2p3: { spanId: "p2p3", fromPole: "P2", toPole: "P3", bearingDegrees: 90, type: "Fore Span" }
+  }
+};
+const pcoPlanReport = FiberTabRenderer.applyFiberPlan(pcoPlanState, {
+  format: "pole-calculator-fiber-plan", version: 1,
+  rows: [["P1", "P2"], ["P2", "P1"], ["P2", "P3"], ["P3", "P2"]]
+    .map(([poleId, neighborPoleId]) => ({ poleId, neighborPoleId, installType: "OVERLASH", fiberType: "24CT Fiber" }))
+});
+assert.equal(pcoPlanReport.imported, 2, "routes from and toward a PCO pole are imported");
+assert.deepEqual(Array.from(pcoPlanReport.skipped, item => item.reason), ["P3 is fully UG.", "P3 is fully UG."],
+  "UG takes priority over PCO and blocks the fiber at both ends");
 
 const spanOnlyUgPoleState = {
   ...fullyUgPoleState,
@@ -641,11 +656,11 @@ assert.equal(fiberPlanReport.duplicates, 1, "the Fiber Assignment plan skips an 
 assert.equal(fiberPlanReport.skipped.length, 1, "the Fiber Assignment plan reports an unresolved pole");
 assert.ok(fiberPlanReport.skipped[0].route, "a skipped plan row names its planned route");
 assert.deepEqual(JSON.parse(JSON.stringify(FiberTabRenderer.groupSkippedRows([
-  { row: 1, reason: "P7 is fully UG or PCO.", route: "7 → P6" },
+  { row: 1, reason: "P7 is fully UG.", route: "7 → P6" },
   { row: 2, reason: "Fiber type is missing or invalid.", route: "" },
-  { row: 3, reason: "P7 is fully UG or PCO.", route: "6 → P7" }
+  { row: 3, reason: "P7 is fully UG.", route: "6 → P7" }
 ]))), [
-  { reason: "P7 is fully UG or PCO.", routes: ["7 → P6", "6 → P7"] },
+  { reason: "P7 is fully UG.", routes: ["7 → P6", "6 → P7"] },
   { reason: "Fiber type is missing or invalid.", routes: ["Row 2"] }
 ], "skipped plan rows are grouped by reason");
 assert.equal(fiberPlanImportState.poles.P1.metadata.fiberAssignment.messengerSize, "6.6M",

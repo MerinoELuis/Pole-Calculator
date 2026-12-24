@@ -24,7 +24,7 @@ Different fiber types remain separate components:
 
 The root `sizes` object contains positive diameters once per used type. `sizes.messenger` is keyed by messenger size and `sizes.fiber` by fiber type (such as `144CT Fiber` or `MST`). Route assignments contain `to`, `direction`, physical span kind (`F`, `B`, or `O`), and fiber count; MST adds `ports` (8 or 16), also retained in the attachment text as `MST 8 Port` / `MST 16 Port`. An explicitly entered destination outside the imported job uses `external: true`.
 
-Installation is summarized once per fiber pole. If any assigned fiber route at that pole is Overlash, `installType` is `OVERLASH`; otherwise every route must be New for the pole to export as `NEW`. New fiber routes require a `6M` or `6.6M` messenger; Overlash-only routes do not require a new messenger. Export still requires at least one fiber assignment and waits until each fiber row has a destination, direction, fiber, installation value, and every used component has a positive diameter. Full-pole UG and PCO poles are omitted from aerial assignments but remain in `makeReady`.
+Installation is summarized once per fiber pole. If any assigned fiber route at that pole is Overlash, `installType` is `OVERLASH`; otherwise every route must be New for the pole to export as `NEW`. New fiber routes require a `6M` or `6.6M` messenger; Overlash-only routes do not require a new messenger. Export still requires at least one fiber assignment and waits until each fiber row has a destination, direction, fiber, installation value, and every used component has a positive diameter. Full-pole UG poles are omitted from aerial assignments but remain in `makeReady`; PCO poles keep their assignments.
 
 Example:
 

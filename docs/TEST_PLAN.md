@@ -77,7 +77,7 @@ The runner discovers every file ending in `.test.js`. Important groups include:
 - `compact-autoproposed-blocked-poles.test.js`
 - `compact-autoproposed-golden.test.js`
 - `auto-mr-export.test.js`
-- `fiber-tab.test.js` (natural all-pole order, one/many per-pole assignment, preserved rows, global sizes, and UG/PCO filtering)
+- `fiber-tab.test.js` (natural all-pole order, one/many per-pole assignment, preserved rows, global sizes, and UG filtering with PCO kept)
 - `schema-contract.test.js`
 - `store-identity.test.js`
 - `floating-calculator-input.test.js`
@@ -245,7 +245,7 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 4. Messenger choice is stored per pole, while global diameter inputs appear only for messenger and fiber types currently used.
 5. Same-type W/E rows preview and export as `6.6M 144CT Fiber (W/E)`; different types export as separate components, for example `6.6M 144CT Fiber (W) / 6.6M 24CT Fiber (E)`.
 6. AutoMR version 3 includes per-pole messenger and fiber attachment text plus positive global used-type diameters; incomplete routes or diameters block export. No separate HOA, length, or Midspan fields are added.
-7. Invert Selection toggles eligible poles only and never selects full-pole UG/PCO poles.
+7. Invert Selection toggles eligible poles only and never selects full-pole UG poles.
 8. The global New/Overlash action updates current Collection routes, saves a default for new routes, preserves individual editing, and keeps messenger-only routes New.
 9. Diameter edits are not saved until Apply Global Diameters; applying multiple diameters is one undoable change.
 10. The external-destination group-add panel is absent, while existing saved PXX routes remain editable and included in AutoMR previews/exports.

@@ -24,7 +24,7 @@ const state = {
     P1: { metadata: { fiberAssignment: { messengerSize: "6.6M" } } },
     P2: { metadata: { fiberAssignment: { messengerSize: "6.6M" } } },
     P3: { metadata: { fiberAssignment: { messengerSize: "6.6M" } } },
-    P4: { pcoActive: true },
+    P4: { pcoActive: true, metadata: { fiberAssignment: { messengerSize: "6.6M" } } },
     P5: {},
     P6: { ugActive: true },
     P7: {},
@@ -57,7 +57,8 @@ const state = {
     { id: "p2-48", manual: true, poleId: "P2", spanId: "p2p3", fiberType: "48CT Fiber", installType: "OVERLASH" },
     { id: "p3-48", manual: true, poleId: "P3", spanId: "p2p3", fiberType: "48CT Fiber", installType: "OVERLASH" },
     { id: "p3-external", manual: true, poleId: "P3", externalTo: "PXX", direction: "W", fiberType: "24CT Fiber", installType: "NEW" },
-    { id: "pco", manual: true, poleId: "P4", spanId: "p3p4", fiberType: "24CT Fiber", installType: "NEW" }
+    { id: "pco", manual: true, poleId: "P4", spanId: "p3p4", fiberType: "24CT Fiber", installType: "NEW" },
+    { id: "ug", manual: true, poleId: "P6", externalTo: "PXX", direction: "E", fiberType: "24CT Fiber", installType: "NEW" }
   ]
 };
 
@@ -66,8 +67,8 @@ assert.equal(result.canExport, true, result.reason);
 assert.equal(result.payload.format, "AutoMR");
 assert.equal(result.payload.version, 3);
 assert.equal(result.payload.project, "INTEC");
-assert.deepEqual(Array.from(result.payload.poles, pole => pole.id), ["P1", "P2", "P3"],
-  "full-pole PCO does not appear in the aerial MR export");
+assert.deepEqual(Array.from(result.payload.poles, pole => pole.id), ["P1", "P2", "P3", "P4"],
+  "a PCO pole keeps its fiber in the MR export; a full UG pole has none");
 assert.deepEqual(JSON.parse(JSON.stringify(result.payload.makeReady)), [
   { id: "P1", text: "Attach Wecom at HOA 20'4\".\nProposed slack span E." },
   { id: "P2", text: "Transfer existing comm to new HOA." },

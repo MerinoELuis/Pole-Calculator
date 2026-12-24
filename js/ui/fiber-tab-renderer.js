@@ -249,6 +249,8 @@
     }) || `${Number(count)}CT Fiber`;
   }
 
+  // Only a full UG pole takes no aerial fiber. A PCO pole is still planned:
+  // the fiber goes on the replacement pole.
   function isBlockedPole(state, poleId) {
     const id = text(poleId);
     if (!id) return false;
@@ -257,8 +259,8 @@
       text(candidate?.poleId).toLocaleLowerCase() === id.toLocaleLowerCase());
     if (!pole) return false;
     const resolution = text(global.PoleResolution?.forPole?.(pole) || pole.poleResolution).toUpperCase();
-    if (resolution) return resolution === "UG" || resolution === "PCO";
-    return pole.ugActive === true || pole.pcoActive === true;
+    if (resolution) return resolution === "UG";
+    return pole.ugActive === true;
   }
 
   function isUnknownPole(state, poleId) {
@@ -537,7 +539,7 @@
         return;
       }
       if (isBlockedPole(state, poleId)) {
-        skip(`${poleId} is fully UG or PCO.`);
+        skip(`${poleId} is fully UG.`);
         return;
       }
       if (structureId && !structureMatchesPole(poleId, pole, structureId)) {
@@ -604,7 +606,7 @@
       }
       if (!externalTo && !routeSpans.length) {
         skip(neighbor.poleId && isBlockedPole(state, neighbor.poleId)
-          ? `${neighbor.poleId} is fully UG or PCO.`
+          ? `${neighbor.poleId} is fully UG.`
           : `No compatible physical span was found at ${poleId}.`);
         return;
       }
@@ -1319,7 +1321,7 @@
       });
       if (!availablePoleIds.includes(selectionAnchor)) selectionAnchor = "";
       const emptyRowsMessage = allPoleIds.length > 0 && availablePoleIds.length === 0
-        ? "All poles are fully UG or PCO; no fiber assignment rows are needed."
+        ? "All poles are fully UG; no fiber assignment rows are needed."
         : availablePoleIds.length
           ? "No fiber rows yet. Select poles above and add an attachment."
           : allPoleIds.length
@@ -1359,7 +1361,7 @@
           const messengerSize = poleMessengerSize(state, poleId);
           const summary = [messengerSize, count ? `${count} fiber${count === 1 ? "" : "s"}` : "No fiber"].filter(Boolean).join(" · ");
           const [, shortId, structureLabel] = poleId.match(/^([^-]+)-(.+)$/) || [null, poleId, ""];
-          return `<button class="fiber-pole-option${selectedPoleIds.has(poleId) ? " selected" : ""}${blocked ? " disabled" : ""}" type="button" data-fiber-pole-option="${escapeHtml(poleId)}" aria-pressed="${selectedPoleIds.has(poleId) ? "true" : "false"}" ${blocked ? "disabled title=\"Fully UG/PCO pole; aerial fiber cannot be assigned\"" : ""}><span class="fiber-pole-option-top"><strong>${escapeHtml(shortId)}</strong><small>${blocked ? "UG/PCO" : summary}</small></span>${structureLabel ? `<span class="fiber-pole-option-id">${escapeHtml(structureLabel)}</span>` : ""}</button>`;
+          return `<button class="fiber-pole-option${selectedPoleIds.has(poleId) ? " selected" : ""}${blocked ? " disabled" : ""}" type="button" data-fiber-pole-option="${escapeHtml(poleId)}" aria-pressed="${selectedPoleIds.has(poleId) ? "true" : "false"}" ${blocked ? "disabled title=\"Fully UG pole; aerial fiber cannot be assigned\"" : ""}><span class="fiber-pole-option-top"><strong>${escapeHtml(shortId)}</strong><small>${blocked ? "UG" : summary}</small></span>${structureLabel ? `<span class="fiber-pole-option-id">${escapeHtml(structureLabel)}</span>` : ""}</button>`;
         }).join("")}</div>
         <div class="fiber-group-add-controls"><label class="fiber-default-field"><span>Install type</span><select class="input" data-fiber-global-install><option value="">Select install type</option><option value="NEW" ${draft.globalInstallType === "NEW" ? "selected" : ""}>New</option><option value="OVERLASH" ${draft.globalInstallType === "OVERLASH" ? "selected" : ""}>Overlash</option></select></label>${draft.globalInstallType === "OVERLASH" && draft.fiberType !== MESSENGER_ONLY ? "" : `<label class="fiber-default-field"><span>Messenger (New only)</span><select class="input" data-fiber-group-messenger><option value="">Select messenger for New</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${draft.messengerSize === size ? "selected" : ""}>${size} (${MESSENGER_DIAMETERS[size]}")</option>`).join("")}</select></label>`}<label class="fiber-default-field"><span>Fiber</span><select class="input" data-fiber-group-type>${rowTypes.map(type => `<option value="${escapeHtml(type)}" ${draft.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></label><button class="btn btn-primary" type="button" data-fiber-action="add-selected-poles" ${selectedAvailable.length ? "" : "disabled"}>Add to Selected Poles</button></div>
         <div class="fiber-global-install-controls"><button class="btn btn-secondary" type="button" data-fiber-action="apply-global-install" ${draft.globalInstallType ? "" : "disabled"}>Apply to All Routes</button><span>${draft.globalInstallType ? `Current choice: ${draft.globalInstallType === "NEW" ? "New" : "Overlash"}. ` : ""}Overlash adds fiber only; New requires a 6M or 6.6M messenger.</span></div>
