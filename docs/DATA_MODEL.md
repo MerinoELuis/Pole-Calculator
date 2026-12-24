@@ -72,7 +72,7 @@ Important settings and defaults:
 | `showResagServiceDrop` | profile default | Whether the active profile exposes the Re-sag Service Drop control; enabled for INTEC and Olsson OPPD. |
 | `attachmentMessengerSize` | blank | Messenger diameter exported to AutoProposed. Defaults to `0.25` for Cox 96CT and `0.242` for detected 144CT when empty. |
 | `fiberSizes` | `{}` | Global fiber diameter by detected count or `MST`. Cox 96CT defaults to `0.53`; detected 144CT defaults to `0.51`. User-entered values are preserved. |
-| `fiberPlanDefaults` | `{ mstPorts: "", messengerDiameters: {}, installType: "" }` | Optional MST port default, global per-messenger-size diameter map, and New/Overlash default for newly added routes. The global install action also writes editable per-route overrides for current Collection routes. Messenger selection itself is stored per pole at `metadata.fiberAssignment.messengerSize`; fiber diameters remain global in `fiberSizes`. |
+| `fiberPlanDefaults` | `{ mstPorts: "", messengerDiameters: {}, installType: "" }` | Optional MST port default, the catalog-backed per-messenger-size diameter map (`6M`, `6.6M`, `10M`, `12.5M`, `20M`, `25M`), and New/Overlash default for newly added routes. The global install action also writes editable per-route overrides for current job routes. Messenger selection itself is stored per pole at `metadata.fiberAssignment.messengerSize`; Overlash routes do not create a new messenger, and fiber diameters remain global in `fiberSizes`. |
 
 The hidden `COMED` work instruction uses the MetroNet calculation profile with its WI-specific clearance set: 48 inches pole Low Power-comm, 12 inches Comm-comm, 4 inches Bolt-bolt, 30 inches Midspan Power-comm, 4 inches Midspan Comm-comm, 4 inches below a low streetlight bracket, and 12 inches below a streetlight drip loop. ComEd does not use separate Primary-comm or Midspan Primary-comm clearances.
 
@@ -87,7 +87,7 @@ Imported, editable, and derived values live together but have different ownershi
 | `poleHeight` | imported/editable | Pole height/type reference. |
 | `tipHeight` | imported | Above-ground tip measurement used by Pole Type Check. |
 | `metadata.plaExisting` | editable | Per-pole Year Installed override (only when Excel has no year) and positive wind speed (mph) for 2018+ poles. Preserved by Save/Load and Update Data. |
-| `metadata.fiberAssignment.messengerSize` | editable | INTEC Fiber Assignment's per-pole messenger selection (`6.6M`, `6M`, or `10M`), preserved by Save/Load and Update Data. Its diameter remains global in `settings.fiberPlanDefaults.messengerDiameters`. |
+| `metadata.fiberAssignment.messengerSize` | editable | INTEC Fiber Assignment's per-pole messenger selection (`6M`, `6.6M`, `10M`, `12.5M`, `20M`, or `25M`), preserved by Save/Load and Update Data. New fiber routes require `6M` or `6.6M`; Overlash routes reuse any existing messenger and do not create one. Diameter remains global in `settings.fiberPlanDefaults.messengerDiameters`. |
 | `lowPower` | imported/editable/derived from equipment action | Effective lowest power attachment on the pole. |
 | `maxCommHeight` | derived | Lowest applicable Low Power and project-specific equipment ceiling. |
 | `topComm`, `lowComm` | derived | Highest and lowest effective comm HOA, excluding INTEC POF rows. |

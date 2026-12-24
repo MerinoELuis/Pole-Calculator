@@ -238,9 +238,20 @@
   }
 
   // Resolve per physical span, never by a neighboring pole's cable.
+  function attachmentMode(side) {
+    const settings = S().getState().settings || {};
+    return side?.attachmentTypeOverride || (settings.position === "OVERLASH" ? "OVERLASH" : settings.attachmentType) || "NEW";
+  }
+
+  function isOverlashSide(side, attachment = resolveAttachment(side)) {
+    const mode = attachmentMode(side);
+    return mode === "OVERLASH" || attachment.type === "OVERLASH"
+      || (mode === "NEW_OVERLASH" && side?.attachmentHeightSource === "OVERLASH");
+  }
+
   function resolveAttachment(side) {
     const settings = S().getState().settings || {};
-    const mode = side?.attachmentTypeOverride || (settings.position === "OVERLASH" ? "OVERLASH" : settings.attachmentType) || "NEW";
+    const mode = attachmentMode(side);
     if (mode === "NEW") return { type: "NEW", row: null };
     const span = S().getSpan(side?.spanId || "");
     if (!span) return { type: mode === "OVERLASH" ? "REVIEW" : "NEW", row: null };
@@ -676,7 +687,7 @@
    */
   function evaluateSpanSideMidspan(baseInches, span, poleId = "") {
     const attachmentSide = span && poleId ? S().getSpanSide(span.spanId, poleId) : null;
-    const isOverlay = attachmentSide && resolveAttachment(attachmentSide).type === "OVERLASH";
+    const isOverlay = attachmentSide && isOverlashSide(attachmentSide);
     if (baseInches === null || !span) {
       return {
         baseFormatted: "",
@@ -1164,13 +1175,28 @@
     const boltRequired = getPoleBoltBoltClearance();
     const commRequired = getPoleCommCommClearance();
     const attachment = resolveAttachment(spanSide);
-    const overlash = attachment.type === "OVERLASH" || (!spanSide?.attachmentTypeOverride && getSettingPosition() === "OVERLASH");
+    const overlash = isOverlashSide(spanSide, attachment);
+    const span = S().getSpan(spanSide.spanId);
+    // Legacy jobs stored Overlash as Position, without a reliable owner.
+    // Only infer the support in that format when the physical span has one
+    // eligible local cable; modern jobs must match the proposed owner.
+    const legacyRows = S().getState().settings?.position === "OVERLASH" && !spanSide.attachmentTypeOverride
+      ? physicalCommCandidates(span).filter(row => row.poleId === spanSide.poleId && !row.serviceDrop
+        && (row.spanId === spanSide.spanId || samePhysicalSpan(S().getSpan(row.spanId), span))) : [];
+    const poleRows = S().getSpanCommsForPole(spanSide.poleId);
+    const matchesOwner = row => ownersMatch(row, S().getState().settings?.proposedOwner || "")
+      || (legacyRows.length === 1 && row === legacyRows[0]);
+    const hasLocalSupport = overlash && poleRows.some(row => !row.serviceDrop && matchesOwner(row)
+      && (row.spanId === spanSide.spanId || samePhysicalSpan(S().getSpan(row.spanId), span))
+      && H().parseHeight(getEffectiveCommHOA(row)) === proposed);
     const issues = [];
     let overlashMatch = false;
 
-    S().getSpanCommsForPole(spanSide.poleId)
+    poleRows
       .map(sc => ({
-        selectedSupport: attachment.row ? sc === attachment.row : overlash && S().getState().settings?.position === "OVERLASH",
+        // Once this span has a matching local support, other records for the
+        // same owner at that pole/height do not represent a new bolt point.
+        selectedSupport: hasLocalSupport && !sc.serviceDrop && matchesOwner(sc),
         owner: commOwnerLabel(sc) || "sin owner",
         existing: H().parseHeight(sc.existingHOA || ""),
         effective: H().parseHeight(getEffectiveCommHOA(sc)),
@@ -1186,18 +1212,16 @@
         }
         if (item.effective !== null) {
           const diff = Math.abs(proposed - item.effective);
-          if (diff === 0 && overlash) overlashMatch = true;
-          if (diff === 0 && (!overlash || attachment.row) && !item.moved) {
+          if (diff === 0 && !item.moved) {
             issues.push(`Proposed ${format(proposed)} occupies the same HOA as ${item.owner}.`);
           }
-          if ((!overlash || attachment.row) && diff > 0 && diff < commRequired) {
+          if (diff > 0 && diff < commRequired) {
             issues.push(`Proposed ${format(proposed)} does not respect Pole · Comm-comm ${format(commRequired)} against ${item.owner} ${format(item.effective)}.`);
           }
         }
         if (item.existing !== null && !item.transferred && !item.serviceDrop) {
           const boltDiff = Math.abs(proposed - item.existing);
-          if (boltDiff === 0 && overlash) overlashMatch = true;
-          if ((!overlash || attachment.row) && boltDiff > 0 && boltDiff < boltRequired) {
+          if (boltDiff > 0 && boltDiff < boltRequired) {
             issues.push(`Proposed ${format(proposed)} does not respect Pole · Bolt-bolt ${format(boltRequired)} against Existing HOA ${format(item.existing)}.`);
           }
         }
@@ -1402,6 +1426,12 @@
     let side = S().getSpanSide(spanId, poleId);
     const span = S().getSpan(spanId);
     if (!side || !span) return "";
+    // Overlash follows the existing cable; an endpoint height difference is
+    // not a new attachment's End Drop. Keep endpoint HOA data intact.
+    if (isOverlashSide(side)) {
+      if (side.endDrop) S().upsertSpanSide({ ...side, endDrop: "" });
+      return "";
+    }
     const proposed = H().parseHeight(side.proposedHOA || "");
     const manualNext = side.nextPoleProposedAuto ? "" : side.proposedHOAChange;
     let nextPoleProposed = H().parseHeight(manualNext || "");
@@ -1898,6 +1928,7 @@
    */
   global.Calculations = {
     resolveAttachment,
+    isOverlashSide,
     recalculateAffected,
     CLEARANCE_FIX_DELAY_MS,
     updatePoleCommNewHeight,

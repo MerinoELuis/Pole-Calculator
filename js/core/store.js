@@ -1321,9 +1321,12 @@
         ? "NEW"
         : String(fiberPlanDefaults.installType || "").toUpperCase() === "OVERLASH" ? "OVERLASH" : "",
       messengerDiameters: {
-        "6.6M": String(messengerDiameters["6.6M"] ?? ""),
-        "6M": String(messengerDiameters["6M"] ?? ""),
-        "10M": String(messengerDiameters["10M"] ?? "")
+        "6M": String(messengerDiameters["6M"] ?? "0.242"),
+        "6.6M": String(messengerDiameters["6.6M"] ?? "0.25"),
+        "10M": String(messengerDiameters["10M"] ?? "0.306"),
+        "12.5M": String(messengerDiameters["12.5M"] ?? "0.343"),
+        "20M": String(messengerDiameters["20M"] ?? "0.444"),
+        "25M": String(messengerDiameters["25M"] ?? "0.519")
       }
     };
     next.poles = next.poles || {};

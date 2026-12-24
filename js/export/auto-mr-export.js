@@ -28,9 +28,19 @@
     return Number.isFinite(size) && size > 0 ? size : null;
   }
 
+  const DEFAULT_MESSENGER_DIAMETERS = Object.freeze({
+    "6M": 0.242,
+    "6.6M": 0.25,
+    "10M": 0.306,
+    "12.5M": 0.343,
+    "20M": 0.444,
+    "25M": 0.519
+  });
+
   function messengerDiameter(state, messengerSize) {
     return numericSize(state?.settings?.fiberPlanDefaults?.messengerDiameters?.[messengerSize]
-      || (messengerSize === "6.6M" ? state?.settings?.attachmentMessengerSize : ""));
+      || (messengerSize === "6.6M" ? state?.settings?.attachmentMessengerSize : "")
+      || DEFAULT_MESSENGER_DIAMETERS[messengerSize]);
   }
 
   function fiberDiameter(state, fiberType) {
@@ -46,7 +56,7 @@
   }
 
   function attachmentSizeForPole(state, poleId, messengerSize, rows) {
-    if (!text(messengerSize)) return "";
+    const messengerPrefix = text(messengerSize) ? `${text(messengerSize)} ` : "";
     const directionOrder = ["N", "S", "W", "E", "NW", "NE", "SW", "SE"];
     const routeRows = rows.filter(row => text(row?.poleId) === poleId).slice().sort((left, right) => {
       const leftIndex = Number(state?.spans?.[left?.spanId]?.spanIndex);
@@ -72,7 +82,7 @@
       const fiberLabel = typeof component.fiber === "number" ? `${component.fiber}CT Fiber`
         : component.fiber === "MST" ? `MST${component.ports ? ` ${component.ports} Port` : ""}` : "";
       const directionLabel = component.directions.length ? ` (${component.directions.join("/")})` : "";
-      return fiberLabel ? `${messengerSize} ${fiberLabel}${directionLabel}` : `${messengerSize}${directionLabel}`;
+      return fiberLabel ? `${messengerPrefix}${fiberLabel}${directionLabel}` : `${messengerPrefix}${directionLabel}`;
     }).join(" / ");
   }
 
@@ -154,10 +164,19 @@
           || !/^(N|NE|E|SE|S|SW|W|NW)$/.test(assignment.direction)
           || assignment.fiber === null
           || !["NEW", "OVERLASH"].includes(text(row?.installType).toUpperCase())
+          || row?.conflict === true
+          || text(row?.installType).toUpperCase() === "NEW"
+            && text(row?.fiberType) !== "Messenger only"
+            && global.FiberTabRenderer?.isNewMessengerAllowed?.(row?.messengerSize) !== true
           || assignment.fiber === "MST" && ![8, 16].includes(assignment.ports)
           || assignment.fiber === "MESSENGER_ONLY" && text(row?.installType).toUpperCase() !== "NEW";
       });
-      const missingMessengerPoles = poles.filter(pole => !pole.messengerSize || sizes.messenger[pole.messengerSize] === null).map(pole => pole.id);
+      const missingMessengerPoles = poles.filter(pole => {
+        const poleRows = rows.filter(row => text(row?.poleId) === pole.id);
+        const needsMessenger = poleRows.some(row => text(row?.installType).toUpperCase() === "NEW"
+          && text(row?.fiberType) !== "Messenger only");
+        return needsMessenger && (!pole.messengerSize || sizes.messenger[pole.messengerSize] === null);
+      }).map(pole => pole.id);
       const missingFiberSizes = Object.entries(sizes.fiber).filter(([, size]) => size === null).map(([type]) => type);
       if (missingMessengerPoles.length || missingFiberSizes.length) {
         const requirements = [];

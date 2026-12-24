@@ -116,6 +116,20 @@ const missingDirection = window.AutoMRExport.inspect({
 assert.equal(missingDirection.canExport, false);
 assert.match(missingDirection.reason, /P1/);
 
+const overlashWithoutMessenger = window.AutoMRExport.inspect({
+  ...state,
+  poles: { P1: {}, P2: {} },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }],
+  excelReviewSource: { collection: { rows: [{ Id: "P1" }, { Id: "P2" }] } },
+  mr: [],
+  spans: { p1p2: { spanId: "p1p2", fromPole: "P1", toPole: "P2", type: "Fore Span", bearingDegrees: 90 } },
+  fiberAssignments: [{ id: "overlash-only", manual: true, poleId: "P1", spanId: "p1p2", fiberType: "24CT Fiber", installType: "OVERLASH" }]
+});
+assert.equal(overlashWithoutMessenger.canExport, true, overlashWithoutMessenger.reason);
+assert.equal(overlashWithoutMessenger.payload.poles[0].messengerSize, "");
+assert.equal(overlashWithoutMessenger.payload.poles[0].attachmentSize, "24CT Fiber (E)",
+  "Overlash attachment text contains only the fiber when no new messenger is assigned");
+
 const nonIntec = window.AutoMRExport.inspect({ ...state, settings: { ...state.settings, projectProfile: "METRONET" } });
 assert.equal(nonIntec.canExport, false);
 assert.match(nonIntec.reason, /only for INTEC/i);

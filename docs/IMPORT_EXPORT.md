@@ -140,6 +140,37 @@ EXCEL_Wecom-SUPRAZ1.1_2026-07-13.xlsx
 
 Load restores `state`, normalizes missing fields from older saves, recalculates derived data, and makes the selected file the active Save destination for the current session.
 
+## Fiber Assignment plan JSON
+
+The `Fiber Assignment` tab accepts a separate, versioned plan contract. It is intentionally not a full Pole Calculator save file or an AutoProposed payload. Use `Import Fiber Plan` to load a plan generated from a Staking Sheet, and `Export Fiber Plan` to save the currently visible plan in the same format.
+
+```json
+{
+  "format": "pole-calculator-fiber-plan",
+  "version": 1,
+  "project": "INTEC",
+  "job": "EXAMPLE-JOB",
+  "rows": [
+    {
+      "poleNumber": "1",
+      "poleId": "P1-F000001 STEEL",
+      "structureId": "F000001",
+      "installType": "OVERLASH",
+      "messengerSize": "",
+      "fiberType": "24CT Fiber",
+      "direction": "W",
+      "neighborPoleId": "P2",
+      "externalTo": "",
+      "spanId": "",
+      "sourceRow": 12,
+      "sourcePage": 1
+    }
+  ]
+}
+```
+
+Each row is one fiber instruction. `poleNumber` resolves `1` to the job's P1 pole when the full ID is different; `poleId` and `structureId` provide stronger identity when available. A `neighborPoleId` selects the matching physical span, while `externalTo` supports a destination outside the loaded job such as `PXX`. If no neighbor or direction is supplied, the importer uses every compatible physical span at that pole. The importer skips unresolved poles, blocked UG/PCO poles, invalid installation types, New rows without `6M` or `6.6M`, and directions that contradict modeled geometry. Identical routes are not duplicated. Overlash rows never write a new messenger size.
+
 ## Update Data
 
 Update Data is intended for a newer Excel from the same job. It does not simply replace AppState.

@@ -25,6 +25,20 @@ S.updateSetting("attachmentType", "NEW_OVERLASH");
 const a = S.upsertSpanSide({ spanId: "A", poleId: "P2" });
 const b = S.upsertSpanSide({ spanId: "B", poleId: "P2" });
 assert.equal(C.resolveAttachment(a).type, "OVERLASH");
+// Existing attachment height is shared, not a new bolt collision. An
+// unresolved remote match must not turn the local CTL support into a conflict.
+S.upsertSpanComm(S.createSpanComm({ spanId: "A", poleId: "P2", owner: "Cox", wireId: "C1", size: "CATV", existingHOA: "22'" }));
+S.upsertSpanSide({ ...a, proposedHOA: "18'6\"", proposedHOAChange: "19'", endDrop: "0'6\"" });
+assert.equal(C.evaluateProposedPoleClearance(S.getSpanSide("A", "P2")).ok, true);
+assert.equal(C.calculateEndDropForSpanSide("A", "P2"), "");
+assert.equal(S.getSpanSide("A", "P2").endDrop, "");
+a.attachmentWireKey = "missing";
+assert.equal(C.resolveAttachment(a).type, "REVIEW");
+assert.equal(C.evaluateProposedPoleClearance(a).ok, true);
+a.proposedHOA = "22'";
+assert.match(C.evaluateProposedPoleClearance(a).message, /Cox/);
+a.proposedHOA = "18'6\"";
+a.attachmentWireKey = "";
 const overlaySpan = S.getSpan("A");
 overlaySpan.midspanMaxCommHeight = "15'2\"";
 const overlayResult = C.evaluateSpanSideMidspan(15 * 12 + 6, overlaySpan, "P2");

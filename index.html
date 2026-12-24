@@ -146,7 +146,10 @@
         </section>
 
         <section class="panel fiber-plan-panel hidden" data-view-panel="fiber">
+          <input id="fiberPlanFileInput" class="hidden" type="file" accept=".json,application/json" />
           <div id="fiberPlanResults">
+            <button id="importFiberPlanBtn" class="btn btn-primary" type="button">Import Fiber Plan</button>
+            <button id="exportFiberPlanBtn" class="btn btn-secondary" type="button">Export Fiber Plan</button>
             <button id="exportProposedJsonBtn" class="btn btn-success" type="button">Export PLA Proposed</button>
             <button id="exportAutoMRBtn" class="btn btn-success" type="button" disabled title="Assign fiber and New / Overlash details first.">Export MR</button>
           </div>

@@ -904,6 +904,21 @@
       els.midspansFileInput.click();
     });
     els.midspansFileInput.addEventListener("change", event => handleMidspansImport(event.target.files[0]));
+    els.importFiberPlanBtn?.addEventListener("click", () => {
+      els.fiberPlanFileInput?.click();
+    });
+    els.fiberPlanFileInput?.addEventListener("change", event => {
+      fiberTabRenderer?.importPlanFile?.(event.target.files[0]);
+      event.target.value = "";
+    });
+    els.exportFiberPlanBtn?.addEventListener("click", () => {
+      const plan = fiberTabRenderer?.exportPlan?.();
+      if (!plan) return;
+      const filename = "fiber-assignment-plan.json";
+      const direct = global.ProjectExport?.downloadJobJson?.(filename, plan) === true;
+      if (!direct) global.ProjectExport?.downloadJson?.(filename, plan);
+      toast("Fiber Assignment plan exported.", "success");
+    });
     els.exportProposedJsonBtn.addEventListener("click", () => {
       if (els.exportProposedJsonBtn.disabled) return;
       global.ProjectExport.exportProposedJson();
@@ -1145,6 +1160,9 @@
       poleClassTabWarning: qs("poleClassTabWarning"),
       poleClassTabWarningCount: qs("poleClassTabWarningCount"),
       fiberPlanResults: qs("fiberPlanResults"),
+      fiberPlanFileInput: qs("fiberPlanFileInput"),
+      importFiberPlanBtn: qs("importFiberPlanBtn"),
+      exportFiberPlanBtn: qs("exportFiberPlanBtn"),
       excelReviewTabWarning: qs("excelReviewTabWarning"),
       excelReviewTabWarningCount: qs("excelReviewTabWarningCount"),
       excelReviewResults: qs("excelReviewResults"),

@@ -3,7 +3,15 @@
 
   const FIBER_TYPES = ["24CT Fiber", "48CT Fiber", "72CT Fiber", "96CT Fiber", "144CT Fiber", "MST"];
   const MESSENGER_ONLY = "Messenger only";
-  const MESSENGER_SIZES = ["6.6M", "6M", "10M"];
+  const MESSENGER_SIZES = ["6.6M", "6M", "10M", "12.5M", "20M", "25M"];
+  const MESSENGER_DIAMETERS = Object.freeze({
+    "6M": "0.242",
+    "6.6M": "0.25",
+    "10M": "0.306",
+    "12.5M": "0.343",
+    "20M": "0.444",
+    "25M": "0.519"
+  });
   const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const OPPOSITE = { N: "S", NE: "SW", E: "W", SE: "NW", S: "N", SW: "NE", W: "E", NW: "SE" };
   const DIRECTION_BEARING = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
@@ -59,8 +67,26 @@
   }
 
   function normalizedMessengerSize(value) {
-    const match = text(value).match(/\b(6\.6|6|10)\s*M\b/i);
+    const match = text(value).match(/\b(12\.5|25|20|10|6\.6|6)\s*M\b/i);
     return match ? `${match[1]}M` : "";
+  }
+
+  function messengerDiameterFor(value, settings = {}) {
+    const size = normalizedMessengerSize(value);
+    if (!size) return "";
+    return text(settings?.fiberPlanDefaults?.messengerDiameters?.[size])
+      || (size === "6.6M" ? text(settings?.attachmentMessengerSize) : "")
+      || MESSENGER_DIAMETERS[size]
+      || "";
+  }
+
+  function isNewMessengerAllowed(value) {
+    const size = normalizedMessengerSize(value);
+    return size === "6M" || size === "6.6M";
+  }
+
+  function requiresNewMessenger(row) {
+    return installType(row?.installType) === "NEW" && row?.fiberType !== MESSENGER_ONLY;
   }
 
   function poleMessengerSize(state, poleId, reference = null, raw = "") {
@@ -286,6 +312,297 @@
     return fiberType === "MST" || /^\d+\s*CT Fiber$/i.test(fiberType);
   }
 
+  function normalizedFiberType(value) {
+    const raw = text(value);
+    if (/\bMST\b/i.test(raw)) return "MST";
+    const count = raw.match(/\b(\d+)\s*CT\b/i);
+    return count ? `${Number(count[1])}CT Fiber` : "";
+  }
+
+  function poleNumber(value) {
+    const match = text(value).match(/^P\s*0*(\d+)(?:\D|$)/i);
+    return match ? String(Number(match[1])) : "";
+  }
+
+  function normalizedIdentityPart(value) {
+    return text(value).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function structureMatchesPole(poleId, pole, structureId) {
+    const expected = normalizedIdentityPart(structureId);
+    if (!expected) return true;
+    return [poleId, pole?.poleId, pole?.structureId, pole?.collectionId]
+      .some(value => normalizedIdentityPart(value).includes(expected));
+  }
+
+  function resolvePoleReference(state, value, structureId = "") {
+    const reference = text(value);
+    const aliases = state?.poleIdAliases || {};
+    const exactCandidates = [reference, aliases[reference]]
+      .filter(Boolean)
+      .flatMap(candidate => {
+        const exact = state?.poles?.[candidate];
+        if (exact) return [candidate];
+        const canonical = canonicalPoleId(candidate);
+        return Object.keys(state?.poles || {}).filter(poleId => canonicalPoleId(poleId) === canonical);
+      });
+    const exact = Array.from(new Set(exactCandidates));
+    if (exact.length === 1) return { poleId: exact[0], ambiguous: false };
+    if (exact.length > 1) {
+      const filtered = exact.filter(poleId => structureMatchesPole(poleId, poleRecord(state, poleId), structureId));
+      if (filtered.length === 1) return { poleId: filtered[0], ambiguous: false };
+      return { poleId: "", ambiguous: true };
+    }
+
+    const number = poleNumber(reference);
+    if (!number) return { poleId: "", ambiguous: false };
+    let candidates = Object.keys(state?.poles || {}).filter(poleId => poleNumber(poleId) === number);
+    if (structureId) {
+      const structured = candidates.filter(poleId => structureMatchesPole(poleId, poleRecord(state, poleId), structureId));
+      if (structured.length) candidates = structured;
+    }
+    if (candidates.length === 1) return { poleId: candidates[0], ambiguous: false };
+    return { poleId: "", ambiguous: candidates.length > 1 };
+  }
+
+  function normalizeFiberPlan(plan) {
+    if (!plan || typeof plan !== "object" || Array.isArray(plan)) {
+      throw new Error("Fiber plan must be a JSON object.");
+    }
+    const format = text(plan.format).toLowerCase();
+    if (format !== "pole-calculator-fiber-plan" && format !== "fiberassignmentplan") {
+      throw new Error("Unsupported Fiber Assignment plan format.");
+    }
+    if (Number(plan.version) !== 1) throw new Error("Unsupported Fiber Assignment plan version.");
+    const rows = Array.isArray(plan.rows)
+      ? plan.rows
+      : Array.isArray(plan.assignments)
+        ? plan.assignments
+        : null;
+    if (!rows) throw new Error("Fiber Assignment plan must contain a rows array.");
+    return { ...plan, rows };
+  }
+
+  function fiberPlanRowKey(row) {
+    return [
+      canonicalPoleId(row?.poleId),
+      text(row?.spanId),
+      text(row?.externalTo).toUpperCase(),
+      text(row?.spanDirection || row?.direction).toUpperCase(),
+      text(row?.fiberType).toUpperCase()
+    ].join("|");
+  }
+
+  function applyFiberPlan(state, inputPlan) {
+    const plan = normalizeFiberPlan(inputPlan);
+    const assignments = Array.isArray(state.fiberAssignments) ? [...state.fiberAssignments] : [];
+    const existingRows = buildRows(state, { collectionOnly: false });
+    const plannedRows = existingRows.map(row => ({
+      poleId: row.poleId,
+      spanId: row.spanId,
+      externalTo: row.externalTo,
+      spanDirection: row.spanDirection,
+      direction: row.direction,
+      fiberType: row.fiberType
+    }));
+    const report = {
+      imported: 0,
+      duplicates: 0,
+      skipped: [],
+      warnings: [],
+      changed: false
+    };
+    const plannedMessenger = new Map();
+    let sequence = 0;
+
+    plan.rows.forEach((raw, rowIndex) => {
+      if (!raw || typeof raw !== "object") {
+        report.skipped.push({ row: rowIndex + 1, reason: "Row is not an object." });
+        return;
+      }
+      const sourceRow = text(raw.sourceRow || raw.row || rowIndex + 1);
+      const structureId = text(raw.structureId || raw.structure || raw.collectionId);
+      const poleReference = text(raw.poleId || raw.pole || raw.poleNumber || raw.number);
+      const normalizedPoleReference = /^\d+$/.test(poleReference) ? `P${poleReference}` : poleReference;
+      const resolved = resolvePoleReference(state, normalizedPoleReference, structureId);
+      if (resolved.ambiguous) {
+        report.skipped.push({ row: sourceRow, reason: "Pole reference matches more than one job pole." });
+        return;
+      }
+      const poleId = resolved.poleId;
+      const pole = poleId ? poleRecord(state, poleId) : null;
+      if (!poleId || !pole) {
+        report.skipped.push({ row: sourceRow, reason: `Pole ${poleReference || "(blank)"} was not found in the job.` });
+        return;
+      }
+      if (!isCollectionPole(state, poleId)) {
+        report.skipped.push({ row: sourceRow, reason: `${poleId} is not a loaded Collection pole.` });
+        return;
+      }
+      if (isBlockedPole(state, poleId)) {
+        report.skipped.push({ row: sourceRow, reason: `${poleId} is fully UG or PCO.` });
+        return;
+      }
+      if (structureId && !structureMatchesPole(poleId, pole, structureId)) {
+        report.warnings.push({ row: sourceRow, reason: `Structure ID ${structureId} did not match ${poleId}; pole number was used.` });
+      }
+
+      const fiberType = normalizedFiberType(raw.fiberType || raw.fiber || raw.wireType);
+      const install = installType(raw.installType || raw.installation || raw.type);
+      const messengerSize = normalizedMessengerSize(raw.messengerSize || raw.messenger);
+      const requestedDirection = normalizedDirection(raw.direction || raw.poleDirection);
+      const neighborReference = text(raw.neighborPoleId || raw.connectedPoleId || raw.toPoleId || raw.neighbor);
+      const directSpanId = text(raw.spanId);
+      if (!fiberType || !isFiberType(fiberType)) {
+        report.skipped.push({ row: sourceRow, reason: "Fiber type is missing or invalid." });
+        return;
+      }
+      if (!install) {
+        report.skipped.push({ row: sourceRow, reason: "Install type must be New or Overlash." });
+        return;
+      }
+      if (install === "NEW" && !isNewMessengerAllowed(messengerSize)) {
+        report.skipped.push({ row: sourceRow, reason: "New fiber requires a 6M or 6.6M messenger." });
+        return;
+      }
+      if (install === "NEW") {
+        const previousMessenger = plannedMessenger.get(poleId);
+        if (previousMessenger && previousMessenger !== messengerSize) {
+          report.skipped.push({ row: sourceRow, reason: `${poleId} has two different New messenger sizes in the plan.` });
+          return;
+        }
+      }
+
+      const spans = assignablePhysicalSpans(state, poleId);
+      const neighbor = neighborReference ? resolvePoleReference(state, neighborReference) : { poleId: "", ambiguous: false };
+      const explicitExternal = text(raw.externalTo || raw.externalPoleId);
+      const externalTo = explicitExternal || (!neighbor.poleId && neighborReference ? neighborReference : "");
+      let routeSpans = [];
+      if (externalTo) {
+        if (!requestedDirection) {
+          report.skipped.push({ row: sourceRow, reason: `External destination ${externalTo} requires a direction.` });
+          return;
+        }
+      } else if (directSpanId) {
+        const direct = state?.spans?.[directSpanId];
+        if (!direct || (direct.fromPole !== poleId && direct.toPole !== poleId)) {
+          report.skipped.push({ row: sourceRow, reason: `Span ${directSpanId} was not found at ${poleId}.` });
+          return;
+        }
+        routeSpans = spans.filter(span => text(span.spanId) === directSpanId);
+      } else if (neighbor.ambiguous) {
+        report.skipped.push({ row: sourceRow, reason: `Neighbor ${neighborReference} matches more than one job pole.` });
+        return;
+      } else if (neighbor.poleId) {
+        routeSpans = spans.filter(span => {
+          const other = span.fromPole === poleId ? span.toPole : span.fromPole;
+          return canonicalPoleId(other) === canonicalPoleId(neighbor.poleId)
+            || poleNumber(other) === poleNumber(neighbor.poleId);
+        });
+      } else if (requestedDirection) {
+        routeSpans = spans.filter(span => directionAtPole(span, poleId) === requestedDirection);
+      } else {
+        routeSpans = spans;
+      }
+      if (!externalTo && !routeSpans.length) {
+        report.skipped.push({ row: sourceRow, reason: `No compatible physical span was found at ${poleId}.` });
+        return;
+      }
+
+      const routes = externalTo ? [{ span: null, direction: requestedDirection }] : routeSpans.map(span => ({
+        span,
+        direction: directionAtPole(span, poleId)
+      }));
+      let acceptedRoute = false;
+      routes.forEach(({ span, direction }) => {
+        if (requestedDirection && direction && requestedDirection !== direction) {
+          report.skipped.push({ row: sourceRow, reason: `${poleId} direction ${requestedDirection} contradicts the modeled ${direction} span.` });
+          return;
+        }
+        acceptedRoute = true;
+        const row = {
+          poleId,
+          spanId: text(span?.spanId),
+          externalTo,
+          spanDirection: direction,
+          direction,
+          fiberType
+        };
+        const duplicate = plannedRows.some(existing => fiberPlanRowKey(existing) === fiberPlanRowKey(row));
+        if (duplicate) {
+          report.duplicates += 1;
+          return;
+        }
+        const id = `fiber-plan:${Date.now()}:${rowIndex}:${++sequence}`;
+        assignments.push({
+          id,
+          manual: true,
+          poleId,
+          spanId: row.spanId,
+          externalTo,
+          direction,
+          fiberType,
+          installType: install,
+          sourceLabel: `Fiber plan row ${sourceRow}`,
+          sourceRow,
+          sourcePage: text(raw.sourcePage || raw.page)
+        });
+        plannedRows.push(row);
+        report.imported += 1;
+        report.changed = true;
+      });
+
+      if (install === "NEW" && acceptedRoute) {
+        plannedMessenger.set(poleId, messengerSize);
+        pole.metadata = pole.metadata && typeof pole.metadata === "object" ? pole.metadata : {};
+        pole.metadata.fiberAssignment = {
+          ...(pole.metadata.fiberAssignment || {}),
+          messengerSize: plannedMessenger.get(poleId)
+        };
+        report.changed = true;
+      }
+    });
+    if (report.changed) state.fiberAssignments = assignments;
+    return report;
+  }
+
+  function structureIdForPole(poleId, pole) {
+    const raw = text(pole?.structureId || pole?.collectionId);
+    if (raw) return raw;
+    return text(poleId).replace(/^P\s*\d+[-_ ]?/i, "").replace(/\s+(STEEL|RECOLLECT|T|UG|PCO)(?:\s+(STEEL|RECOLLECT|T|UG|PCO))*$/i, "").trim();
+  }
+
+  function exportFiberPlan(state) {
+    const rows = buildRows(state, { collectionOnly: true });
+    return {
+      format: "pole-calculator-fiber-plan",
+      version: 1,
+      project: text(state?.settings?.projectProfile || "INTEC"),
+      job: text(state?.jobName || state?.importedFileName),
+      generatedAt: new Date().toISOString(),
+      rows: rows.map(row => {
+        const pole = poleRecord(state, row.poleId);
+        const span = state?.spans?.[row.spanId];
+        const neighborPoleId = span
+          ? (span.fromPole === row.poleId ? span.toPole : span.fromPole)
+          : "";
+        return {
+          poleNumber: poleNumber(row.poleId),
+          poleId: row.poleId,
+          structureId: structureIdForPole(row.poleId, pole),
+          installType: row.installType,
+          messengerSize: row.installType === "NEW" ? row.messengerSize : "",
+          fiberType: row.fiberType,
+          direction: row.spanDirection || row.direction,
+          neighborPoleId,
+          externalTo: row.externalTo,
+          spanId: row.spanId,
+          sourceRow: row.sourceRow || ""
+        };
+      })
+    };
+  }
+
   function isFiberRowAssigned(row) {
     return isFiberType(row?.fiberType)
       && Boolean(text(row?.poleId))
@@ -330,7 +647,9 @@
               ? [{ direction, span: nearest.span, matchIndex: 0 }]
               : [{ direction, span: null, matchIndex: 0 }];
           })
-          : [{ direction: "", span: spans.length === 1 ? spans[0] : null, matchIndex: 0 }];
+          : spans.length
+            ? spans.map((span, matchIndex) => ({ direction: directionAtPole(span, poleId), span, matchIndex }))
+            : [{ direction: "", span: null, matchIndex: 0 }];
 
         slots.forEach(slot => {
           const baseSpanId = text(slot.span?.spanId);
@@ -396,7 +715,8 @@
         id: text(assignment.id),
         poleId,
         sourceKey: "manual",
-        sourceLabel: externalTo ? `External destination ${externalTo}` : "Manual assignment",
+        sourceLabel: text(assignment.sourceLabel)
+          || (externalTo ? `External destination ${externalTo}` : "Manual assignment"),
         componentIndex: Number.MAX_SAFE_INTEGER,
         sourceInstallType: "",
         messengerSize: poleMessengerSize(state, poleId),
@@ -418,7 +738,42 @@
         manual: true
       });
     });
-    return rows.sort((left, right) => {
+    const uniqueRows = [];
+    const seen = new Set();
+    rows.forEach(row => {
+      const key = [
+        canonicalPoleId(row.poleId),
+        text(row.spanId),
+        text(row.externalTo).toUpperCase(),
+        text(row.spanDirection || row.direction).toUpperCase(),
+        text(row.fiberType).toUpperCase()
+      ].join("|");
+      if (seen.has(key)) return;
+      seen.add(key);
+      uniqueRows.push(row);
+    });
+    const conflictGroups = new Map();
+    uniqueRows.forEach(row => {
+      const key = [
+        canonicalPoleId(row.poleId),
+        text(row.spanId),
+        text(row.externalTo).toUpperCase(),
+        text(row.spanDirection || row.direction).toUpperCase()
+      ].join("|");
+      const fibers = conflictGroups.get(key) || new Set();
+      fibers.add(text(row.fiberType).toUpperCase());
+      conflictGroups.set(key, fibers);
+    });
+    uniqueRows.forEach(row => {
+      const key = [
+        canonicalPoleId(row.poleId),
+        text(row.spanId),
+        text(row.externalTo).toUpperCase(),
+        text(row.spanDirection || row.direction).toUpperCase()
+      ].join("|");
+      row.conflict = (conflictGroups.get(key)?.size || 0) > 1;
+    });
+    return uniqueRows.sort((left, right) => {
       const leftSpanIndex = Number(state?.spans?.[left.spanId]?.spanIndex);
       const rightSpanIndex = Number(state?.spans?.[right.spanId]?.spanIndex);
       const spanOrder = Number.isFinite(leftSpanIndex) && Number.isFinite(rightSpanIndex)
@@ -501,8 +856,12 @@
       const routeInstallType = requestedInstallType === "OVERLASH" && fiberType === MESSENGER_ONLY
         ? "NEW"
         : requestedInstallType;
-      if (!messengerSize) {
-        toast?.("Select a messenger size first.", "warning");
+      if (!routeInstallType) {
+        toast?.("Select New or Overlash first.", "warning");
+        return;
+      }
+      if (routeInstallType === "NEW" && !isNewMessengerAllowed(messengerSize)) {
+        toast?.("New fiber requires a 6M or 6.6M messenger.", "warning");
         return;
       }
       const assignments = Array.isArray(state.fiberAssignments) ? [...state.fiberAssignments] : [];
@@ -513,7 +872,7 @@
         const spans = assignablePhysicalSpans(state, poleId);
         const connectedSpans = connectedPhysicalSpans(state, poleId);
         const pole = poleRecord(state, poleId);
-        if (pole && messengerSize && poleMessengerSize(state, poleId) !== messengerSize) {
+        if (pole && routeInstallType === "NEW" && messengerSize && poleMessengerSize(state, poleId) !== messengerSize) {
           poleMessengerUpdates.push({ pole, messengerSize });
         }
         const slots = spans.length ? spans : connectedSpans.length ? [] : [null];
@@ -534,9 +893,7 @@
               fiberType,
               spanId,
               mstPorts: fiberType === "MST" ? text(existing.mstPorts || state.settings?.fiberPlanDefaults?.mstPorts) : "",
-              installType: Object.prototype.hasOwnProperty.call(existing, "installType")
-                ? existing.installType
-                : (pendingRow.installType || routeInstallType)
+              installType: routeInstallType
             };
             if (currentIndex >= 0) assignments[currentIndex] = next;
             else assignments.push(next);
@@ -720,6 +1077,30 @@
       toast?.("MST port count applied. You can still edit individual rows.", "success");
     }
 
+    async function importPlanFile(file) {
+      if (!file) return;
+      try {
+        const rawText = await file.text();
+        const plan = normalizeFiberPlan(JSON.parse(rawText));
+        recordUndoSnapshot();
+        const report = applyFiberPlan(S.getState(), plan);
+        if (report.changed) {
+          markDirty();
+          render();
+        }
+        const skipped = report.skipped.length;
+        const details = [
+          report.duplicates ? `${report.duplicates} duplicate${report.duplicates === 1 ? "" : "s"}` : "",
+          skipped ? `${skipped} skipped` : "",
+          report.warnings.length ? `${report.warnings.length} warning${report.warnings.length === 1 ? "" : "s"}` : ""
+        ].filter(Boolean);
+        toast?.(`Fiber plan: ${report.imported} route${report.imported === 1 ? "" : "s"} imported${details.length ? ` · ${details.join(" · ")}` : ""}.`, skipped ? "warning" : "success");
+      } catch (error) {
+        console.error(error);
+        toast?.(`Fiber plan could not be imported: ${error.message}`, "error");
+      }
+    }
+
     container.addEventListener("input", event => {
       stageGlobalDiameter(event.target);
     });
@@ -868,11 +1249,10 @@
         return `<label class="fiber-default-field"><span>${escapeHtml(type === "MST" ? "MST Diameter" : `${type} Size`)}</span><input class="input" type="number" min="0" step="0.001" data-fiber-default="${escapeHtml(field)}" value="${escapeHtml(value)}" /></label>`;
       }).join("");
       const messengerDiameterInputs = usedMessengerTypes.map(messengerSize => {
-        const legacy = messengerSize === "6.6M" ? settings.attachmentMessengerSize : "";
         const field = `messengerDiameter:${messengerSize}`;
         const diameter = Object.prototype.hasOwnProperty.call(draft.diameters, field)
           ? draft.diameters[field]
-          : (settings.fiberPlanDefaults?.messengerDiameters?.[messengerSize] || legacy || "");
+          : messengerDiameterFor(messengerSize, settings);
         return `<label class="fiber-default-field"><span>${escapeHtml(messengerSize)} Messenger Diameter</span><input class="input" type="number" min="0" step="0.001" data-fiber-default="messengerDiameter:${escapeHtml(messengerSize)}" value="${escapeHtml(diameter)}" /></label>`;
       }).join("");
       const poleAssignmentCounts = new Map();
@@ -896,8 +1276,8 @@
           const summary = [messengerSize, count ? `${count} fiber assignment${count === 1 ? "" : "s"}` : "No fiber assigned"].filter(Boolean).join(" · ");
           return `<button class="fiber-pole-option${selectedPoleIds.has(poleId) ? " selected" : ""}${blocked ? " disabled" : ""}" type="button" data-fiber-pole-option="${escapeHtml(poleId)}" aria-pressed="${selectedPoleIds.has(poleId) ? "true" : "false"}" ${blocked ? "disabled title=\"Fully UG/PCO pole; aerial fiber cannot be assigned\"" : ""}><strong>${escapeHtml(poleId)}</strong><small>${blocked ? "UG/PCO · not assignable" : summary}</small></button>`;
         }).join("")}</div>
-        <div class="fiber-group-add-controls"><label class="fiber-default-field"><span>Messenger</span><select class="input" data-fiber-group-messenger><option value="">Select messenger</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${draft.messengerSize === size ? "selected" : ""}>${size}</option>`).join("")}</select></label><label class="fiber-default-field"><span>Fiber</span><select class="input" data-fiber-group-type>${rowTypes.map(type => `<option value="${escapeHtml(type)}" ${draft.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></label><button class="btn btn-primary" type="button" data-fiber-action="add-selected-poles" ${selectedAvailable.length ? "" : "disabled"}>Add to Selected Poles</button></div>
-        <div class="fiber-global-install-controls"><label class="fiber-default-field"><span>Install type for all routes</span><select class="input" data-fiber-global-install><option value="">Select install type</option><option value="NEW" ${draft.globalInstallType === "NEW" ? "selected" : ""}>New</option><option value="OVERLASH" ${draft.globalInstallType === "OVERLASH" ? "selected" : ""}>Overlash</option></select></label><button class="btn btn-secondary" type="button" data-fiber-action="apply-global-install" ${draft.globalInstallType ? "" : "disabled"}>Apply to All Routes</button><span>Route-level install choices can still be changed individually.</span></div>
+        <div class="fiber-group-add-controls"><label class="fiber-default-field"><span>Install type</span><select class="input" data-fiber-global-install><option value="">Select install type</option><option value="NEW" ${draft.globalInstallType === "NEW" ? "selected" : ""}>New</option><option value="OVERLASH" ${draft.globalInstallType === "OVERLASH" ? "selected" : ""}>Overlash</option></select></label><label class="fiber-default-field"><span>Messenger (New only)</span><select class="input" data-fiber-group-messenger><option value="">Select messenger for New</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${draft.messengerSize === size ? "selected" : ""}>${size} (${MESSENGER_DIAMETERS[size]}")</option>`).join("")}</select></label><label class="fiber-default-field"><span>Fiber</span><select class="input" data-fiber-group-type>${rowTypes.map(type => `<option value="${escapeHtml(type)}" ${draft.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></label><button class="btn btn-primary" type="button" data-fiber-action="add-selected-poles" ${selectedAvailable.length ? "" : "disabled"}>Add to Selected Poles</button></div>
+        <div class="fiber-global-install-controls"><button class="btn btn-secondary" type="button" data-fiber-action="apply-global-install" ${draft.globalInstallType ? "" : "disabled"}>Apply to All Routes</button><span>${draft.globalInstallType ? `Current choice: ${draft.globalInstallType === "NEW" ? "New" : "Overlash"}. ` : ""}Overlash adds fiber only; New requires a 6M or 6.6M messenger.</span></div>
       </div>` : `<div class="detail-placeholder">Import or load a job to list its poles.</div>`;
       const rowsPerPole = new Map();
       rows.forEach(row => rowsPerPole.set(row.poleId, (rowsPerPole.get(row.poleId) || 0) + 1));
@@ -920,9 +1300,13 @@
             : "";
           const spanOptions = row.spans.map(span => `<option value="${escapeHtml(span.spanId)}" ${row.spanId === span.spanId ? "selected" : ""}>${escapeHtml(spanLabel(state, row.poleId, span))}</option>`).join("");
           const messengerOnly = row.fiberType === MESSENGER_ONLY;
-          const needsAttention = !row.messengerSize || (!row.spanId && !row.externalTo) || !row.installType || (messengerOnly && row.installType !== "NEW") || !row.diameter || (mst && !row.mstPorts);
-          const status = !row.messengerSize
-            ? "Select messenger"
+          const needsMessenger = requiresNewMessenger(row);
+          const invalidNewMessenger = needsMessenger && !isNewMessengerAllowed(row.messengerSize);
+          const needsAttention = row.conflict || invalidNewMessenger || (!row.spanId && !row.externalTo) || !row.installType || (messengerOnly && row.installType !== "NEW") || !row.diameter || (mst && !row.mstPorts);
+          const status = row.conflict
+            ? "Review: different fibers on the same direction"
+            : invalidNewMessenger
+            ? "New requires 6M or 6.6M messenger"
             : !row.spanId && !row.externalTo
             ? "Select span"
             : row.externalTo && !row.spanDirection
@@ -934,7 +1318,7 @@
               : !row.installType
                 ? (messengerOnly ? "Select New" : "Select install type")
                 : !row.diameter
-                  ? (messengerOnly ? "Set Messenger Size" : "Set global diameter")
+                  ? "Set global diameter"
                   : (mst && !row.mstPorts)
                     ? "Select port count"
                     : "Ready";
@@ -963,9 +1347,11 @@
           ${hasMst ? `<button class="btn btn-primary fiber-apply-all-btn" type="button" data-fiber-action="apply-all">Apply MST ports to rows</button>` : ""}
           ${types.length || usedMessengerTypes.length ? `<button class="btn btn-secondary fiber-apply-diameters-btn" type="button" data-fiber-action="apply-global-diameters" ${Object.keys(draft.diameters).length ? "" : "disabled"}>Apply Global Diameters</button>` : ""}
         </div></section>
-        <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Only Collection poles appear here. Each real span at a selected pole receives its own direction-specific fiber route.</span></div>${poleSelection}${table}</section>
+        <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Only job poles appear here. Each real span at a selected pole receives its own direction-specific fiber route.</span></div>${poleSelection}${table}</section>
       </div>`;
       const exportAction = container.querySelector?.(".fiber-plan-export-action");
+      if (exportAction && els.importFiberPlanBtn) exportAction.append(els.importFiberPlanBtn);
+      if (exportAction && els.exportFiberPlanBtn) exportAction.append(els.exportFiberPlanBtn);
       if (exportAction && els.exportProposedJsonBtn) exportAction.append(els.exportProposedJsonBtn);
       if (exportAction && els.exportAutoMRBtn) exportAction.append(els.exportAutoMRBtn);
       if (els.exportAutoMRBtn) {
@@ -1008,7 +1394,7 @@
       }
     }
 
-    return { render, buildRows };
+    return { render, buildRows, exportPlan: () => exportFiberPlan(S.getState()), importPlanFile };
   }
 
   global.FiberTabRenderer = {
@@ -1016,7 +1402,13 @@
     collectionJobPoleIds: selectablePoleIds,
     collectFiberTypes,
     create,
+    applyFiberPlan,
+    exportFiberPlan,
     isFiberRowAssigned,
+    isNewMessengerAllowed,
+    messengerDiameterFor,
+    messengerDiameters: MESSENGER_DIAMETERS,
+    normalizeFiberPlan,
     parseFiberComponent,
     splitFiberComponents
   };

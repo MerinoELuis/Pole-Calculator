@@ -722,11 +722,20 @@ assert.equal(
   18 * 12,
   "Overlash must reuse the matching existing cable midspan without adding comm spacing"
 );
+const defaultProposedOwner = S.getState().settings.proposedOwner;
+S.updateSetting("proposedOwner", "Existing Cable");
 assert.equal(
   C.evaluateSpanSideFlagging(overlashSide).status,
   "OK",
-  "Overlash at the existing cable HOA must not be flagged for Top Comm or same-HOA spacing"
+  "Overlash at the matching owner's existing cable HOA must not be flagged for Top Comm or same-HOA spacing"
 );
+S.updateSetting("proposedOwner", "Other Owner");
+assert.equal(
+  C.evaluateSpanSideFlagging(overlashSide).status,
+  "PROBLEM",
+  "Overlash at another owner's existing cable HOA must be flagged"
+);
+S.updateSetting("proposedOwner", defaultProposedOwner);
 S.updateSetting("position", "TOP_COMM");
 S.upsertSpan({ ...overlashSpan, midspanMaxCommHeight: "18'2\"" });
 S.getState().makeReadyReferences.push({

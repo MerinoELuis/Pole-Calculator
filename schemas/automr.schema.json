@@ -48,7 +48,7 @@
       "properties": {
         "messenger": {
           "type": "object",
-          "propertyNames": { "enum": ["6.6M", "6M", "10M"] },
+          "propertyNames": { "enum": ["6.6M", "6M", "10M", "12.5M", "20M", "25M"] },
           "additionalProperties": { "$ref": "#/$defs/positiveDiameter" }
         },
         "fiber": {
@@ -84,7 +84,7 @@
       "required": ["id", "messengerSize", "attachmentSize", "installType", "assignments"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "messengerSize": { "enum": ["6.6M", "6M", "10M"] },
+        "messengerSize": { "enum": ["", "6.6M", "6M", "10M", "12.5M", "20M", "25M"] },
         "attachmentSize": { "type": "string", "minLength": 1 },
         "installType": { "enum": ["NEW", "OVERLASH"] },
         "assignments": {

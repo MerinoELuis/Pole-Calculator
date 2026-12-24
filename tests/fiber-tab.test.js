@@ -415,6 +415,7 @@ assert.match(groupUi.container.innerHTML, /2 selected/,
   "Shift-click selects a contiguous pole range for group assignment");
 groupUi.changeFiberType("48CT Fiber");
 groupUi.changeMessengerSize("6M");
+groupUi.changeGlobalInstallType("NEW");
 groupUi.clickAction("add-selected-poles");
 assert.deepEqual(
   Array.from(groupUiState.fiberAssignments, row => [row.poleId, row.fiberType, row.spanId]),
@@ -428,6 +429,7 @@ assert.equal(groupUi.snapshots.length, 1, "group assignment is captured as one u
 groupUi.clickAction("select-no-poles");
 groupUi.clickPole("P10");
 groupUi.changeFiberType("72CT Fiber");
+groupUi.changeGlobalInstallType("NEW");
 groupUi.clickAction("add-selected-poles");
 assert.equal(groupUiState.fiberAssignments[2].poleId, "P10",
   "a pole without any imported fiber can be selected and assigned a new fiber row");
@@ -525,6 +527,7 @@ const multiSpanUi = createInteractiveFiberView(multiSpanPoleState);
 multiSpanUi.clickPole("P3");
 multiSpanUi.changeFiberType("144CT Fiber");
 multiSpanUi.changeMessengerSize("6.6M");
+multiSpanUi.changeGlobalInstallType("NEW");
 multiSpanUi.clickAction("add-selected-poles");
 assert.deepEqual(
   Array.from(FiberTabRenderer.buildRows(multiSpanPoleState).filter(row => row.poleId === "P3"), row => [row.spanId, row.spanDirection]),
@@ -539,13 +542,15 @@ const importedUndirectedState = {
   makeReadyReferences: [{ poleId: "P3", attachmentSizeRaw: "6.6M 144CT Fiber", attachmentType: "New" }],
   fiberAssignments: []
 };
-assert.equal(FiberTabRenderer.buildRows(importedUndirectedState).length, 1);
-assert.equal(FiberTabRenderer.buildRows(importedUndirectedState)[0].spanId, "",
-  "an imported attachment with no direction remains unresolved until the operator applies it to actual spans");
+assert.equal(FiberTabRenderer.buildRows(importedUndirectedState).length, 2);
+assert.deepEqual(Array.from(FiberTabRenderer.buildRows(importedUndirectedState), row => [row.spanId, row.spanDirection]),
+  [["p2p3", "W"], ["p3p4", "E"]],
+  "an imported attachment with no direction uses each real connected span direction automatically");
 const importedUndirectedUi = createInteractiveFiberView(importedUndirectedState);
 importedUndirectedUi.clickPole("P3");
 importedUndirectedUi.changeFiberType("144CT Fiber");
 importedUndirectedUi.changeMessengerSize("6.6M");
+importedUndirectedUi.changeGlobalInstallType("NEW");
 importedUndirectedUi.clickAction("add-selected-poles");
 assert.deepEqual(
   Array.from(FiberTabRenderer.buildRows(importedUndirectedState).filter(row => row.poleId === "P3"), row => [row.spanId, row.spanDirection]),
@@ -573,5 +578,77 @@ assert.match(externalUi.container.innerHTML, /10M 24CT Fiber \(E\)/,
   "a previously saved outside-Collection destination remains in the MR attachment preview");
 assert.doesNotMatch(externalUi.container.innerHTML, /For a destination outside Collection|data-fiber-action="add-external-route"/,
   "the separate external-destination group-add panel is removed from the UI");
+
+assert.equal(FiberTabRenderer.isNewMessengerAllowed("6M"), true);
+assert.equal(FiberTabRenderer.isNewMessengerAllowed("6.6M"), true);
+assert.equal(FiberTabRenderer.isNewMessengerAllowed("10M"), false,
+  "New fiber is limited to 6M and 6.6M messenger sizes");
+assert.equal(FiberTabRenderer.messengerDiameterFor("6M"), "0.242");
+assert.equal(FiberTabRenderer.messengerDiameterFor("6.6M"), "0.25");
+assert.equal(FiberTabRenderer.messengerDiameterFor("25M"), "0.519");
+
+const overlashNoMessengerState = {
+  settings: { fiberSizes: { "24CT Fiber": "0.44" }, fiberPlanDefaults: {} },
+  poles: { P1: {}, P2: {} },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }],
+  spans: { p1p2: { spanId: "p1p2", fromPole: "P1", toPole: "P2", type: "Fore Span", bearingDegrees: 90 } },
+  makeReadyReferences: [],
+  fiberAssignments: []
+};
+const overlashNoMessengerUi = createInteractiveFiberView(overlashNoMessengerState);
+overlashNoMessengerUi.clickPole("P1");
+overlashNoMessengerUi.changeFiberType("24CT Fiber");
+overlashNoMessengerUi.changeGlobalInstallType("OVERLASH");
+overlashNoMessengerUi.clickAction("add-selected-poles");
+assert.equal(overlashNoMessengerState.fiberAssignments.length, 1,
+  "Overlash adds the fiber route without requiring a new messenger");
+assert.equal(overlashNoMessengerState.fiberAssignments[0].installType, "OVERLASH");
+assert.equal(overlashNoMessengerState.poles.P1.metadata, undefined,
+  "Overlash does not write a new messenger to the pole");
+assert.equal(FiberTabRenderer.buildRows(overlashNoMessengerState)[0].messengerSize, "",
+  "a manual Overlash route remains messenger-free when the pole has no existing messenger");
+
+const duplicateAndConflictState = {
+  ...overlashNoMessengerState,
+  fiberAssignments: [
+    { id: "duplicate-1", manual: true, poleId: "P1", spanId: "p1p2", fiberType: "24CT Fiber", installType: "OVERLASH" },
+    { id: "duplicate-2", manual: true, poleId: "P1", spanId: "p1p2", fiberType: "24CT Fiber", installType: "OVERLASH" },
+    { id: "conflict-1", manual: true, poleId: "P1", spanId: "p1p2", fiberType: "48CT Fiber", installType: "OVERLASH" }
+  ]
+};
+const dedupedRows = FiberTabRenderer.buildRows(duplicateAndConflictState);
+assert.equal(dedupedRows.length, 2, "identical fiber routes are not duplicated");
+assert.equal(dedupedRows.every(row => row.conflict === true), true,
+  "different fibers on the same direction are marked for review");
+
+const fiberPlanImportState = JSON.parse(JSON.stringify(baseState));
+fiberPlanImportState.makeReadyReferences = [];
+fiberPlanImportState.fiberAssignments = [];
+fiberPlanImportState.poles = { P1: { poleId: "P1" }, P2: { poleId: "P2" }, P3: { poleId: "P3" } };
+const fiberPlanReport = FiberTabRenderer.applyFiberPlan(fiberPlanImportState, {
+  format: "pole-calculator-fiber-plan",
+  version: 1,
+  rows: [
+    { poleNumber: "1", installType: "New", messengerSize: "6.6M", fiberType: "144CT", direction: "N", neighborPoleId: "P2", sourceRow: 4 },
+    { poleId: "P1", installType: "Overlash", fiberType: "72CT Fiber", direction: "E", neighborPoleId: "P3", sourceRow: 5 },
+    { poleId: "P2", installType: "Overlash", fiberType: "24CT Fiber", externalTo: "PXX", direction: "W", sourceRow: 6 },
+    { poleId: "P1", installType: "New", messengerSize: "6.6M", fiberType: "144CT Fiber", direction: "N", neighborPoleId: "P2", sourceRow: 7 },
+    { poleNumber: "99", installType: "Overlash", fiberType: "24CT Fiber", direction: "N", sourceRow: 8 }
+  ]
+});
+assert.equal(fiberPlanReport.imported, 3, "the Fiber Assignment plan imports valid physical and external routes");
+assert.equal(fiberPlanReport.duplicates, 1, "the Fiber Assignment plan skips an identical route");
+assert.equal(fiberPlanReport.skipped.length, 1, "the Fiber Assignment plan reports an unresolved pole");
+assert.equal(fiberPlanImportState.poles.P1.metadata.fiberAssignment.messengerSize, "6.6M",
+  "New Fiber Assignment plan rows store the selected messenger per pole");
+assert.equal(fiberPlanImportState.poles.P2.metadata, undefined,
+  "Overlash Fiber Assignment plan rows do not create a new messenger");
+assert.equal(fiberPlanImportState.fiberAssignments.find(row => row.externalTo === "PXX")?.direction, "W",
+  "external Fiber Assignment routes retain their explicit destination and direction");
+const exportedFiberPlan = FiberTabRenderer.exportFiberPlan(fiberPlanImportState);
+assert.equal(exportedFiberPlan.format, "pole-calculator-fiber-plan");
+assert.equal(exportedFiberPlan.version, 1);
+assert.ok(exportedFiberPlan.rows.some(row => row.poleNumber === "1" && row.fiberType === "144CT Fiber"),
+  "Fiber Assignment export keeps the pole number and normalized fiber type");
 
 console.log("fiber tab tests passed");

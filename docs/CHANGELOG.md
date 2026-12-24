@@ -2,6 +2,8 @@
 
 ## Unreleased — Attachment Type
 
+Overlash no longer displays or calculates End Drop. Pole clearance recognizes the matching owner's existing attachment on the same physical span even if the remote cable needs review; unrelated attachments still require clearance.
+
 Separate Position from New/Overlash settings, resolve existing cables per physical span and generate independent attachment instructions. Legacy Overlash settings migrate on load.
 
 Curated starting point; use Git for the complete history. One entry per user-visible change with profile, impact, compatibility and verification. No job data.
@@ -12,7 +14,8 @@ Curated starting point; use Git for the complete history. One entry per user-vis
 
 ## Unreleased — INTEC Fiber Assignment
 
-- The tab between Pole Type Check and PLA Existing is named `Fiber Assignment`; its existing proposal action is named `Export PLA Proposed`. The list is limited to Excel Collection poles, natural-sorted, and omits Unknown endpoints. Group assignment creates one route per actual span at each selected pole. Added eligible-pole Invert Selection, a bulk New/Overlash action, and an Apply Global Diameters button so diameter edits are committed explicitly. Removed the group-add panel for outside-Collection routes while preserving saved PXX assignments. Messenger size is per pole. `Export MR` AutoMR v3 includes direction-aware fiber attachment text, global diameter maps, and the generated MR text for every Collection pole, without changing AutoProposed. The external Make Ready plugin must support v3.
+- The tab between Pole Type Check and PLA Existing is named `Fiber Assignment`; its existing proposal action is named `Export PLA Proposed`. The list is limited to loaded job poles, natural-sorted, and omits Unknown endpoints. Group assignment creates one route per actual span at each selected pole, fills missing directions from the modeled spans, deduplicates identical routes, and marks same-direction fiber conflicts for review. New fiber requires a `6M` or `6.6M` messenger; Overlash adds fiber only and does not create a new messenger. The messenger catalog now includes `6M`, `6.6M`, `10M`, `12.5M`, `20M`, and `25M` with catalog-backed diameters. `Export MR` AutoMR v3 supports Overlash-only poles without a new messenger and includes direction-aware fiber attachment text, global diameter maps, and generated MR text, without changing AutoProposed. The external Make Ready plugin must support v3.
+- Added compact `Import Fiber Plan` and `Export Fiber Plan` actions using the versioned `pole-calculator-fiber-plan` JSON contract. Imported rows resolve job poles and modeled spans, support explicit external destinations, retain backspan assignments, skip invalid or contradictory rows, and avoid duplicate routes. Fiber Assignment controls now use natural-width actions instead of stretched desktop buttons.
 
 ## 1.8.290 — INTEC Excel Review
 
