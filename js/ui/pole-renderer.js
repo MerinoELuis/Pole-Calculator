@@ -924,7 +924,8 @@
           && (String(settings.metronetWI || "").toUpperCase() === "CSU"
             || String(settings.proposedOwner || "").toUpperCase() === "MNT");
         const showServiceDrop = settings.showServiceDrop !== false;
-        const showTransferToNewPole = !isCsuMetronet;
+        const showTransferToNewPole = !isCsuMetronet
+          && String(settings.projectProfile || "").toUpperCase() !== "UNITIL";
         const showResagServiceDrop = settings.showResagServiceDrop !== false;
         const showPof = String(settings.projectProfile || "INTEC").toUpperCase() === "INTEC";
         const pairingWarnings = global.Calculations.getCommPairingWarnings(poleId);

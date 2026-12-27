@@ -1118,22 +1118,38 @@
 
     if (global.ProjectProfiles) {
       const owners = wireRows.map(row => String(pick(row, ["Owner", "owner"])).trim()).filter(Boolean);
-      S().applyProjectProfile(global.ProjectProfiles.detectProfile({ fileName, owners }));
+      S().applyProjectProfile(global.ProjectProfiles.detectProfile({
+        fileName,
+        owners,
+        poleReferences: [
+          ...anchorRows.map(row => String(pick(row, ["Owner"], { contains: false })).trim()),
+          ...collectionRows.map(row => String(pick(row, ["Id", "Pole ID"], { contains: false })).trim())
+        ].filter(Boolean)
+      }));
     }
 
     // The bundled XLSX reader exposes numeric Excel cells as numbers, so a
     // formatted value such as 001 arrives as 1. MidAm/ComEd/CSU pole IDs and
     // sequences are three-digit identifiers; restore that padding before any
     // indexes, links, review snapshots, or state entities are built.
-    [collectionRows, spanRows, wireRows, equipmentRows, anchorRows, anchorGuyRows, makeReadyRows]
-      .forEach(rows => normalizeNumericProjectIdentifiers(rows));
+    // Unitil Ids are free text without a fixed width, so they stay as written.
+    const isUnitil = String(S().getState().settings?.projectProfile || "").toUpperCase() === "UNITIL";
+    if (isUnitil) {
+      global.UnitilProject.separateRepeatedPoleIds({
+        collectionRows,
+        linkedSheets: [spanRows, wireRows, equipmentRows, anchorRows, anchorGuyRows, makeReadyRows]
+      }, pick);
+    } else {
+      [collectionRows, spanRows, wireRows, equipmentRows, anchorRows, anchorGuyRows, makeReadyRows]
+        .forEach(rows => normalizeNumericProjectIdentifiers(rows));
+    }
 
     state.excelReviewSource = {
       collection: sheetSnapshot(collectionSheet, collectionRows),
       spans: sheetSnapshot(spanSheet, spanRows),
       spanWires: sheetSnapshot(wireSheet, wireRows),
       equipment: sheetSnapshot(equipmentSheet, equipmentRows),
-      anchors: sheetSnapshot(anchorSheet),
+      anchors: sheetSnapshot(anchorSheet, isUnitil ? anchorRows : undefined),
       anchorGuys: sheetSnapshot(anchorGuySheet, anchorGuyRows),
       makeReady: sheetSnapshot(makeReadySheet, makeReadyRows),
       commTransfers: sheetSnapshot(commTransfersSheet)

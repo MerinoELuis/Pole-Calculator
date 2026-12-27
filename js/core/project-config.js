@@ -27,7 +27,8 @@
   const PROFILES = {
     ...global.IntecProject.profiles,
     ...global.MetronetProject.profiles,
-    ...global.OlssonProject.profiles
+    ...global.OlssonProject.profiles,
+    ...global.UnitilProject.profiles
   };
 
   function normalizeProfileId(value) {
@@ -60,7 +61,7 @@
     };
   }
 
-  function detectProfile({ fileName = "", owners = [] } = {}) {
+  function detectProfile({ fileName = "", owners = [], poleReferences = [] } = {}) {
     const text = [fileName, ...owners].join(" ").toLowerCase();
     if (/\bcsu\b|colorado\s*springs|\bcocs\d*/.test(text)) return "CSU";
     // OPPD ownership identifies the Olsson work instruction. This prevents
@@ -68,6 +69,10 @@
     if (/olsson|\boppd\b/.test(text)) return "OLSSON_OPPD";
     if (/\bcomed\b|acsr\s*1\/0\s*awg\s*6\/1\s*raven|metronet[\s\S]{0,80}utility\s*>\s*power|utility\s*>\s*power[\s\S]{0,80}metronet/.test(text)) return "COMED";
     if (/metronet|proposed\s*mnt|\bmnt\b|utility\s*>\s*midam|\bmidam\b/.test(text)) return "METRONET";
+    // Checked last so it never changes the detection of another project. An
+    // early Unitil export has no wires: only its Anchor owners or pole Ids
+    // name the utility.
+    if (/\bunitil\b/i.test([text, ...poleReferences].join(" "))) return "UNITIL";
     return "INTEC";
   }
 

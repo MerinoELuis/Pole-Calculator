@@ -4,23 +4,28 @@
   function create(context = {}) {
     const { S, H, isMidAmProfile, isComedProfile, isCsuProfile, isPrimaryPowerRow } = context;
 
+    const isUnitilProfile = () =>
+      String(S().getState().settings?.projectProfile || "").toUpperCase() === "UNITIL";
+
     function validEquipmentActionHeightInches(equipment) {
       if (!equipment?.actionActive) return null;
       const target = H().parseHeight(equipment.actionHeight || "");
       if (target === null) return null;
       const category = String(equipment.category || equipment.type || "").toUpperCase();
       if (category.includes("RISER")) {
+        // Unitil does not allow Power Risers to be raised.
+        if (isUnitilProfile()) return null;
         const source = H().parseHeight(equipment.attachmentHeight || "");
         if (source === null || target <= source) return null;
       }
       return target;
     }
 
-    // INTEC and Metronet MidAm allow a Streetlight to be raised independently
+    // INTEC, Unitil and Metronet MidAm allow a Streetlight to be raised independently
     // of grounding, but never by more than one foot from the imported HOA.
     function validStreetlightRaiseInches(equipment) {
       const project = String(S().getState().settings?.projectProfile || "").toUpperCase();
-      if ((!isMidAmProfile() && project !== "INTEC") || !equipment?.raiseActive) return null;
+      if ((!isMidAmProfile() && !["INTEC", "UNITIL"].includes(project)) || !equipment?.raiseActive) return null;
       const source = H().parseHeight(equipment.attachmentHeight || "");
       const target = H().parseHeight(equipment.raiseHeight || "");
       if (source === null || target === null || target <= source || target > source + 12) return null;
@@ -84,10 +89,23 @@
             ? H().parseHeight(settings.streetlightDripLoopCommClearance || "12\"")
           : isCsuProfile()
             ? H().parseHeight(settings.streetlightDripLoopCommClearance || "24\"")
+          : isUnitilProfile()
+            ? H().parseHeight(settings.streetlightDripLoopCommClearance || "12\"")
           : genericClearance;
         if (bracket !== null && bracketClearance !== null) specialCeilings.push(bracket - bracketClearance);
         if (dripLoop !== null && dripLoopClearance !== null) specialCeilings.push(dripLoop - dripLoopClearance);
         if (specialCeilings.length) return Math.min(...specialCeilings);
+      }
+
+      if (category.includes("TRANSFORMER") && isUnitilProfile()) {
+        // The drip loop, the bottom bolt and the canister bottom each have
+        // their own clearance; the lowest resulting ceiling governs.
+        const clearance = H().parseHeight(settings.transformerCommClearance || "40\"");
+        const bottomClearance = H().parseHeight(settings.transformerBottomCommClearance || "30\"");
+        const ceilings = [[attachment, clearance], [dripLoop, clearance], [bottom, bottomClearance]]
+          .filter(([height, required]) => height !== null && required !== null)
+          .map(([height, required]) => height - required);
+        return ceilings.length ? Math.min(...ceilings) : null;
       }
 
       if (category.includes("TRANSFORMER")) {

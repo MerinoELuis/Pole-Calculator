@@ -6,15 +6,15 @@ Start with the active `projectProfile`, work instruction (WI), proposed owner an
 
 ## Scope matrix
 
-| Behavior | [INTEC](projects/INTEC.md) | [MetroNet](projects/METRONET.md) | [Olsson OPPD](projects/OLSSON_OPPD.md) | Existing evidence under tests/ |
-|---|---|---|---|---|
-| Require Drivable Access in Mid Span | Yes | No | No | excel-review.test.js |
-| Fiber Assignment / PLA Existing tabs | Yes | No | No | fiber-tab.test.js, autoexisting-export.test.js |
-| AutoMR Collection Make Ready plus per-pole fiber/install export | Yes | No | No | auto-mr-export.test.js |
-| AutoProposed export eligibility by profile | Yes | No | Yes, separate Overlash exception | ui-proposed-export-gating.test.js, compact-autoproposed.test.js |
-| Re-sag Service Drop MR | Conditional | Suppressed for MetroNet | Conditional | mr-logic.test.js |
-| APS anchor replacement MR | Power violation only, not UG All or PCO | Scope unconfirmed | Scope unconfirmed | [Open question](KNOWN_ISSUES.md) |
-| Birthmark with valid Tip | OK | OK | OK | birthmark-pole-class.test.js |
+| Behavior | [INTEC](projects/INTEC.md) | [MetroNet](projects/METRONET.md) | [Olsson OPPD](projects/OLSSON_OPPD.md) | [Unitil](projects/UNITIL.md) | Existing evidence under tests/ |
+|---|---|---|---|---|---|
+| Require Drivable Access in Mid Span | Yes | No | No | No | excel-review.test.js |
+| Fiber Assignment / PLA Existing tabs | Yes | No | No | No | fiber-tab.test.js, autoexisting-export.test.js |
+| AutoMR Collection Make Ready plus per-pole fiber/install export | Yes | No | No | No | auto-mr-export.test.js |
+| AutoProposed export eligibility by profile | Yes | No | Yes, separate Overlash exception | No | ui-proposed-export-gating.test.js, compact-autoproposed.test.js |
+| Re-sag Service Drop MR | Conditional | Suppressed for MetroNet | Conditional | No | mr-logic.test.js |
+| APS anchor replacement MR | Power violation only, not UG All or PCO | Scope unconfirmed | Scope unconfirmed | No | [Open question](KNOWN_ISSUES.md) |
+| Birthmark with valid Tip | OK | OK | OK | OK | birthmark-pole-class.test.js |
 
 Profile eligibility is not sufficient for export. Inspect the actual job and payload validator. For exports use [AutoExisting](integrations/AutoExisting.md), [AutoProposed](integrations/AutoProposed.md), [AutoMR](integrations/AutoMR.md) or [Midspans](integrations/Midspans.md).
 

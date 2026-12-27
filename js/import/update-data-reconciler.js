@@ -931,7 +931,8 @@
               ...(oldMetadata.plaExisting || {})
             }
           } : {}),
-          ...(anchors ? { anchors } : {})
+          ...(anchors ? { anchors } : {}),
+          ...(oldMetadata.unitilNotes ? { unitilNotes: oldMetadata.unitilNotes } : {})
         }
       };
     });

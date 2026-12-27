@@ -37,6 +37,13 @@
             ["streetlightGroundedBracketCommClearance", "Streetlight bracket-comm (Grounding)", settings.streetlightGroundedBracketCommClearance || "12\""]
           );
         }
+        if (selectedProfile === "UNITIL") {
+          streetlightClearanceRows.push(
+            ["streetlightBracketCommClearance", "Streetlight bracket-comm", settings.streetlightBracketCommClearance || "40\""],
+            ["streetlightGroundedBracketCommClearance", "Streetlight bracket-comm (Grounding)", settings.streetlightGroundedBracketCommClearance || "4\""],
+            ["streetlightDripLoopCommClearance", "Streetlight drip loop-comm", settings.streetlightDripLoopCommClearance || "12\""]
+          );
+        }
         if ((selectedProfile === "METRONET" && String(settings.proposedOwner || "MidAm").toUpperCase() === "MIDAM")
           || (selectedProfile === "METRONET" && isComedWI)) {
           streetlightClearanceRows.push(

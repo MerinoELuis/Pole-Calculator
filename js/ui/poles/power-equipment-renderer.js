@@ -97,15 +97,19 @@
         <thead><tr><th>Equipment</th><th>Owner</th><th>Attachment Height</th><th>Bottom Height</th><th>Drip Loop Height</th><th>Orientation</th><th>Action</th><th>New HOA</th><th>Max Comm Height</th><th>Actions</th></tr></thead>
         <tbody>${rows.map((row, index) => {
           const category = String(row.category || "").toUpperCase();
-          const needsHeight = category === "TRANSFORMER" || category === "RISER";
           const settings = S.getState().settings || {};
+          // Unitil Power Risers can be secured but never raised.
+          const needsHeight = category === "TRANSFORMER"
+            || (category === "RISER" && String(settings.projectProfile || "").toUpperCase() !== "UNITIL");
           const requiredMidAmGround = category === "STREETLIGHT"
             && String(settings.projectProfile || "").toUpperCase() === "METRONET"
             && String(settings.proposedOwner || "MidAm").toUpperCase() === "MIDAM";
           const isIntecStreetlight = category === "STREETLIGHT"
             && String(settings.projectProfile || "INTEC").toUpperCase() === "INTEC";
           const isMidAmStreetlight = requiredMidAmGround;
-          const isRaiseableStreetlight = isIntecStreetlight || isMidAmStreetlight;
+          const isUnitil = String(settings.projectProfile || "").toUpperCase() === "UNITIL";
+          const isRaiseableStreetlight = isIntecStreetlight || isMidAmStreetlight
+            || (isUnitil && category === "STREETLIGHT");
           const isRiser = category === "RISER";
           const isTransformer = category === "TRANSFORMER";
           const actionControls = isRaiseableStreetlight
@@ -121,10 +125,10 @@
               </div>`
             : isRiser
               ? `<div class="equipment-action-stack">
-                  <label class="equipment-action-control">
+                  ${isUnitil ? "" : `<label class="equipment-action-control">
                     <input type="checkbox" data-scope="equipment" data-pole="${escapeHtml(poleId)}" data-equipment-index="${index}" data-field="actionActive" ${row.actionActive ? "checked" : ""}>
                     <span>Raise</span>
-                  </label>
+                  </label>`}
                   <label class="equipment-action-control">
                     <input type="checkbox" data-scope="equipment" data-pole="${escapeHtml(poleId)}" data-equipment-index="${index}" data-field="secureActive" ${row.secureActive ? "checked" : ""}>
                     <span>Secure</span>

@@ -26,6 +26,8 @@ Uncovered drip-loop      = Drip Loop Height - 12"
 Max Height on Pole       = minimum available ceiling
 ```
 
+Unitil evaluates every transformer and streetlight height with its own clearance; see [Unitil](projects/UNITIL.md).
+
 MidAm comms and Proposed must also remain at least `3"` from imported MidAm utility guy attachment heights.
 
 The highest and lowest effective comm heights use per-span `Other HOA` when present; otherwise they use `HOA Change`, then `Existing HOA`. An `Other HOA` value is the direct target height for that communication and drives midspan movement, clearance, and MR text. Each pole has one Comm Moves toggle: when off, stored HOA Change values remain visible but calculations use the imported Existing HOA values; an explicit `Other HOA` remains an override. Entering a change turns the toggle on; clearing the last change turns it off. In INTEC, Self-Supporting Fiber is eligible for the manually activated `POF` control (normally after Re-sag). A marked POF stays visible but does not define Top Comm or Low Comm for Proposed placement.

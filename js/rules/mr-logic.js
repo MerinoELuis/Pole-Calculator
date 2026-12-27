@@ -39,6 +39,7 @@
   }
 
   function generateAnchorGroundlineViolationMR(pole) {
+    if (isUnitilMR()) return "";
     if (["UG", "PCO"].includes(poleResolutionOf(pole))) return "";
     return hasAnchorGroundlineViolation(pole)
       ? "APS replacing the anchor due to it being set improperly."
@@ -158,6 +159,12 @@
     // an Olsson Service Drop fall back to the Relocate template.
     if (String(settings.projectProfile || "").toUpperCase() === "OLSSON_OPPD") return true;
     return String(settings.mrTemplate || "").toUpperCase() === "OLSSON_OPPD";
+  }
+
+  // Unitil shares the INTEC flow (it is neither MetroNet nor Olsson), so every
+  // place where its wording or its allowed work differs checks this first.
+  function isUnitilMR() {
+    return String(S().getState().settings?.projectProfile || "").toUpperCase() === "UNITIL";
   }
 
   function isIntecMR() {
@@ -343,6 +350,8 @@
   }
 
   function commGroupTransferContext(spanComm) {
+    // Unitil has no Transfer instruction.
+    if (isUnitilMR()) return { enabled: false, downGuy: false };
     const rows = commRowsInSamePoleGroup(spanComm);
     return {
       enabled: rows.some(row => row.transferToNewPole),
@@ -364,6 +373,7 @@
     // the profiles that have a dedicated drop template. Olsson OPPD uses the
     // same raise/lower wording as every other normal communication owner.
     if (spanComm.serviceDrop && settings.showServiceDrop !== false && !isOlssonMR()) {
+      if (isUnitilMR()) return `Relocate comm drop at HOA ${existing} to HOA ${changed}.`;
       return `Relocate ${owner} drop at HOA ${existing} to HOA ${changed}.`;
     }
     const verb = action === "Lower" ? "lower" : "raise";
@@ -458,6 +468,7 @@
       if (detectRiser(spanSide) && pole?.riserActive !== false) items.push(`Pl new riser${dir}.`.replace("  ", " "));
       return items.join("\n");
     }
+    if (isUnitilMR()) return items.join("\n");
     // Slack is selected by the Proposed-table checkbox, not inferred from
     // free-form notes. Excel Review accepts that model-owned instruction.
     if (detectAnchor(spanSide)) items.push(`PL NEW ANC${dir}.`.replace("  ", " "));
@@ -526,6 +537,7 @@
   }
 
   function generateOverlashMRForPole(poleId) {
+    if (isUnitilMR()) return [];
     const heights = S().getSpanSidesForPole(poleId)
       .filter(side => global.Calculations?.resolveAttachment?.(side)?.type === "OVERLASH")
       .map(side => H().parseHeight(side.proposedHOA || ""))
@@ -535,7 +547,8 @@
   }
 
   function generateAttachMRForPole(poleId) {
-    if (isMetronetMR()) return "";
+    // The new attachment is a form field in Unitil, not a Make Ready note.
+    if (isMetronetMR() || isUnitilMR()) return "";
     const heights = S().getSpanSidesForPole(poleId)
       .filter(side => global.Calculations?.resolveAttachment
         ? global.Calculations.resolveAttachment(side).type === "NEW"
@@ -629,6 +642,11 @@
     if (isMetronetMR()) {
       return [
         "Replace pole to 45ft Class 3 due to (failing clearances on pole / failing clearances at midspan / failing load capacity) & (keeping 1/2 span aerial / keeping 2 poles aerial)."
+      ];
+    }
+    if (isUnitilMR()) {
+      return [
+        "REPLACE POLE TO 45FT CLASS 3 DUE TO (FAILING CLEARANCES ON POLE / FAILING MIDSPAN (N/E/S/W) / FAILING EXISTING LOAD CAPACITY)."
       ];
     }
     return [
@@ -944,7 +962,7 @@
     if (proposed === null) return "";
     const riserDirection = resolvedRiserDirection(poleId, connection);
     const direction = riserDirection ? ` ${riserDirection}` : "";
-    return `Pl riser${direction} at HOA ${H().formatHeight(proposed - 12)}.`;
+    return `Pl ${isUnitilMR() ? "new " : ""}riser${direction} at HOA ${H().formatHeight(proposed - 12)}.`;
   }
 
   function metronetUGReplacementMR(pole) {
@@ -1075,6 +1093,8 @@
             ? "OPPD GROUND STREETLIGHT"
             : isMetronetMR()
               ? "MNT GROUND STREETLIGHT"
+              : isUnitilMR()
+                ? "GROUND STREETLIGHT."
               : "Install flex conduit to STLT circuit. bond STLT housing to pole GRND/NEUT.");
         }
         if (row.raiseActive) {
@@ -1083,6 +1103,8 @@
           if (source !== null && target !== null && target > source && target <= source + 12) {
             lines.push(isMidAmMR()
               ? `AT HOA ${H().formatHeight(source)} RAISE STREETLIGHT TO HOA ${H().formatHeight(target)} DUE TO CLEARANCE VIOLATIONS.`
+              : isUnitilMR()
+                ? `Raise streetlight at HOA ${H().formatHeight(source)} to ${H().formatHeight(target)}.`
               : `Raise streetlight from HOA ${H().formatHeight(source)} to ${H().formatHeight(target)}.`);
           }
         }
@@ -1100,7 +1122,7 @@
       if (category.includes("RISER")) {
         const source = H().parseHeight(row.attachmentHeight || "");
         const lines = [];
-        if (row.actionActive && source !== null && target !== null && target > source) {
+        if (!isUnitilMR() && row.actionActive && source !== null && target !== null && target > source) {
           const targetText = H().formatHeight(target);
           lines.push(isMetronetMR()
             ? `AT HOA ${H().formatHeight(source)} RAISE POWER RISER TO HOA ${targetText} DUE TO CLEARANCES.`
@@ -1109,7 +1131,7 @@
               : `Raise APS riser from HOA ${H().formatHeight(source)} to HOA ${targetText}.`);
         }
         if (row.secureActive && source !== null) {
-          const effectiveRiser = row.actionActive && target !== null && target > source ? target : source;
+          const effectiveRiser = !isUnitilMR() && row.actionActive && target !== null && target > source ? target : source;
           lines.push(`Secure riser drip loop to HOA ${H().formatHeight(effectiveRiser - 8)}.`);
         }
         return lines;
@@ -1128,7 +1150,7 @@
   function generatePoleInsetMR(pole) {
     if (!pole?.poleInsetActive || ["UG", "PCO"].includes(poleResolutionOf(pole))) return "";
     const settings = S().getState().settings || {};
-    if (["METRONET", "OLSSON_OPPD"].includes(String(settings.projectProfile || "").toUpperCase())) return "";
+    if (["METRONET", "OLSSON_OPPD", "UNITIL"].includes(String(settings.projectProfile || "").toUpperCase())) return "";
     const reason = String(pole.poleInsetReason || "").toUpperCase() === "FAILING_CLEARANCES"
       ? "failing clearances"
       : "overloaded";
@@ -1175,7 +1197,10 @@
       if (text) state.mr.push({ poleId, spanId: "", owner: "MR", text, imported: false });
       return state.mr.filter(item => item.poleId === poleId);
     }
-    buildConnectedUGInstructions(poleId).forEach(line => {
+    const connectedInstructions = isUnitilMR()
+      ? [generateRiserInstruction(poleId)].filter(Boolean)
+      : buildConnectedUGInstructions(poleId);
+    connectedInstructions.forEach(line => {
       // Riser work is always the final instruction crews read in the pole MR.
       // Keep the UG relation at the top, place ANC after power work, and defer
       // the separate riser line until the end.
@@ -1223,7 +1248,8 @@
       });
     });
     slackGroups.forEach(group => {
-      proposed.unshift(`${group.prefix} ${joinMRList(group.directions)}.`);
+      const directions = isUnitilMR() ? group.directions.join("/") : joinMRList(group.directions);
+      proposed.unshift(`${group.prefix} ${directions}.`);
     });
     // Every INTEC Ensure instruction identifies the affected span direction.
     // When several proposed spans exist, only directions whose own span has a
@@ -1273,6 +1299,11 @@
         : "";
       dropMoves.push(`Re-sag ${group.owner} comm drop${directionText}, ensure 15'6" at midspan.`);
     });
+    if (isUnitilMR() && global.UnitilNotes) {
+      dropMoves.push(...global.UnitilNotes.mrLines(pole, "DROPS"));
+      anc.push(...global.UnitilNotes.mrLines(pole, "ANCHORS"));
+      poleActionNotes.push(...global.UnitilNotes.mrLines(pole, "NOTES"));
+    }
     proposed.push(...generateOverlashMRForPole(poleId));
     const attach = generateAttachMRForPole(poleId);
     if (attach) proposed.unshift(attach);

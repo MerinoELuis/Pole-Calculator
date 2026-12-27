@@ -72,6 +72,7 @@
     root.querySelectorAll("[data-toggle-riser-secure]").forEach(btn => btn.addEventListener("click", () => toggleRiserSecure(btn.dataset.pole)));
     root.querySelectorAll("[data-toggle-comm-movements]").forEach(btn => btn.addEventListener("click", () => toggleCommMovements(btn.dataset.pole, btn)));
     root.querySelectorAll("[data-clear-comm-movements]").forEach(btn => btn.addEventListener("click", () => clearCommMovements(btn.dataset.pole)));
+    root.querySelectorAll("[data-copy-unitil-review]").forEach(btn => btn.addEventListener("click", () => copyUnitilReview(btn.dataset.pole)));
     root.querySelectorAll("[data-copy-mr]").forEach(btn => btn.addEventListener("click", () => copyMR(btn.dataset.pole)));
     root.querySelectorAll("[data-copy-existing-violations]").forEach(btn => btn.addEventListener("click", async () => {
       const violations = global.Calculations?.getMidamPreMoveViolations?.(btn.dataset.pole) || [];
@@ -213,7 +214,7 @@
 
   function toggleSecondaryDripLoop(poleId) {
     const pole = S.getPole(poleId);
-    if (!pole || String(S.getState().settings?.projectProfile || "").toUpperCase() !== "OLSSON_OPPD") return;
+    if (!pole || !["OLSSON_OPPD", "UNITIL"].includes(String(S.getState().settings?.projectProfile || "").toUpperCase())) return;
     recordUndoSnapshot();
     const active = !pole.secondaryDripLoopActive;
     S.upsertPole({ ...pole, secondaryDripLoopActive: active, secondaryDripLoopHoa: pole.secondaryDripLoopHoa || "" });
@@ -413,7 +414,7 @@
   function toggleANC(poleId) {
     const pole = S.getPole(poleId);
     const projectProfile = String(S.getState().settings?.projectProfile || "").toUpperCase();
-    if (!pole || !["METRONET", "INTEC"].includes(projectProfile) || poleResolutionOf(pole) !== "AERIAL") return;
+    if (!pole || !["METRONET", "INTEC", "UNITIL"].includes(projectProfile) || poleResolutionOf(pole) !== "AERIAL") return;
     recordUndoSnapshot();
     S.upsertPole({
       ...pole,
@@ -454,7 +455,7 @@
   function toggleOHG(poleId) {
     const pole = S.getPole(poleId);
     const projectProfile = String(S.getState().settings?.projectProfile || "").toUpperCase();
-    if (!pole || !["METRONET", "OLSSON_OPPD"].includes(projectProfile) || poleResolutionOf(pole) !== "AERIAL") return;
+    if (!pole || !["METRONET", "OLSSON_OPPD", "UNITIL"].includes(projectProfile) || poleResolutionOf(pole) !== "AERIAL") return;
     recordUndoSnapshot();
     S.upsertPole({
       ...pole,
@@ -572,6 +573,18 @@
     } catch (error) {
       console.error(error);
       toast("Could not copy Make Ready.", "error");
+    }
+  }
+
+  async function copyUnitilReview(poleId) {
+    const text = global.UnitilNotes?.reviewText(S.getPole(poleId)) || "";
+    if (!text) return toast("No Review Notes to copy.", "warning");
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Review Notes copied.", "success");
+    } catch (error) {
+      console.error(error);
+      toast("Could not copy Review Notes.", "error");
     }
   }
 

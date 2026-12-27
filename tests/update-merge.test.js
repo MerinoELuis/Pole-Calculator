@@ -98,7 +98,10 @@ imported.poles.P1.metadata.anchors = [{
   guys: [{ guyId: "G1", guyIndex: "1", size: "EHS 3/8 DG", owner: "UTILITY > APS", attachmentHeight: "20'", manualFields: [] }]
 }];
 
+previous.poles.P1.metadata.unitilNotes = { lowerCommDrops: { active: true } };
+
 const result = merge(previous, imported);
+assert.equal(result.poles.P1.metadata.unitilNotes.lowerCommDrops.active, true, "Update Data must preserve the Unitil notes");
 assert.equal(result.poles.P1.lowPower, "28'", "non-empty updated Low Power must become the new imported value");
 assert.equal(result.poles.P1.metadata.lowPowerBaseline, "28'", "new imported Low Power must become the equipment-action baseline");
 assert.equal(result.poles.P1.metadata.powerEquipment[0].actionActive, true, "Update Data must preserve the equipment action");

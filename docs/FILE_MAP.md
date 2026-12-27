@@ -14,6 +14,8 @@ This is the quick ownership map for code changes. Detailed behavior remains in t
 | `js/projects/intec/rules.js` | `IntecProject` | INTEC profile, proposed owners, clearance defaults and Back Span review. |
 | `js/projects/metronet/rules.js` | `MetronetProject` | MetroNet, CSU and ComEd profiles; MidAm and ComEd workbook checks. |
 | `js/projects/olsson-oppd/rules.js` | `OlssonProject` | OPPD defaults and wire checks. |
+| `js/projects/unitil/rules.js` | `UnitilProject` | Unitil defaults, repeated-Id separation on import and Id review. |
+| `js/projects/unitil/notes.js` | `UnitilNotes` | Unitil-only Make Ready and Review Notes: definitions, text and Pole Actions fields. |
 | `js/core/project-config.js` | `ProjectProfiles` | Common clearance baseline, profile registry, workbook detection and switching. |
 | `js/core/store.js` | `AppStore` | Normalized application state, mutations and graph accessors. |
 | `js/core/store-records.js` | `StoreRecords` | Constructors and compatibility aliases exposed via AppStore. |

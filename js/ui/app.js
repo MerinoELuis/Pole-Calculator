@@ -671,6 +671,13 @@
       return;
     }
 
+    if (scope === "unitilNote") {
+      global.UnitilNotes?.update(el.dataset.pole, el.dataset.note, field, value);
+      renderAffectedPoles([el.dataset.pole], el, restoreFocus);
+      markDirty();
+      return;
+    }
+
     if (scope === "spanSide") {
       if (field === "proposedHOA") {
         const side = S.getSpanSide(el.dataset.span, el.dataset.pole);

@@ -11,6 +11,9 @@
       const isIntec = projectProfile === "INTEC";
       const isMetronet = projectProfile === "METRONET";
       const isOlsson = projectProfile === "OLSSON_OPPD";
+      const isUnitil = projectProfile === "UNITIL";
+      // Unitil uses the same ANC fields and wording as INTEC.
+      const usesIntecAnc = isIntec || isUnitil;
       const connectedSpans = S.getConnectedSpans?.(poleId) || [];
       const allUGSpanOptions = (isIntec || isMetronet)
         ? (global.MRLogic.getUGSpanOptions?.(poleId) || [])
@@ -43,13 +46,13 @@
         ? global.MRLogic.getEditablePCOTemplate(pole)
         : "";
       const makeReadyText = S.getState().mr.find(item => item.poleId === poleId)?.text || "";
-      const riserAvailable = (isIntec || isMetronet || isOlsson) && Boolean(global.MRLogic.isRiserAvailable?.(poleId));
+      const riserAvailable = (isIntec || isMetronet || isOlsson || isUnitil) && Boolean(global.MRLogic.isRiserAvailable?.(poleId));
       const riserEnabled = riserAvailable && Boolean(global.MRLogic.isRiserEnabled?.(poleId));
       // Pole Inset and UG/PCO are mutually exclusive actions.  Use the
       // effective state here as a guard as well as in the toggle handlers so
       // stale/imported state cannot leave the Pole Inset controls visible after
       // the pole is moved to UG or PCO.
-      const poleInsetEnabled = !isMetronet && !isOlsson
+      const poleInsetEnabled = !isMetronet && !isOlsson && !isUnitil
         && resolution === "AERIAL"
         && Boolean(pole?.poleInsetActive);
       const poleInsetReason = String(pole?.poleInsetReason || "FAILING_CLEARANCES").toUpperCase() === "OVERLOADED"
@@ -58,7 +61,7 @@
       const poleInsetDetails = poleInsetEnabled
         ? (global.Calculations.getPoleInsetDetails?.(poleId) || {})
         : {};
-      const showRiserDirection = (isIntec || isMetronet || isOlsson) && (riserEnabled || /\bPl riser\b/i.test(makeReadyText));
+      const showRiserDirection = (isIntec || isMetronet || isOlsson || isUnitil) && (riserEnabled || /\bPl riser\b/i.test(makeReadyText));
       const riserDirection = String(
         global.MRLogic.getResolvedRiserDirection?.(poleId)
           || pole?.ugRiserDirection
@@ -69,8 +72,8 @@
       const directionOptions = compassDirections
         .map(direction => `<option value="${direction}" ${direction === riserDirection ? "selected" : ""}>${direction || "Select direction"}</option>`)
         .join("");
-      const ancAvailable = (isIntec || isMetronet) && resolution === "AERIAL";
-      const ohgAvailable = (isMetronet || isOlsson) && resolution === "AERIAL";
+      const ancAvailable = (usesIntecAnc || isMetronet) && resolution === "AERIAL";
+      const ohgAvailable = (isMetronet || isOlsson || isUnitil) && resolution === "AERIAL";
       const ancEnabled = ancAvailable && Boolean(global.MRLogic.isANCEnabled?.(poleId));
       const ohgEnabled = ohgAvailable && Boolean(pole?.ohgActive);
       const ancDistance = global.MRLogic.getEffectiveANCDistance?.(poleId)
@@ -97,28 +100,28 @@
           .join("");
         const field = (label, fieldName, value, inputClass = "") => `<label class="pole-action-field"><span>${label}</span><input class="input ${inputClass}" data-scope="proposedANC" data-pole="${escapeHtml(poleId)}" data-proposed-anc-index="${index}" data-field="${fieldName}" value="${escapeHtml(value || "")}"></label>`;
         const controls = `${index === additionalANCs.length - 1 ? `<button class="mini-btn proposed-anc-icon-btn" type="button" data-add-proposed-anc data-pole="${escapeHtml(poleId)}" title="Add another ANC" aria-label="Add another ANC">+</button>` : ""}<button class="mini-btn proposed-anc-icon-btn proposed-anc-remove-btn" type="button" data-remove-proposed-anc data-pole="${escapeHtml(poleId)}" data-proposed-anc-index="${index}" title="Remove ANC ${index + 2}" aria-label="Remove ANC ${index + 2}">−</button>`;
-        const dgField = `<label class="pole-action-field"><span>DG HOA</span><div class="proposed-anc-dg-row"><input class="input height-input" data-scope="proposedANC" data-pole="${escapeHtml(poleId)}" data-proposed-anc-index="${index}" data-field="dgHoa" value="${escapeHtml(anchor?.dgHoa || "")}">${isIntec ? "" : `<div class="proposed-anc-row-controls">${controls}</div>`}</div></label>`;
+        const dgField = `<label class="pole-action-field"><span>DG HOA</span><div class="proposed-anc-dg-row"><input class="input height-input" data-scope="proposedANC" data-pole="${escapeHtml(poleId)}" data-proposed-anc-index="${index}" data-field="dgHoa" value="${escapeHtml(anchor?.dgHoa || "")}">${usesIntecAnc ? "" : `<div class="proposed-anc-row-controls">${controls}</div>`}</div></label>`;
         return `<div class="proposed-anc-entry additional-proposed-anc" aria-label="Additional ANC ${index + 2}">
           <div class="proposed-anc-title">Additional ANC ${index + 2}</div>
           <div class="pole-action-fields action-detail-grid">
-            ${isIntec ? "" : field("ANC Size", "ancSize", anchor?.ancSize || '8"')}
+            ${usesIntecAnc ? "" : field("ANC Size", "ancSize", anchor?.ancSize || '8"')}
             ${field("ANC Distance", "ancDistance", anchor?.ancDistance, "height-input")}
             <label class="pole-action-field"><span>ANC Direction</span><select class="input" data-scope="proposedANC" data-pole="${escapeHtml(poleId)}" data-proposed-anc-index="${index}" data-field="ancDirection">${directionOptions}</select></label>
             ${dgField}
-            ${isIntec ? `<div class="proposed-anc-row-controls">${controls}</div>` : ""}
+            ${usesIntecAnc ? `<div class="proposed-anc-row-controls">${controls}</div>` : ""}
           </div>
         </div>`;
       };
       return `<div class="pole-action-buttons">
-        <button class="mini-btn ${resolution === "UG" || hasSpanLevelUG ? "active-action" : ""}" type="button" data-toggle-ug data-pole="${escapeHtml(poleId)}">UG</button>
+        ${!isUnitil || resolution === "UG" ? `<button class="mini-btn ${resolution === "UG" || hasSpanLevelUG ? "active-action" : ""}" type="button" data-toggle-ug data-pole="${escapeHtml(poleId)}">UG</button>` : ""}
         <button class="mini-btn ${resolution === "PCO" ? "active-action" : ""}" type="button" data-toggle-pco data-pole="${escapeHtml(poleId)}">PCO</button>
-        ${!isMetronet && !isOlsson ? `<button class="mini-btn ${poleInsetEnabled ? "active-action" : ""}" type="button" data-toggle-pole-inset data-pole="${escapeHtml(poleId)}" ${resolution !== "AERIAL" ? "disabled" : ""} title="${resolution !== "AERIAL" ? "Pole Inset is disabled while this pole is UG or PCO" : "Add or remove the Pole Inset Make Ready"}">Pole Inset</button>` : ""}
+        ${!isMetronet && !isOlsson && !isUnitil ? `<button class="mini-btn ${poleInsetEnabled ? "active-action" : ""}" type="button" data-toggle-pole-inset data-pole="${escapeHtml(poleId)}" ${resolution !== "AERIAL" ? "disabled" : ""} title="${resolution !== "AERIAL" ? "Pole Inset is disabled while this pole is UG or PCO" : "Add or remove the Pole Inset Make Ready"}">Pole Inset</button>` : ""}
         ${isOlsson ? `<button class="mini-btn ${pole?.redTagActive ? "active-action" : ""}" type="button" data-toggle-red-tag data-pole="${escapeHtml(poleId)}" title="Add or remove the Olsson OPPD Red Tag Make Ready">Red Tag</button>` : ""}
         <button class="mini-btn ${riserEnabled ? "active-action" : ""}" type="button" data-toggle-riser data-pole="${escapeHtml(poleId)}" ${riserAvailable ? "" : "disabled"} title="${riserAvailable ? "Add or remove the pole Riser Make Ready" : "Riser is disabled while this pole is UG or PCO"}">Riser</button>
         ${isOlsson ? `<button class="mini-btn ${pole?.lessThan12CommClearanceActive ? "active-action" : ""}" type="button" data-toggle-less-than-12-comm data-pole="${escapeHtml(poleId)}" title="Add or remove LESS THAN 12&quot; COMM CLEARANCE REQUESTED.">&lt;12&quot; Comm</button>` : ""}
-        ${isOlsson ? `<button class="mini-btn ${secondaryDripLoopActive ? "active-action" : ""}" type="button" data-toggle-secondary-drip-loop data-pole="${escapeHtml(poleId)}" title="Add or remove the secondary drip-loop Make Ready">Secure Secondary Drip Loop</button>` : ""}
-        ${(isIntec || isMetronet) ? `<button class="mini-btn ${ancEnabled ? "active-action" : ""}" type="button" data-toggle-anc data-pole="${escapeHtml(poleId)}" ${ancAvailable ? "" : "disabled"} title="${ancAvailable ? `Add or remove the ${isMetronet ? "MidAm" : "INTEC"} ANC Make Ready` : "ANC is disabled while this pole is UG or PCO"}">ANC</button>` : ""}
-        ${(isMetronet || isOlsson) ? `<button class="mini-btn ${ohgEnabled ? "active-action" : ""}" type="button" data-toggle-ohg data-pole="${escapeHtml(poleId)}" ${ohgAvailable ? "" : "disabled"} title="${ohgAvailable ? `Add or remove the ${isOlsson ? "Olsson OPPD" : "MidAm"} OHG Make Ready` : "OHG is disabled while this pole is UG or PCO"}">OHG</button>` : ""}
+        ${isOlsson || isUnitil ? `<button class="mini-btn ${secondaryDripLoopActive ? "active-action" : ""}" type="button" data-toggle-secondary-drip-loop data-pole="${escapeHtml(poleId)}" title="Add or remove the secondary drip-loop Make Ready">Secure Secondary Drip Loop</button>` : ""}
+        ${(usesIntecAnc || isMetronet) ? `<button class="mini-btn ${ancEnabled ? "active-action" : ""}" type="button" data-toggle-anc data-pole="${escapeHtml(poleId)}" ${ancAvailable ? "" : "disabled"} title="${ancAvailable ? `Add or remove the ${isMetronet ? "MidAm" : isUnitil ? "Unitil" : "INTEC"} ANC Make Ready` : "ANC is disabled while this pole is UG or PCO"}">ANC</button>` : ""}
+        ${(isMetronet || isOlsson || isUnitil) ? `<button class="mini-btn ${ohgEnabled ? "active-action" : ""}" type="button" data-toggle-ohg data-pole="${escapeHtml(poleId)}" ${ohgAvailable ? "" : "disabled"} title="${ohgAvailable ? `Add or remove the ${isOlsson ? "Olsson OPPD" : isUnitil ? "Unitil" : "MidAm"} OHG Make Ready` : "OHG is disabled while this pole is UG or PCO"}">OHG</button>` : ""}
       </div>
       ${poleInsetEnabled ? `<div class="pole-action-section pole-inset-section"><div class="pole-action-fields action-detail-grid pole-inset-controls">
         <label class="pole-action-field">
@@ -205,18 +208,18 @@
         <span>Riser Direction</span>
         <select class="input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="ugRiserDirection">${directionOptions}</select>
       </label></div>` : ""}
-      ${isOlsson && secondaryDripLoopActive ? `<div class="pole-action-section"><label class="pole-action-field">
+      ${(isOlsson || isUnitil) && secondaryDripLoopActive ? `<div class="pole-action-section"><label class="pole-action-field">
         <span>Secondary Drip Loop HOA</span>
         <input class="input height-input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="secondaryDripLoopHoa" value="${escapeHtml(pole?.secondaryDripLoopHoa || "")}" placeholder="25'8\"">
       </label></div>` : ""}
       ${ancEnabled ? `<div class="pole-action-section proposed-anc-section"><div class="proposed-anc-list">
         <div class="proposed-anc-entry primary-proposed-anc">
           <div class="pole-action-fields action-detail-grid">
-            ${isIntec ? "" : `<label class="pole-action-field"><span>ANC Size</span><input class="input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="ancSize" value="${escapeHtml(pole?.ancSize || "8\"")}"></label>`}
+            ${usesIntecAnc ? "" : `<label class="pole-action-field"><span>ANC Size</span><input class="input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="ancSize" value="${escapeHtml(pole?.ancSize || "8\"")}"></label>`}
             <label class="pole-action-field"><span>ANC Distance</span><input class="input height-input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="ancDistance" value="${escapeHtml(ancDistance)}" title="Defaults to one-third of Proposed, rounded up to the next whole foot; edit to override"></label>
             <label class="pole-action-field"><span>ANC Direction</span><select class="input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="ancDirection">${anchorDirectionOptions}</select></label>
-            <label class="pole-action-field"><span>DG HOA</span><div class="proposed-anc-dg-row"><input class="input height-input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="dgHoa" value="${escapeHtml(ancDGHOA)}" title="Defaults to Proposed when ANC is active; edit to override">${isIntec ? "" : `<div class="proposed-anc-row-controls"><button class="mini-btn proposed-anc-icon-btn" type="button" data-add-proposed-anc data-pole="${escapeHtml(poleId)}" title="Add another ANC" aria-label="Add another ANC">+</button></div>`}</div></label>
-            ${isIntec ? `<div class="proposed-anc-row-controls"><button class="mini-btn proposed-anc-icon-btn" type="button" data-add-proposed-anc data-pole="${escapeHtml(poleId)}" title="Add another ANC" aria-label="Add another ANC">+</button></div>` : ""}
+            <label class="pole-action-field"><span>DG HOA</span><div class="proposed-anc-dg-row"><input class="input height-input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="dgHoa" value="${escapeHtml(ancDGHOA)}" title="Defaults to Proposed when ANC is active; edit to override">${usesIntecAnc ? "" : `<div class="proposed-anc-row-controls"><button class="mini-btn proposed-anc-icon-btn" type="button" data-add-proposed-anc data-pole="${escapeHtml(poleId)}" title="Add another ANC" aria-label="Add another ANC">+</button></div>`}</div></label>
+            ${usesIntecAnc ? `<div class="proposed-anc-row-controls"><button class="mini-btn proposed-anc-icon-btn" type="button" data-add-proposed-anc data-pole="${escapeHtml(poleId)}" title="Add another ANC" aria-label="Add another ANC">+</button></div>` : ""}
           </div>
         </div>
         ${additionalANCs.map(renderAdditionalANC).join("")}
@@ -224,7 +227,8 @@
       ${ohgEnabled ? `<div class="pole-action-section"><div class="pole-action-fields action-detail-grid">
         <label class="pole-action-field"><span>OHG Direction</span><select class="input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="ohgDirection">${ohgDirectionOptions}</select></label>
         <label class="pole-action-field"><span>OHG HOA</span><input class="input height-input" data-scope="pole" data-pole="${escapeHtml(poleId)}" data-field="ohgHoa" value="${escapeHtml(pole?.ohgHoa || "")}"></label>
-      </div></div>` : ""}`;
+      </div></div>` : ""}
+      ${isUnitil && global.UnitilNotes ? global.UnitilNotes.render(pole, escapeHtml) : ""}`;
     }
 
     return {

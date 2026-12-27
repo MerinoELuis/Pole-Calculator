@@ -432,7 +432,10 @@
       ? normalizeOlssonSequence(entry.sequence)
       : (midAm || csu || comed) ? normalizeMidAmSequence(entry.sequence) : entry.sequence;
     const idSequence = (midAm || comed) ? midAmIdSequence(entry.poleId) : "";
-    if (!entry.sequence) {
+    const unitil = text(S().getState().settings?.projectProfile).toUpperCase() === "UNITIL";
+    if (!entry.sequence && unitil) {
+      addUnitilCollectionChecks(result, entry);
+    } else if (!entry.sequence) {
       add(result, {
         phase: "HOA", section: "Collection", code: "MISSING_SEQUENCE", status: "ERROR",
         title: "Sequence", message: "Sequence is empty.",
@@ -733,6 +736,8 @@
   function normalizedInsulator(value) {
     return normalizedText(value).replace(/\s+/g, " ").replace(/\.+$/g, "");
   }
+
+  const { addUnitilCollectionChecks } = global.UnitilProject.createReview({ S, text, add });
 
   const { addMidAmChecks, addComedChecks } = global.MetronetProject.createReview({
     S, normalizedText, I, MIDAM_COMM_INSULATORS, MIDAM_POWER_INSULATORS,

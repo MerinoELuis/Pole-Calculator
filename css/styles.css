@@ -2072,6 +2072,33 @@ html[data-theme="dark"] .ug-span-preview .pole-action-readout {
   gap: 8px;
 }
 
+.unitil-notes > strong {
+  display: block;
+  margin-top: 10px;
+}
+
+.unitil-note-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.unitil-note-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  font-weight: 700;
+}
+
+.unitil-note .muted {
+  margin: 6px 0 0;
+}
+
+.unitil-review-output {
+  margin: 8px 0;
+}
+
 .pole-action-section {
   margin-top: 8px;
   padding-top: 2px;

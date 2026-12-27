@@ -117,3 +117,7 @@ Keep the aerial fiber plan in `poles` unchanged and add a separate root `makeRea
 ## DEC-024 — AutoMR carries one Proposed height and Midspan per pole
 
 IKE Office stores one attachment per pole. When a pole has several proposed spans, Export MR uses the Fore Span as seen from that pole; the Back Span is already the previous pole's Fore Span. A value missing on the Fore Span comes from another aerial span. Values are optional integer inches, so the AutoMR version stays 3.
+
+## DEC-025 — Unitil shares the INTEC flow through explicit exceptions
+
+`isIntecMR()` means "neither MetroNet nor Olsson", so Unitil follows the INTEC flow. `isUnitilMR()` in js/rules/mr-logic.js guards each wording or action that differs; a new INTEC-only instruction must check it. Notes with no equivalent in another project live in js/projects/unitil/notes.js and are saved in `pole.metadata.unitilNotes`. Repeated Ids are separated by Collection ID and not by row order, so Update Data finds the same pole.
