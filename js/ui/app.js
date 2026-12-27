@@ -581,6 +581,26 @@
       return;
     }
 
+    if (scope === "plaExistingSingleBolt") {
+      S.updateSetting("plaExistingSingleBoltInline", value === true);
+      plaExistingRenderer?.render();
+      markDirty();
+      return;
+    }
+
+    if (scope === "plaExistingInsulator") {
+      const changes = global.ExistingInsulators?.changesForChoice(S.getState(), el.dataset.group || "", String(value || ""), el.dataset.element || "") || {};
+      Object.entries(changes).forEach(([poleId, insulatorSides]) => {
+        const pole = S.getPole(poleId);
+        if (!pole) return;
+        const plaExisting = { ...(pole.metadata?.plaExisting || {}), insulatorSides };
+        S.upsertPole({ ...pole, metadata: { ...(pole.metadata || {}), plaExisting } });
+      });
+      plaExistingRenderer?.render();
+      markDirty();
+      return;
+    }
+
     if (scope === "plaExisting") {
       const pole = S.getPole(el.dataset.pole || "");
       if (!pole || !["yearInstalled", "windSpeedMph"].includes(field)) return;

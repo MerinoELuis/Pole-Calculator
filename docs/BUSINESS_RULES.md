@@ -69,6 +69,18 @@ Fiber Assignment lists the poles present in the loaded job, in natural numeric o
 - The 250D case is explicitly Grade C with 30 mph wind and 0.25-inch radial ice. Do not substitute the available Grade B preset.
 - The Medium/Light principal is global to the job; year and wind speed remain associated with each pole.
 
+### INTEC Existing Insulator Sides
+
+`PLA Existing` lists existing insulators by line, from the Excel `Span` and `Span.Wire` sheets. The operator checks the photos and chooses one physical side per line; AutoExisting converts it on each pole.
+
+- A line joins poles connected by a span that carries the same insulator type (and the same owner for Three Bolt) with directions within 30 degrees. Crossing lines on one pole stay separate.
+- Center pin: only for a normal crossarm with three conductors on Pin insulators. It moves 18 in toward the chosen side; outer pins and extensions stay.
+- Suspension and Spool: the chosen side becomes Street or Field for each rotation. Inline is available for taps.
+- Three Bolt: proposes the side already chosen for Suspension or Spool on the same stretch, marked `Same as power`. If those references disagree nothing is proposed. A choice on the line replaces it.
+- A pole decision wins over its line and is highlighted when it differs. Nothing is corrected automatically.
+- Single Bolt: one job-wide option, on by default, sets it to Inline facing its span.
+- Deadend and J-Hook are not listed or changed. A line without a side does not block the export.
+
 ## Existing Comm Midspan
 
 The baseline belongs to the current SpanComm row:

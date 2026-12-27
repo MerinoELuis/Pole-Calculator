@@ -25,10 +25,54 @@
       return `<ul class="pla-existing-load-list">${loadCases.map(loadCase => `<li>${caseLabel(loadCase)}</li>`).join("")}</ul>`;
     }
 
+    const openGroups = new Set();
+
+    function sideOptions(group, choice, emptyLabel) {
+      const options = [["", emptyLabel], ...group.sides.map(side => [String(side), global.ExistingInsulators.compassLabel(side)])];
+      if (group.layer !== "PIN") options.push(["INLINE", "Inline"]);
+      options.push(["KEEP", "Keep as is"]);
+      if (choice === "MIXED") options.unshift(["MIXED", "Mixed"]);
+      return options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${value === choice ? "selected" : ""} ${value === "MIXED" ? "disabled" : ""}>${escapeHtml(label)}</option>`).join("");
+    }
+
+    function axisLabel(group) {
+      const [first, second] = [group.axisDegrees, group.axisDegrees + 180].map(global.ExistingInsulators.compassLabel);
+      return ["S", "W", "SW", "SE"].includes(first) ? `${second}–${first} line` : `${first}–${second} line`;
+    }
+
+    function groupStatus(group) {
+      if (group.pending) return '<span class="badge">Not set</span>';
+      if (group.members.some(member => member.differs) || group.choice === "MIXED") return '<span class="badge warning">Poles differ</span>';
+      if (group.fromPower) return '<span class="badge changed">Same as power</span>';
+      return '<span class="badge changed">Ready</span>';
+    }
+
+    function renderInsulators(state, inspection) {
+      const singleBolt = `<label class="pla-existing-single-bolt"><input type="checkbox" data-scope="plaExistingSingleBolt" data-field="singleBoltInline" ${global.ExistingInsulators.singleBoltInline(state) ? "checked" : ""}><span>Set Single Bolt to Inline, facing its span</span></label>`;
+      const rows = inspection.groups.map(group => {
+        const title = `${group.label}${group.owner ? ` · ${group.owner}` : ""}`;
+        const members = group.members.map(member => `<label class="pla-existing-insulator-pole${member.differs ? " is-different" : ""}">
+            <span>${escapeHtml(member.poleId)}</span>
+            <select class="input" data-scope="plaExistingInsulator" data-field="side" data-group="${escapeHtml(group.id)}" data-element="${escapeHtml(member.id)}" aria-label="${escapeHtml(`${title} side at ${member.poleId}`)}">${sideOptions(group, member.manual ? member.choice : "", member.choice ? "Follow group" : "Not set")}</select>
+          </label>`).join("");
+        return `<tr>
+          <td><strong>${escapeHtml(group.label)}</strong><br><span class="muted">${group.owner ? `${escapeHtml(group.owner)} · ` : ""}${escapeHtml(axisLabel(group))}</span></td>
+          <td><details data-insulator-group="${escapeHtml(group.id)}" ${openGroups.has(group.id) ? "open" : ""}><summary>${escapeHtml(group.members.map(member => member.poleId.split("-")[0]).join(" · "))}</summary><div class="pla-existing-insulator-poles">${members}</div></details></td>
+          <td><select class="input" data-scope="plaExistingInsulator" data-field="side" data-group="${escapeHtml(group.id)}" aria-label="${escapeHtml(`${title} side for ${group.members.map(member => member.poleId).join(", ")}`)}">${sideOptions(group, group.choice, "Choose side")}</select></td>
+          <td>${groupStatus(group)}</td>
+        </tr>`;
+      }).join("");
+      const table = rows
+        ? `<div class="table-wrap pla-existing-table-wrap"><table class="pla-existing-insulator-table"><thead><tr><th>INSULATOR</th><th>POLES ON THE LINE</th><th>SIDE</th><th>STATUS</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : '<p class="pla-existing-empty">Import the Excel workbook again to list the insulators by line.</p>';
+      return `<section class="pla-existing-insulators" aria-label="Insulators"><div class="pla-existing-insulators-header"><div><h3>Insulators</h3><p class="muted">Choose the side seen in the photos. AutoExisting sets Street, Field or 18 in on each pole. Lines without a side stay as they are.</p></div>${singleBolt}</div>${table}</section>`;
+    }
+
     function render() {
       const state = S.getState();
       const result = global.AutoExistingExport?.inspect(state) || { canExport: false, reason: "AutoExisting export is unavailable.", plans: [] };
       const supported = String(state.settings?.projectProfile || "").toUpperCase() === "INTEC";
+      const insulators = global.ExistingInsulators?.inspect(state) || { groups: [], pendingCount: 0 };
       const exportButton = els.exportAutoExistingBtn;
       if (exportButton) {
         exportButton.disabled = !supported || !result.canExport;
@@ -40,7 +84,8 @@
         const ready = result.plans.filter(plan => plan.status === "READY").length;
         const pendingYears = result.missingYearPoleIds.length;
         const pendingWind = result.missingWindPoleIds.length;
-        els.plaExistingSummary.innerHTML = `<span class="badge changed">${ready} ready</span>${pendingYears ? `<span class="badge warning">${pendingYears} need year</span>` : ""}${pendingWind ? `<span class="badge warning">${pendingWind} need wind speed</span>` : ""}`;
+        const pendingSides = supported ? insulators.pendingCount : 0;
+        els.plaExistingSummary.innerHTML = `<span class="badge changed">${ready} ready</span>${pendingYears ? `<span class="badge warning">${pendingYears} need year</span>` : ""}${pendingWind ? `<span class="badge warning">${pendingWind} need wind speed</span>` : ""}${pendingSides ? `<span class="badge">${pendingSides} insulator lines without side</span>` : ""}`;
       }
 
       if (!supported) {
@@ -83,7 +128,13 @@
             <td>${status}</td>
           </tr>`;
         }).join("")}</tbody>
-      </table></div></div>`;
+      </table></div>${global.ExistingInsulators ? renderInsulators(state, insulators) : ""}</div>`;
+      container.querySelectorAll?.("details[data-insulator-group]").forEach(details => {
+        details.addEventListener("toggle", () => {
+          if (details.open) openGroups.add(details.dataset.insulatorGroup);
+          else openGroups.delete(details.dataset.insulatorGroup);
+        });
+      });
       wireEditableEvents(container);
     }
 

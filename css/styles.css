@@ -891,6 +891,20 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 .pla-existing-wind-field { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; width: 100%; margin: 0; }
 .pla-existing-wind-field .input { display: block; width: 96px; min-width: 96px; margin: 0; text-align: center; }
 .pla-existing-wind-field > span { position: absolute; top: 50%; left: calc(50% + 54px); transform: translateY(-50%); white-space: nowrap; }
+.pla-existing-insulators { display: grid; gap: 12px; margin-top: 12px; }
+.pla-existing-insulators-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.pla-existing-insulators-header h3 { margin: 0 0 4px; }
+.pla-existing-insulators-header p { margin: 0; }
+.pla-existing-single-bolt { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
+.pla-existing-single-bolt input { width: auto; margin: 0; }
+.pla-existing-insulator-table { min-width: 760px; }
+.pla-existing-insulator-table td { vertical-align: top; }
+.pla-existing-insulator-table td:nth-child(3) { width: 170px; }
+.pla-existing-insulator-table td:last-child { width: 150px; text-align: center; }
+.pla-existing-insulator-table summary { cursor: pointer; }
+.pla-existing-insulator-poles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin-top: 10px; }
+.pla-existing-insulator-pole { display: grid; grid-template-columns: minmax(0, 1fr) 130px; align-items: center; gap: 8px; margin: 0; }
+.pla-existing-insulator-pole.is-different > span { color: var(--warning, #d97706); font-weight: 800; }
 .pla-existing-empty { color: var(--muted); font-size: .82rem; }
 .clearance-settings.compact .clearance-row {
   grid-template-columns: minmax(0, 1fr) minmax(72px, 96px);
