@@ -60,7 +60,6 @@ Cable matching lives in `js/domain/cable-matching.js` (CableMatching), including
 | `js/export/excel-export.js` | `ExcelExport` | Produce workbook downloads. |
 | `js/export/json-export.js` | `ProjectExport` | Produce regular project and diagnostic JSON. |
 | `js/export/compact-autoproposed.js` | `CompactAutoProposed` | Produce compact plugin data and apply UG/PCO export safety. |
-| `js/domain/existing-insulators.js` | `ExistingInsulators` | Group INTEC existing insulators by line and hold their physical side decisions. |
 | `js/export/autoexisting-export.js` | `AutoExistingExport` | Build separate INTEC per-pole/year NESC loading JSON. |
 | `js/export/auto-mr-export.js` | `AutoMRExport` | Build INTEC AutoMR v3 with generated MR text for all Collection poles, plus aerial messenger/fiber routes, direction-aware attachment text, global diameters, and New/Overlash; no separate HOA or length fields. |
 

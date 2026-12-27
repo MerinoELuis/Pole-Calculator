@@ -120,7 +120,6 @@
       midspanCommCommClearance: "4\"",
       projectProfile: "INTEC",
       plaExistingLoadingProfile: "MEDIUM",
-      plaExistingSingleBoltInline: true,
       metronetWI: "MIDAM",
       position: "TOP_COMM",
       attachmentType: "NEW",

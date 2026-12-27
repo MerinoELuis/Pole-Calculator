@@ -8,10 +8,6 @@ Separate Position from New/Overlash settings, resolve existing cables per physic
 
 Curated starting point; use Git for the complete history. One entry per user-visible change with profile, impact, compatibility and verification. No job data.
 
-## 1.8.313 — Existing insulator sides
-
-- INTEC `PLA Existing` lists center pins, Suspension, Spool and Three Bolt by line. Choose the physical side once per line, change single poles where needed, and export it in the same AutoExisting file as the loadings. Decisions are kept by Update Data. Requires the matching AutoExisting plugin; older plugins ignore the new fields. Other profiles are unchanged. Covered by tests/existing-insulators.test.js.
-
 ## 1.8.312 — Unitil profile
 
 - New Unitil project with its own clearances, Low Comm Proposed for i3 Broadband, MR App wording in uppercase, extra Make Ready notes and separate Review Notes in Pole Actions. A workbook with Unitil Anchor owners or Ids selects it automatically. Repeated Ids such as `NT` stay separate poles. INTEC, MetroNet and Olsson OPPD keep their calculations, notes and import rules. Auto Proposed and Export MR are not available for Unitil. Covered by tests/unitil-project.test.js.

@@ -121,7 +121,3 @@ IKE Office stores one attachment per pole. When a pole has several proposed span
 ## DEC-025 — Unitil shares the INTEC flow through explicit exceptions
 
 `isIntecMR()` means "neither MetroNet nor Olsson", so Unitil follows the INTEC flow. `isUnitilMR()` in js/rules/mr-logic.js guards each wording or action that differs; a new INTEC-only instruction must check it. Notes with no equivalent in another project live in js/projects/unitil/notes.js and are saved in `pole.metadata.unitilNotes`. Repeated Ids are separated by Collection ID and not by row order, so Update Data finds the same pole.
-
-## DEC-026 — Insulator sides travel with AutoExisting
-
-The operator chooses a physical side per line in `PLA Existing`; it is exported in the AutoExisting JSON and applied in the same plugin run as the loadings, not through a separate adjustments file. The calculator stores compass directions only, because Street, Field and the crossarm offset depend on each element's rotation in O-Calc. Crossarm merging, bracing and Face are outside this decision.

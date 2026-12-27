@@ -52,7 +52,6 @@ Important settings and defaults:
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `projectProfile` | `INTEC` | Active project behavior. |
-| `plaExistingSingleBoltInline` | `true` | INTEC job-wide option: AutoExisting sets existing Single Bolts to Inline, facing their span. |
 | `plaExistingLoadingProfile` | `MEDIUM` | INTEC job-wide principal loading selector; applies Medium or Light to every 2018+ Collection pole. |
 | `position` | `TOP_COMM` | Proposed is placed above or below the comm stack. Auto Calculate supports both values. |
 | `polePowerCommsClearance` | `40"` | Low Power to comm clearance on the pole. |
