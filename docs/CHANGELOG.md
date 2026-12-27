@@ -8,6 +8,10 @@ Separate Position from New/Overlash settings, resolve existing cables per physic
 
 Curated starting point; use Git for the complete history. One entry per user-visible change with profile, impact, compatibility and verification. No job data.
 
+## 1.8.313 — Strand without fiber in Export PLA Proposed
+
+- INTEC Export PLA Proposed includes strands without fiber that have their own size, such as 10M, with their height, `strand` and `sizes.strand`. A span without its own Proposed height uses the one on the same pole. PCO and UG poles, and strands toward outside poles, stay out and do not block the export. A job with such a strand requires the AutoProposed plugin that supports `strand`; older versions reject the file. Other jobs export as before. Covered by tests/compact-autoproposed.test.js.
+
 ## 1.8.312 — Unitil profile
 
 - New Unitil project with its own clearances, Low Comm Proposed for i3 Broadband, MR App wording in uppercase, extra Make Ready notes and separate Review Notes in Pole Actions. A workbook with Unitil Anchor owners or Ids selects it automatically. Repeated Ids such as `NT` stay separate poles. INTEC, MetroNet and Olsson OPPD keep their calculations, notes and import rules. Auto Proposed and Export MR are not available for Unitil. Covered by tests/unitil-project.test.js.
@@ -33,7 +37,7 @@ Curated starting point; use Git for the complete history. One entry per user-vis
 - Choose poles, with its add and Apply to All Routes controls, is hidden in Fiber Assignment for now. Routes come from Import Fiber Plan and can still be edited or removed in the table. No saved data changes.
 - The Pole Index is available in Fiber Assignment. There it lists every Collection pole, without status badges or filter, and goes to the pole's routes, or to its button in Choose poles when it has none, without leaving the tab.
 - The MR attachment text names `MST` without its port count, for example `24CT Fiber (N) / MST (S)`. The count is still required on each route and exported in the route assignments.
-- Strand without fiber: Import Fiber Plan accepts rows such as `10MM Strand`, and Fiber Assignment accepts `Messenger only` with any messenger size instead of asking for 6M or 6.6M. The size belongs to the route, so one pole can have 6.6M with fiber and a 10M strand, and the MR attachment names both. Export PLA Proposed leaves these strands out (geometry only); the row shows `Ready · MR only`, with the reason in its tooltip.
+- Strand without fiber: Import Fiber Plan accepts rows such as `10MM Strand`, and Fiber Assignment accepts `Messenger only` with any messenger size instead of asking for 6M or 6.6M. The size belongs to the route, so one pole can have 6.6M with fiber and a 10M strand, and the MR attachment names both. Since 1.8.313, Export PLA Proposed includes them.
 - Import Fiber Plan sets Attachment Type to New in Calculator on spans that the plan marks New and that have no type of their own. An Attachment Type chosen by the operator is never replaced. The New/Overlash notice now honors a choice made on either record of the same span. Those spans then follow the existing New rules for heights and Make Ready; a span without a Proposed height still needs one.
 - Direction can be edited on every Fiber Assignment route. The edit changes the MR attachment and Export MR, is saved with the job, and resets when another span is selected. Span bearings and Export PLA Proposed do not change.
 - PCO poles now keep and accept fiber in Fiber Assignment, Import Fiber Plan and Export MR, and so do their neighbors toward them. Only full-pole UG blocks fiber. The local entry of a PCO pole in Export PLA Proposed is unchanged.

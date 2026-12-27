@@ -121,3 +121,7 @@ IKE Office stores one attachment per pole. When a pole has several proposed span
 ## DEC-025 — Unitil shares the INTEC flow through explicit exceptions
 
 `isIntecMR()` means "neither MetroNet nor Olsson", so Unitil follows the INTEC flow. `isUnitilMR()` in js/rules/mr-logic.js guards each wording or action that differs; a new INTEC-only instruction must check it. Notes with no equivalent in another project live in js/projects/unitil/notes.js and are saved in `pole.metadata.unitilNotes`. Repeated Ids are separated by Collection ID and not by row order, so Update Data finds the same pole.
+
+## DEC-026 — A sized strand travels by name in AutoProposed
+
+`sizes.messenger` stays the single messenger for New fiber. A strand without fiber names its size in `span.strand` and its diameter in `sizes.strand`, because one diameter can belong to two sizes: 0.306 is both 10M and the CenturyLink 72 messenger in the plugin catalog.

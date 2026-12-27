@@ -574,9 +574,43 @@ sizedStrandState.fiberAssignments = [{
 const sizedStrandPayload = api.buildCompactPayload(sizedStrandState);
 const sizedStrandSpan = sizedStrandPayload.poles.find(pole => pole.id === "P30-505934").spans
   .find(span => span.to === "P32-719913");
-assert.equal("hoa" in sizedStrandSpan || "fiber" in sizedStrandSpan, false,
-  "a strand with its own size exports geometry only: the contract cannot carry it");
-assert.deepEqual(JSON.parse(JSON.stringify(api.validationErrors(sizedStrandPayload, sizedStrandState))), []);
+const strandErrors = (currentPayload, currentState) =>
+  JSON.parse(JSON.stringify(api.validationErrors(currentPayload, currentState)));
+assert.equal(sizedStrandSpan.hoa, 274);
+assert.equal(sizedStrandSpan.strand, "10M", "a strand with its own size names it on the span");
+assert.equal("fiber" in sizedStrandSpan, false);
+assert.equal(sizedStrandPayload.sizes.strand["10M"], 0.306);
+assert.equal(sizedStrandPayload.sizes.messenger, 0.242, "the job messenger for New fiber does not change");
+assert.equal("strand" in reverseMessengerPayload.sizes, false, "jobs without a sized strand keep their previous sizes");
+assert.deepEqual(strandErrors(sizedStrandPayload, sizedStrandState), []);
+
+const strandWithoutDiameter = structuredClone(sizedStrandPayload);
+strandWithoutDiameter.sizes.strand["10M"] = null;
+assert.ok(strandErrors(strandWithoutDiameter, sizedStrandState).includes("Missing 10M Strand Diameter"));
+
+const samePoleStrandState = structuredClone(sizedStrandState);
+samePoleStrandState.spanSides["JkdVskftjn__P30-505934"].proposedHOA = "";
+samePoleStrandState.spans.p30Other = {
+  spanId: "p30Other", fromPole: "P30-505934", toPole: "P40", type: "Fore Span",
+  direction: "E", bearingDegrees: 90, lengthDisplay: "90'"
+};
+samePoleStrandState.spanSides.p30Other = { spanId: "p30Other", poleId: "P30-505934", proposedHOA: "19'2\"" };
+const samePoleStrand = api.buildCompactPayload(samePoleStrandState).poles
+  .find(pole => pole.id === "P30-505934").spans.find(span => span.to === "P32-719913");
+assert.equal(samePoleStrand.hoa, 230, "a strand without its own height uses the one proposed on the same pole, like New fiber");
+
+const pcoStrandState = structuredClone(sizedStrandState);
+pcoStrandState.poles["P30-505934"].pcoActive = true;
+const pcoStrandPayload = api.buildCompactPayload(pcoStrandState);
+const pcoStrandSpan = pcoStrandPayload.poles.find(pole => pole.id === "P30-505934").spans
+  .find(span => span.to === "P32-719913");
+assert.equal("hoa" in pcoStrandSpan || "strand" in pcoStrandSpan, false, "a PCO pole keeps its strand span as geometry only");
+assert.deepEqual(strandErrors(pcoStrandPayload, pcoStrandState), [], "the strand of a PCO pole does not block the export");
+
+const externalStrandState = structuredClone(sizedStrandState);
+Object.assign(externalStrandState.fiberAssignments[0], { spanId: "", externalTo: "P99", direction: "E" });
+assert.deepEqual(strandErrors(api.buildCompactPayload(externalStrandState), externalStrandState), [],
+  "a strand toward an outside pole does not block the export");
 
 const p10 = payload.poles.find(pole => pole.id === "P10");
 const p10ToP11 = p10.spans.find(span => span.to === "P11");

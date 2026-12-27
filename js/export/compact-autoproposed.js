@@ -386,10 +386,20 @@
     return count ? Number(count) : null;
   }
 
-  // The contract has one messenger size for the job and requires a fiber with
-  // every height, so a strand with its own size stays out of the proposal.
   function isMessengerOnlyPlan(row) {
-    return row?.strandWithOwnSize !== true && text(row?.fiberType).toLowerCase() === "messenger only";
+    return text(row?.fiberType).toLowerCase() === "messenger only";
+  }
+
+  // sizes.messenger is the job's one messenger for New fiber. A strand with its
+  // own size names it on the span and carries its diameter in sizes.strand.
+  function strandSizes(poles, fiberRows) {
+    const used = new Set(poles.flatMap(pole => (pole.spans || []).map(span => span.strand).filter(Boolean)));
+    const sizes = {};
+    used.forEach(name => {
+      sizes[name] = numericSize((fiberRows || []).find(row =>
+        row.strandWithOwnSize === true && text(row.messengerSize) === name)?.diameter);
+    });
+    return sizes;
   }
 
   function fiberPlanRows(state) {
@@ -650,23 +660,17 @@
     const outgoingSpanCount = Object.values(state?.spans || {})
       .filter(candidate => candidate?.fromPole === poleId && hasSpanGeometry(candidate))
       .length;
-    const proposal = messengerOnly
-      ? (inches(exactSide?.proposedHOA) !== null
-        ? exactSide
-        : outgoingSpanCount === 1 ? {
-          // A Make Ready attachment on a one-span/terminal pole is imported
-          // as standaloneProposedHOA.  It belongs to that pole's outgoing
-          // span; never substitute the opposite endpoint's side proposal.
-          proposedHOA: findPole(state, poleId)?.standaloneProposedHOA || ""
-        } : null)
-      : inches(exactSide?.proposedHOA) !== null
-        ? exactSide
-        : primaryProposal || (outgoingSpanCount === 1 ? {
-          // A Make Ready attachment on a one-span/terminal pole is imported as
-          // standaloneProposedHOA.  It still belongs on that outgoing fiber
-          // span and must not be exported as geometry-only.
-          proposedHOA: findPole(state, poleId)?.standaloneProposedHOA || ""
-        } : null);
+    // A strand follows the same height rule as a New fiber: the span's own
+    // Proposed height, then the height already proposed on this same pole.
+    const proposal = inches(exactSide?.proposedHOA) !== null
+      ? exactSide
+      : primaryProposal || (outgoingSpanCount === 1 ? {
+        // A Make Ready attachment on a one-span/terminal pole is imported as
+        // standaloneProposedHOA.  It still belongs on that outgoing span and
+        // must not be exported as geometry-only; never substitute the
+        // opposite endpoint's side proposal.
+        proposedHOA: findPole(state, poleId)?.standaloneProposedHOA || ""
+      } : null);
     const resolvedAttachment = exactSide && global.Calculations?.resolveAttachment?.(exactSide);
     const useAttachmentSetting = text(state?.settings?.attachmentType || "NEW").toUpperCase() !== "NEW";
     const isOverlash = !messengerOnly && (fiberPlan === null
@@ -681,6 +685,7 @@
 
     item.hoa = hoa;
     if (!messengerOnly) item.fiber = fiber;
+    else if (messengerOnlyRow.strandWithOwnSize === true) item.strand = text(messengerOnlyRow.messengerSize);
     if (!messengerOnly && fiber === "MST") {
       const ports = Number(plannedFiber?.ports);
       if (ports === 8 || ports === 16) item.ports = ports;
@@ -737,7 +742,7 @@
     const preferred = spanProposalScore(incoming) > spanProposalScore(existing) ? incoming : existing;
     const secondary = preferred === incoming ? existing : incoming;
     const result = { ...preferred };
-    ["bearing", "length", "hoa", "fiber", "ports", "endDrop", "nextHoa"].forEach(field => {
+    ["bearing", "length", "hoa", "fiber", "strand", "ports", "endDrop", "nextHoa"].forEach(field => {
       if (!(field in result) && field in secondary) result[field] = secondary[field];
     });
     if (preferred.slack || secondary.slack) result.slack = true;
@@ -1033,11 +1038,14 @@
       fiberSizes[fiberType] = numericSize(state.settings?.fiberSizes?.[key]);
     });
 
+    const strands = strandSizes(poles, fiberRows);
+
     return sanitizeBlockedLocalPayload({
       ...exportProjectContext(state),
       sizes: {
         messenger: numericSize(state.settings?.attachmentMessengerSize),
-        fiber: fiberSizes
+        fiber: fiberSizes,
+        ...(Object.keys(strands).length ? { strand: strands } : {})
       },
       owner: text(state.settings?.proposedOwner || "Wecom") || "Wecom",
       poles
@@ -1067,13 +1075,20 @@
     }
     const messengerOnlySpans = (payload?.poles || []).flatMap(pole => (pole.spans || []).map(span => ({ pole, span })))
       .filter(({ span }) => !span.ug && !("fiber" in span) && Number.isFinite(Number(span.hoa)) && Number(span.hoa) > 0);
-    const hasMessengerOnlyProposal = messengerOnlySpans.length > 0;
+    const hasMessengerOnlyProposal = messengerOnlySpans.some(({ span }) => !span.strand);
+    Array.from(new Set(messengerOnlySpans.map(({ span }) => span.strand).filter(Boolean))).sort().forEach(strand => {
+      if (numericSize(payload?.sizes?.strand?.[strand]) === null) errors.push(`Missing ${strand} Strand Diameter`);
+    });
     if ((usedFibers.size || hasMessengerOnlyProposal) && numericSize(payload?.sizes?.messenger) === null) {
       errors.push("Missing Messenger Size");
     }
     if (state && typeof global.FiberTabRenderer?.buildRows === "function") {
       const fiberRows = fiberPlanRows(state);
       (fiberRows || []).filter(isMessengerOnlyPlan).forEach(row => {
+        // These rows never export a local proposal, so they cannot miss one.
+        const rowSpan = state.spans?.[row.spanId];
+        if (row.externalTo || blocksLocalActions(state, row.poleId)
+          || rowSpan && isUgSpan(state, rowSpan, row.poleId)) return;
         const assignment = text(row.installType).toUpperCase();
         if (!row.spanId) errors.push(`Select a physical span for the messenger-only attachment on ${row.poleId}`);
         else if (assignment !== "NEW") errors.push(`Messenger-only attachment on ${row.poleId} must be marked New`);

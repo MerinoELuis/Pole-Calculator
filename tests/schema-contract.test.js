@@ -33,7 +33,7 @@ function validatePayload(payload, filename) {
   assert.ok(payload.owner.trim());
   assert.ok(Array.isArray(payload.poles));
   assert.equal(typeof payload.sizes, "object");
-  exactKeys(payload.sizes, ["messenger", "fiber"], `${filename}.sizes`);
+  exactKeys(payload.sizes, ["messenger", "fiber", "strand"], `${filename}.sizes`);
   assert.ok(payload.sizes.messenger === null || (typeof payload.sizes.messenger === "number" && payload.sizes.messenger > 0));
   assert.equal(typeof payload.sizes.fiber, "object");
   Object.entries(payload.sizes.fiber).forEach(([fiberType, size]) => {
@@ -84,7 +84,7 @@ function validatePayload(payload, filename) {
 
     (pole.spans || []).forEach((span, spanIndex) => {
       const spanContext = `${context}.spans[${spanIndex}]`;
-      exactKeys(span, ["to", "kind", "bearing", "length", "hoa", "fiber", "ports", "endDrop", "nextHoa", "slack", "ug", "overlash"], spanContext);
+      exactKeys(span, ["to", "kind", "bearing", "length", "hoa", "fiber", "strand", "ports", "endDrop", "nextHoa", "slack", "ug", "overlash"], spanContext);
       assert.equal(typeof span.to, "string");
       assert.ok(["F", "B", "O"].includes(span.kind));
       if ("slack" in span) assert.equal(typeof span.slack, "boolean", `${spanContext}.slack must be a boolean`);
@@ -98,7 +98,7 @@ function validatePayload(payload, filename) {
         if (field in span) assert.equal(Number.isInteger(span[field]), true, `${spanContext}.${field} must be integer inches`);
       });
       if (span.ug === true) {
-        ["hoa", "fiber", "ports", "endDrop", "nextHoa"].forEach(field => {
+        ["hoa", "fiber", "strand", "ports", "endDrop", "nextHoa"].forEach(field => {
           assert.equal(field in span, false, `${spanContext}: UG cannot contain ${field}`);
         });
       }

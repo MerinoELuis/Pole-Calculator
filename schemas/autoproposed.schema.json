@@ -56,9 +56,16 @@
           "type": "object",
           "propertyNames": { "pattern": "^(?:[0-9]+|MST)$" },
           "additionalProperties": { "$ref": "#/$defs/positiveSize" }
+        },
+        "strand": {
+          "type": "object",
+          "description": "Diameter of each strand size installed without fiber.",
+          "propertyNames": { "$ref": "#/$defs/strandSize" },
+          "additionalProperties": { "$ref": "#/$defs/positiveSize" }
         }
       }
     },
+    "strandSize": { "enum": ["6M", "6.6M", "10M", "12.5M", "20M", "25M"] },
     "move": {
       "type": "object",
       "additionalProperties": false,
@@ -143,6 +150,10 @@
             { "const": "MST" }
           ]
         },
+        "strand": {
+          "$ref": "#/$defs/strandSize",
+          "description": "New strand installed without fiber. Requires hoa; its diameter is in sizes.strand."
+        },
         "ports": { "enum": [8, 16] },
         "endDrop": { "$ref": "#/$defs/integerInches" },
         "nextHoa": { "$ref": "#/$defs/integerInches" },
@@ -158,6 +169,18 @@
       },
       "allOf": [
         {
+          "if": { "required": ["strand"] },
+          "then": {
+            "required": ["hoa"],
+            "not": {
+              "anyOf": [
+                { "required": ["fiber"] },
+                { "properties": { "overlash": { "const": true } }, "required": ["overlash"] }
+              ]
+            }
+          }
+        },
+        {
           "if": {
             "properties": { "ug": { "const": true } },
             "required": ["ug"]
@@ -167,6 +190,7 @@
               "anyOf": [
                 { "required": ["hoa"] },
                 { "required": ["fiber"] },
+                { "required": ["strand"] },
                 { "required": ["ports"] },
                 { "required": ["endDrop"] },
                 { "required": ["nextHoa"] }

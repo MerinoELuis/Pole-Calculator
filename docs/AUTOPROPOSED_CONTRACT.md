@@ -46,6 +46,11 @@ The formal structural contract is `schemas/autoproposed.schema.json`. This docum
   `sizes.messenger`. It is not counted as a proposed fiber for the whole-job
   export gate. This relies on the plugin interpreting an HOA-only span as a
   messenger installation; verify this against the plugin before production use.
+- `strand`: size name (`10M`, for example) of a new messenger without fiber that
+  has its own size. It requires `hoa`, excludes `fiber` and `overlash`, and its
+  diameter is in `sizes.strand`. Without a height of its own it uses the one
+  proposed on the same pole, like New fiber. An AutoProposed plugin older than
+  this field rejects the whole file.
 - `fiber`: a positive CT count or the string `MST`. MST spans also require `ports` set to `8` or `16`; its diameter is read from the global `sizes.fiber.MST` value, not repeated per span.
 - `overlash: true`: reuse the selected owner's existing messenger and its
   current on-pole HOA; do not require a separately proposed HOA or create a new
