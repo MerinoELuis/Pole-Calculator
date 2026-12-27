@@ -612,6 +612,67 @@ Object.assign(externalStrandState.fiberAssignments[0], { spanId: "", externalTo:
 assert.deepEqual(strandErrors(api.buildCompactPayload(externalStrandState), externalStrandState), [],
   "a strand toward an outside pole does not block the export");
 
+const unknownState = baseState("INTEC");
+unknownState.settings.proposedOwner = "CenturyLink";
+unknownState.settings.attachmentMessengerSize = "0.25";
+unknownState.settings.fiberSizes = { "48CT Fiber": "0.44" };
+["P1-A", "P2-B", "P3-C", "P4-D", "Unknown-1", "Unknown-2", "Unknown-3", "Unknown-4"]
+  .forEach(poleId => { unknownState.poles[poleId] = { poleId }; });
+const unknownSpan = (spanId, fromPole, toPole, bearingDegrees, lengthDisplay) => {
+  unknownState.spans[spanId] = { spanId, fromPole, toPole, type: "Other", bearingDegrees, lengthDisplay };
+};
+unknownSpan("a", "P1-A", "Unknown-1", 180, "60'3\"");
+unknownSpan("b", "P2-B", "Unknown-2", 0, "60'3\"");
+unknownSpan("cd", "P3-C", "P4-D", 180, "157'9\"");
+unknownSpan("dc", "P4-D", "P3-C", 0, "157'9\"");
+unknownSpan("c", "P3-C", "Unknown-3", 180, "120'5\"");
+unknownSpan("d", "P4-D", "Unknown-4", 1, "36'8\"");
+unknownState.spanSides = {
+  a: { spanId: "a", poleId: "P1-A", proposedHOA: "20'" }, b: { spanId: "b", poleId: "P2-B", proposedHOA: "21'" }
+};
+const telco = "Telco Bundles > 0.5\" Communication Bundle Msgr:0.242\"";
+unknownState.spanComms = {
+  c: { spanId: "c", poleId: "P3-C", owner: "CenturyLink", wireId: "w1", existingHOA: "18'", otherHOA: "17'", size: telco },
+  d: { spanId: "d", poleId: "P4-D", owner: "CenturyLink", wireId: "w2", existingHOA: "16'", size: telco }
+};
+const route = (id, poleId, spanId, externalTo, direction, installType) => ({
+  id, manual: true, poleId, spanId, externalTo, direction, fiberType: "48CT Fiber", installType
+});
+unknownState.fiberAssignments = [
+  route("r1", "P1-A", "", "P2", "S", "NEW"), route("r2", "P2-B", "", "P1", "N", "NEW"),
+  route("r3", "P3-C", "cd", "", "S", "OVERLASH"), route("r4", "P4-D", "cd", "", "N", "OVERLASH")
+];
+const fiberBySpan = currentState => {
+  const result = {};
+  api.buildCompactPayload(currentState).poles.forEach(pole => (pole.spans || []).forEach(span => {
+    if ("fiber" in span) result[`${pole.id}>${span.to}`] = span.hoa;
+  }));
+  return result;
+};
+const omittedRoutes = currentState => Array.from(api.omittedFiberRoutes(api.buildCompactPayload(currentState), currentState));
+assert.deepEqual(fiberBySpan(unknownState), {
+  "P1-A>Unknown-1": 240, "P2-B>Unknown-2": 252, "P3-C>Unknown-3": 216, "P4-D>Unknown-4": 192
+}, "plan routes use each pole's Unknown span, never the empty span across a pole in between; Overlash keeps the height before the move");
+assert.deepEqual(omittedRoutes(unknownState), []);
+
+const unmatchedState = structuredClone(unknownState);
+unmatchedState.spans.b.lengthDisplay = "90'";
+unmatchedState.spans.d.lengthDisplay = "60'";
+assert.deepEqual(fiberBySpan(unmatchedState), {}, "Unknown spans are not guessed when the two poles disagree");
+assert.deepEqual(omittedRoutes(unmatchedState), ["P1-A → P2", "P2-B → P1", "P3-C → P4-D", "P4-D → P3-C"],
+  "routes left out of the export are reported");
+
+const ambiguousState = structuredClone(unknownState);
+ambiguousState.spans.a2 = { ...ambiguousState.spans.a, spanId: "a2", toPole: "Unknown-5", bearingDegrees: 182 };
+assert.equal(Object.keys(fiberBySpan(ambiguousState)).some(key => key.startsWith("P1-A")), false, "two possible Unknown spans are not guessed");
+
+const parallelState = structuredClone(unknownState);
+parallelState.spanComms.c2 = { ...parallelState.spanComms.c, wireId: "w3", existingHOA: "16'6\"" };
+assert.equal("P3-C>Unknown-3" in fiberBySpan(parallelState), false, "parallel messengers need a selected cable");
+assert.deepEqual(omittedRoutes(parallelState), ["P3-C → Unknown-3"]);
+parallelState.spanSides.c = { spanId: "c", poleId: "P3-C", attachmentWireKey: "c__P3-C__CenturyLink__w3" };
+assert.equal(fiberBySpan(parallelState)["P3-C>Unknown-3"], 198, "the cable selected in Calculator sets the Overlash height");
+
 const p10 = payload.poles.find(pole => pole.id === "P10");
 const p10ToP11 = p10.spans.find(span => span.to === "P11");
 const p10ToP12 = p10.spans.find(span => span.to === "P12");

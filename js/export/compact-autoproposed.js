@@ -405,7 +405,88 @@
   function fiberPlanRows(state) {
     const buildRows = global.FiberTabRenderer?.buildRows;
     if (typeof buildRows !== "function") return null;
-    return buildRows(state);
+    return buildRows(state).map(row => routeThroughUnknown(state, row));
+  }
+
+  const isUnknownPoleId = value => /^unknown(?:-|\b)/i.test(text(value));
+  const poleNumberOf = value => text(value).match(/^P\s*0*(\d+)(?:\D|$)/i)?.[1] || "";
+
+  function unknownSpansAt(state, poleId) {
+    return Object.values(state?.spans || {}).filter(span =>
+      span?.fromPole === poleId && isUnknownPoleId(span.toPole)
+      && bearingFromPole(span, poleId) !== null && spanLengthInches(span) !== null);
+  }
+
+  function spanHasComms(state, span) {
+    return Object.values(state?.spanComms || {}).some(row => samePhysicalSpan(state?.spans?.[row.spanId], span));
+  }
+
+  function onlySpan(pairs) {
+    const ids = new Set(pairs.map(pair => pair[0].spanId));
+    return ids.size === 1 ? pairs[0][0] : null;
+  }
+
+  // The field data can end a span at an Unknown point although the plan names
+  // the next pole. Use the pole's own Unknown span only when the measurements
+  // of both poles agree and leave a single option:
+  // - no modeled span: both poles measured the same length, facing each other;
+  // - a modeled span without any cable: both poles measured toward a pole in
+  //   between, on the same line, and the two lengths add up to that span.
+  function routeThroughUnknown(state, row) {
+    const near = unknownSpansAt(state, row.poleId);
+    if (!near.length) return row;
+
+    const direct = state?.spans?.[row.spanId];
+    if (direct) {
+      const target = otherPoleForSpan(direct, row.poleId);
+      const total = spanLengthInches(direct);
+      if (!target || total === null || spanHasComms(state, direct)) return row;
+      const aligned = (span, poleId) => {
+        const distance = angularDistance(bearingFromPole(span, poleId), bearingFromPole(direct, poleId));
+        return distance !== null && distance <= 5;
+      };
+      const far = unknownSpansAt(state, target).filter(span => aligned(span, target));
+      const match = onlySpan(near.filter(span => aligned(span, row.poleId))
+        .flatMap(span => far.map(other => [span, other]))
+        .filter(([span, other]) => Math.abs(spanLengthInches(span) + spanLengthInches(other) - total) <= 36
+          && (spanHasComms(state, span) || spanHasComms(state, other))));
+      return match ? { ...row, spanId: match.spanId } : row;
+    }
+
+    const number = poleNumberOf(row.externalTo);
+    const targets = number
+      ? Object.keys(state?.poles || {}).filter(id => id !== row.poleId && poleNumberOf(id) === number
+        && unknownSpansAt(state, id).length)
+      : [];
+    if (targets.length !== 1) return row;
+    const direction = directionBearing(row.spanDirection);
+    const match = onlySpan(near
+      .filter(span => direction === null || angularDistance(bearingFromPole(span, row.poleId), direction) <= 45)
+      .flatMap(span => unknownSpansAt(state, targets[0]).map(other => [span, other]))
+      .filter(([span, other]) => Math.abs(spanLengthInches(span) - spanLengthInches(other)) <= 24
+        && angularDistance(bearingFromPole(span, row.poleId), bearingFromPole(other, targets[0]) + 180) <= 5));
+    return match ? { ...row, spanId: match.spanId, externalTo: "" } : row;
+  }
+
+  // Fiber the plan asks for that this payload does not carry. PCO and UG poles
+  // are expected to have none of their own.
+  function omittedFiberRoutes(payload, state) {
+    return (fiberPlanRows(state) || []).filter(row => {
+      if (fiberTokenForPlan(row.fiberType) === null || blocksLocalActions(state, row.poleId)) return false;
+      const span = state?.spans?.[row.spanId];
+      if (span && isUgSpan(state, span, row.poleId)) return false;
+      return !span || !(payload?.poles || []).some(pole =>
+        normalizedPhysicalPoleId(pole.id) === normalizedPhysicalPoleId(row.poleId)
+        && (pole.spans || []).some(item => "fiber" in item && samePhysicalSpan(span, {
+          fromPole: pole.id,
+          toPole: item.to,
+          length: Number.isFinite(Number(item.length)) ? Number(item.length) / 12 : undefined,
+          bearingDegrees: item.bearing
+        })));
+    }).map(row => {
+      const span = state?.spans?.[row.spanId];
+      return `${row.poleId} → ${span ? otherPoleForSpan(span, row.poleId) : row.externalTo || row.direction || "no span"}`;
+    });
   }
 
   function fiberPlanForSpan(state, span, allRows = fiberPlanRows(state)) {
@@ -448,6 +529,13 @@
     const targetOwner = normalizedOwnerToken(owner || state?.settings?.proposedOwner || "");
     if (!targetOwner) return null;
     const heights = new Set();
+    // Two parallel messengers: the operator picks one in Calculator with Match
+    // Overlash cable. Its height before any movement identifies it in O-Calc.
+    const selectedKeys = new Set(Object.values(state?.spanSides || {})
+      .filter(side => side.attachmentWireKey && side.poleId === poleId
+        && samePhysicalSpan(state?.spans?.[side.spanId], span))
+      .map(side => side.attachmentWireKey));
+    let selectedHoa = null;
     Object.values(state?.spanComms || {}).forEach(row => {
       const rowSpan = state?.spans?.[row.spanId];
       if (!rowSpan || normalizedPhysicalPoleId(row.poleId) !== normalizedPhysicalPoleId(poleId)) return;
@@ -456,8 +544,11 @@
       if (normalizedOwnerToken(ownerImportedOf(row) || row.ownerDisplay || row.owner || "") !== targetOwner
         || !/\bmsgr\b|messenger/i.test(wireSize)) return;
       const hoa = inches(row.existingHOA);
-      if (hoa !== null && hoa > 0) heights.add(hoa);
+      if (hoa === null || hoa <= 0) return;
+      heights.add(hoa);
+      if (selectedKeys.has([row.spanId, row.poleId, row.owner, row.wireId || ""].map(text).join("__"))) selectedHoa = hoa;
     });
+    if (selectedHoa !== null) return selectedHoa;
     // Do not guess which messenger to reuse when the same owner has multiple
     // different attachment heights on this pole/span.
     return heights.size === 1 ? Array.from(heights)[0] : null;
@@ -1197,6 +1288,10 @@
     const filename = `${jobName}_AutoProposed.json`;
     const direct = global.ProjectExport?.downloadJobJson?.(filename, payload) === true;
     if (!direct) global.ProjectExport?.downloadJson?.(filename, payload);
+    const omitted = omittedFiberRoutes(payload, state);
+    if (omitted.length) {
+      notify(`Exported without ${omitted.length} fiber route${omitted.length === 1 ? "" : "s"}: ${omitted.join(", ")}. Check their Proposed height or, for Overlash, the existing cable.`, "warning");
+    }
     return true;
   }
 
@@ -1456,6 +1551,7 @@
     allowsOverlashExportWithoutProposedFiber,
     payloadHasProposedFiber,
     validationErrors,
+    omittedFiberRoutes,
     compactMoves,
     compactSpansForPole,
     movementCandidates,

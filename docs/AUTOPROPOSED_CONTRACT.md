@@ -56,7 +56,14 @@ The formal structural contract is `schemas/autoproposed.schema.json`. This docum
   current on-pole HOA; do not require a separately proposed HOA or create a new
   messenger. The Fiber plan takes New/Overlash from Excel or the operator's
   per-row edit. If the selected owner has no unique existing messenger HOA on
-  that pole/span, the span is not exported as a fiber proposal.
+  that pole/span, the span is not exported as a fiber proposal. With parallel
+  messengers, `Match Overlash cable` in Calculator selects one. `hoa` is always
+  the height before the moves in the same file; the plugin uses it to identify
+  the messenger.
+- A plan route whose next pole was recorded as `Unknown` uses the pole's own
+  `Unknown-*` span when the lengths and directions measured at both poles agree
+  and leave one option. With a pole in between, each side exports only up to it.
+  Fiber routes that stay out are listed in a notice after the export.
 - Geometry without `ug`, `hoa` or `fiber`: reference only; create no proposed attachment.
 - `kind` is `F`, `B` or `O`.
 - Back Spans (`kind: "B"`) must not include `endDrop`, even if the calculator state contains one. `nextHoa` remains an independent optional field.

@@ -8,6 +8,10 @@ Separate Position from New/Overlash settings, resolve existing cables per physic
 
 Curated starting point; use Git for the complete history. One entry per user-visible change with profile, impact, compatibility and verification. No job data.
 
+## 1.8.314 — Unknown endpoints and parallel Overlash in Export PLA Proposed
+
+- INTEC Export PLA Proposed includes fiber on spans that end at an Unknown point when both poles measured the same span, or when a pole stands between them; in that case each side exports only up to that pole. Mismatched or ambiguous measurements are not guessed. With two parallel messengers of the same owner, the cable chosen in Match Overlash cable sets the exported height. A notice lists the fiber routes that were left out. Saved jobs do not change. Covered by tests/compact-autoproposed.test.js.
+
 ## 1.8.313 — Strand without fiber in Export PLA Proposed
 
 - INTEC Export PLA Proposed includes strands without fiber that have their own size, such as 10M, with their height, `strand` and `sizes.strand`. A span without its own Proposed height uses the one on the same pole. PCO and UG poles, and strands toward outside poles, stay out and do not block the export. A job with such a strand requires the AutoProposed plugin that supports `strand`; older versions reject the file. Other jobs export as before. Covered by tests/compact-autoproposed.test.js.
