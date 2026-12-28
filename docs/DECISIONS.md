@@ -1,5 +1,7 @@
 # Implementation decisions
 
+- PCO poles require no Attachment Height or Proposed Midspan comparison in Excel Review.
+
 - For a single INTEC Make Ready row with multiple directions and an installation type, use AutoMR's pole priority when Span Id is absent. Review may use the matched cable for a blank reciprocal display.
 
 - INTEC Excel Review uses the Overlash route's MS or the matched cable's calculated MS, including REF. For shared heights, prefer the Excel span ID, then direction. Conflicting values remain unresolved.

@@ -173,6 +173,12 @@ assert.equal(
   assert.equal(checkMS(), undefined, "One combined attachment uses the Fore cable even when its REF display is blank");
   row["Proposed Mid Span.display"] = "16'5\"";
   assert.equal(checkMS()?.expected, "17'9\"", "The Excel value cannot select the Back Span");
+  state.poles.P1.pcoActive = true;
+  row["Attachment Height.display"] = "";
+  row["Proposed Mid Span.display"] = "";
+  assert.equal(checkMS(), undefined);
+  assert.ok(!review.reviewPole("P1").checks.some(check => check.code === "PROPOSED_HOA_MISMATCH"));
+  delete state.poles.P1.pcoActive;
   delete state.spans.M1.type;
   delete state.spans.F1.type;
   delete sandbox.window.AutoMRExport;

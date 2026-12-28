@@ -600,7 +600,9 @@
         return;
       }
 
-      addProposedComparisons(result, entry.poleId, makeReadyRows);
+      if (poleResolutionOf(pole) !== "PCO") {
+        addProposedComparisons(result, entry.poleId, makeReadyRows);
+      }
       addMakeReadyNotesComparison(result, entry.poleId, makeReadyRows);
       addTransferComparisons(result, entry.poleId);
     }

@@ -1,5 +1,9 @@
 # Open questions and resolved regressions
 
+## Resolved — PCO attachment errors
+
+Stored proposals caused false errors for empty PCO attachment fields.
+
 ## Resolved — Combined attachment MS
 
 The pole Id could be mistaken for a missing Span Id. Combined directions now follow the pole-level MS priority with a matched cable fallback.
