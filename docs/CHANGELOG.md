@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.321 — Excel Review
+
+Remove the INTEC Load Cases warning for poles installed in 2018 or later. Missing Year Installed still warns.
+
 ## 1.8.320 — Excel Review
 
 Skip attachment comparisons for PCO poles.

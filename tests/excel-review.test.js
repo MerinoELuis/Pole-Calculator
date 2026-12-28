@@ -505,17 +505,19 @@ assert.ok(codes.has("INTEC_BACKSPAN_MIDSPAN"), "an INTEC Back Span with its own 
 const backspanMidspanCheck = review.reviewPole("P3").checks.find(item => item.code === "INTEC_BACKSPAN_MIDSPAN");
 assert.match(backspanMidspanCheck.actual, /CATV: 18'10\"/);
 assert.match(backspanMidspanCheck.actual, /UTILITY > APS: 24'/);
-assert.ok(codes.has("INTEC_POLE_AFTER_2018"), "INTEC must warn when Year Installed is 2018 or later");
 assert.ok(codes.has("MISSING_RISER_TYPE"), "INTEC must error when a Riser Type is empty");
-const post2018Check = review.reviewPole("P3").checks.find(item => item.code === "INTEC_POLE_AFTER_2018");
-assert.equal(post2018Check.status, "WARNING", "2018-and-later Load Case check must remain a warning");
-assert.match(post2018Check.message, /all 3 Load Cases/i, "2018-and-later warning must request all three Load Cases");
-state.excelReviewSource.collection.rows[0]["Year Installed"] = 2018;
+[2017, 2018, 2020].forEach(year => {
+  state.excelReviewSource.collection.rows[0]["Year Installed"] = year;
+  review.runReview();
+  assert.equal(
+    review.reviewPole("P3").checks.some(item => item.title === "Load Cases" || item.code === "MISSING_YEAR_INSTALLED"),
+    false,
+    `Excel Review must not raise a Load Cases or year warning for a pole installed in ${year}`
+  );
+});
+state.excelReviewSource.collection.rows[0]["Year Installed"] = "";
 review.runReview();
-assert.ok(review.reviewPole("P3").checks.some(item => item.code === "INTEC_POLE_AFTER_2018"), "INTEC must warn for a pole installed in 2018");
-state.excelReviewSource.collection.rows[0]["Year Installed"] = 2017;
-review.runReview();
-assert.equal(review.reviewPole("P3").checks.some(item => item.code === "INTEC_POLE_AFTER_2018"), false, "INTEC must not warn for a pole installed before 2018");
+assert.ok(review.reviewPole("P3").checks.some(item => item.code === "MISSING_YEAR_INSTALLED"), "INTEC must still warn when Year Installed is missing");
 state.excelReviewSource.collection.rows[0]["Year Installed"] = 2020;
 review.runReview();
 assert.equal(
@@ -566,7 +568,6 @@ assert.equal(
 
 state.settings.projectProfile = "METRONET";
 output = review.runReview();
-assert.equal(review.reviewPole("P3").checks.some(item => item.code === "INTEC_POLE_AFTER_2018"), false, "2018-and-later pole warning must be INTEC-only");
 assert.equal(review.reviewPole("P3").checks.some(item => item.code === "MISSING_RISER_TYPE"), false, "Riser Type requirement must be INTEC-only");
 state.settings.projectProfile = "INTEC";
 

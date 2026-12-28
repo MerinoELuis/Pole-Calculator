@@ -1,5 +1,7 @@
 # Implementation decisions
 
+- Excel Review does not warn about Load Cases for INTEC poles installed in 2018 or later. The missing Year Installed warning and the `PLA Existing` load cases are unchanged.
+
 - PCO poles require no Attachment Height or Proposed Midspan comparison in Excel Review.
 
 - For a single INTEC Make Ready row with multiple directions and an installation type, use AutoMR's pole priority when Span Id is absent. Review may use the matched cable for a blank reciprocal display.
