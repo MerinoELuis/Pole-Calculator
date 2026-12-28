@@ -136,6 +136,41 @@ assert.equal(
   "duplicate state-side references must not create duplicate Make Ready comparisons"
 );
 
+{
+  const settings = state.settings;
+  const sides = state.spanSides;
+  const sheet = state.excelReviewSource.makeReady;
+  state.settings = { projectProfile: "INTEC" };
+  state.spanSides = {
+    F1: { spanId: "F1", poleId: "P1", proposedHOA: "20'", finalMidspan: "16'5\"" },
+    M1: { spanId: "M1", poleId: "P1", proposedHOA: "20'" }
+  };
+  state.spans.M1.direction = "W";
+  sandbox.window.Calculations = {
+    isOverlashSide: side => side.spanId === "M1",
+    overlashMidspanForReview: side => side.spanId === "M1" ? "17'9\"" : ""
+  };
+  const row = { Id: "P1", "Attachment Size": "48CT Fiber (W)", "Attachment Height.display": "20'",
+    "Proposed Mid Span.display": "17' 9\"" };
+  state.excelReviewSource.makeReady = { headers: Object.keys(row), rows: [row] };
+  const checkMS = () => {
+    review.runReview();
+    return review.reviewPole("P1").checks.find(check => check.title === "Proposed Midspan");
+  };
+  assert.equal(checkMS(), undefined);
+  row["Proposed Mid Span.display"] = "17'8\"";
+  assert.equal(checkMS()?.expected, "17'9\"");
+  row["Attachment Size"] = "48CT Fiber (E)";
+  assert.equal(checkMS()?.expected, "16'5\"");
+  row["Attachment Size"] = "48CT Fiber (W/E)";
+  assert.equal(checkMS()?.code, "UNMATCHED_EXCEL_MIDSPAN");
+  state.settings = settings;
+  state.spanSides = sides;
+  state.spans.M1.direction = "E";
+  state.excelReviewSource.makeReady = sheet;
+  delete sandbox.window.Calculations;
+}
+
 const p1AttachmentSize = state.excelReviewSource.makeReady.rows[0]["Attachment Size"];
 const p1SpanDirection = state.spans.F1.direction;
 state.spans.F1.direction = "N";

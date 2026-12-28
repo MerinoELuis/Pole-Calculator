@@ -57,16 +57,18 @@ assert.ok(calls.some(call => call[0] === "scroll"));
 assert.deepEqual(calls.find(call => call[0] === "align"), ["align", card, 18, 6]);
 
 state.ui.activeView = "fiber";
-state.ui.hiddenPoleIds = ["P3"];
-document.querySelectorAll = () => [];
-card.classList = { add: name => calls.push(["mark", name]) };
 calls.length = 0;
 navigation.updateToggleVisibility();
-assert.ok(calls.some(call => call[0] === "toggleAdd"), "the index is offered in Fiber Assignment");
-navigation.selectPole("P3");
-assert.equal(state.ui.activeView, "fiber", "the index does not leave Fiber Assignment");
-assert.deepEqual(state.ui.hiddenPoleIds, ["P3"], "navigating in Fiber Assignment does not unhide a pole in Calculator");
-assert.ok(calls.some(call => call[0] === "scroll") && !calls.some(call => call[0] === "render"));
+assert.equal(navigation.isAvailable(), false);
+assert.equal(elements.poleIndexToggle.hidden, true);
+assert.ok(calls.some(call => call[0] === "toggleRemove" && call[1] === "visible"));
+assert.equal(elements.poleIndexDrawer.inert, true);
+navigation.setOpen(true);
+assert.equal(elements.poleIndexDrawer.inert, true);
+state.ui.activeView = "calculator";
+navigation.updateToggleVisibility();
+assert.equal(elements.poleIndexToggle.hidden, false);
+assert.ok(calls.some(call => call[0] === "toggleAdd"));
 state.ui.activeView = "poleClass";
 assert.equal(navigation.isAvailable(), false);
 

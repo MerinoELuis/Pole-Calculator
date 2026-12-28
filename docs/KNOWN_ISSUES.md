@@ -1,5 +1,9 @@
 # Open questions and resolved regressions
 
+## Resolved — INTEC Overlash MS review
+
+Excel Review reported a missing comparison on reciprocal rows with a calculated cable MS. Coverage includes shared heights and conflicting directions.
+
 ## Pole Index — delayed card layout
 
 Selecting a distant pole could leave an earlier card visible. The local fix rechecks alignment after lazy rendering. Regression coverage simulates a layout shift and user interruption.

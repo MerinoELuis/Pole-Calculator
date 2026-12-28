@@ -1549,7 +1549,7 @@
                   : (mst && !row.mstPorts)
                     ? "Select port count"
                     : "Ready";
-          return `<tr data-fiber-plan-row="${escapeHtml(row.id)}"${isFirstPoleRow ? ` data-fiber-pole-row="${escapeHtml(row.poleId)}"` : ""}>
+          return `<tr data-fiber-plan-row="${escapeHtml(row.id)}">
             ${poleCell}
             ${attachmentCell}
             ${messengerCell}

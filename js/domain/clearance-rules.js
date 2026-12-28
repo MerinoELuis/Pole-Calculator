@@ -1477,6 +1477,16 @@
     return isMidAmProfile() || isCsuProfile() || isComedProfile();
   }
 
+  function overlashMidspanForReview(side) {
+    const attachment = resolveAttachment(side);
+    if (attachment.type !== "OVERLASH") return "";
+    const { row, remote } = attachment;
+    if (row.midspanMatchStatus === "AMBIGUOUS" || remote.midspanMatchStatus === "AMBIGUOUS") return "";
+    // REF rows retain the calculated height even when their display is blank.
+    return row.finalMidspan || row.msProposed || row.calculatedMidspan
+      || remote.finalMidspan || remote.msProposed || remote.calculatedMidspan || "";
+  }
+
   function calculateProposedMidspanBase(side, span) {
     // A manually entered/imported O-CALC value remains authoritative.
     const explicit = parseMidspanValue(side?.ocalcMS || side?.proposedMidspan || "");
@@ -1953,6 +1963,7 @@
     calculateEndDropForSpanSide,
     calculateMidspanForComm,
     calculateProposedMidspanBase,
+    overlashMidspanForReview,
     calculateSpanSideMidspan,
     calculateSpanPowerDerived,
     getPoleInsetSpanOptions,

@@ -1,5 +1,9 @@
 # Implementation decisions
 
+- INTEC Excel Review uses the Overlash route's MS or the matched cable's calculated MS, including REF. For shared heights, prefer the Excel span ID, then direction. Conflicting values remain unresolved.
+
+- Limit the Pole Index to Calculator. Fiber Assignment retains its own pole selection controls.
+
 - Order INTEC MR Attachment components and grouped directions by the current pole's Fore, Back, Other sequence. A reciprocal span reverses Fore and Back at its destination. Use the existing index and direction tie breakers within each group. Proposed height and Midspan selection retain their independent priority.
 
 - In INTEC Low Comm, explicit New spans take precedence over global Overlash for pole and midspan checks. Use the actual proposal row for installation type and the physical span for clearance references.

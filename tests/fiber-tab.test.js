@@ -824,6 +824,5 @@ delete window.Calculations;
 
 assert.doesNotMatch(renderFiberView(strandState), /MR only|does not include a strand/, "a strand row is Ready like any exported route");
 assert.match(renderFiberView(strandState), /class="fiber-pole-selection hidden"/, "Choose poles stays hidden for now");
-assert.match(renderFiberView(strandState), /data-fiber-pole-row="P1"/, "the Pole Index can reach the first route of a pole");
 
 console.log("fiber tab tests passed");

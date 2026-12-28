@@ -3,7 +3,7 @@
 
   global.PoleWorkspaceRenderer = {
     create(context) {
-      const { autoCalculateRunning, bindLocalActions, els, escapeHtml, H, markDirty, ownerCanonicalOf, ownerImportedOf, poleResolutionOf, recordUndoSnapshot, render, S, scrollToPole, selectPole, setPoleIndexOpen, SPAN_COLOR_CLASS_COUNT, spanRelationOf, toast, updatePoleIndexToggleVisibility, wireEditableEvents } = context;
+      const { autoCalculateRunning, bindLocalActions, els, escapeHtml, H, markDirty, ownerCanonicalOf, ownerImportedOf, poleResolutionOf, recordUndoSnapshot, render, S, scrollToPole, selectPole, SPAN_COLOR_CLASS_COUNT, spanRelationOf, toast, updatePoleIndexToggleVisibility, wireEditableEvents } = context;
       const excelReviewRenderer = global.ExcelReviewRenderer.create({
         els,
         escapeHtml,
@@ -586,7 +586,6 @@
         });
         document.body.classList.toggle("pole-class-view", isPoleClassView);
         document.body.classList.toggle("excel-review-view", activeView === "excelReview");
-        if (activeView !== "calculator" && activeView !== "fiber") setPoleIndexOpen(false);
         updatePoleIndexToggleVisibility();
       }
 
@@ -709,23 +708,13 @@
         </button>`;
       }
 
-      function renderFiberPoleListItem(poleId) {
-        const active = S.getState().selectedPoleId === poleId ? " active" : "";
-        return `<button class="pole-index-link${active}" data-pole-select="${escapeHtml(poleId)}" type="button" title="Go to this pole"><span>${escapeHtml(poleId)}</span></button>`;
-      }
-
       function renderPoleLists() {
         // Keep generated Unknown endpoints addressable in the index. They remain
         // hidden from the workspace through hiddenPoleIds and carry a Hidden badge.
-        // Fiber Assignment lists every Collection pole, without badges or filter.
-        const fiberPoleIds = S.getState().ui.activeView === "fiber"
-          ? global.FiberTabRenderer?.collectionJobPoleIds?.(S.getState()) || []
-          : null;
-        const poleIds = fiberPoleIds || filteredPoles({ includeUnknown: true });
-        els.poleIndexFilters?.classList.toggle("hidden", Boolean(fiberPoleIds));
+        const poleIds = filteredPoles({ includeUnknown: true });
         els.warningFilterSelect.value = S.getState().ui.filter || "all";
         els.warningFilterSelectTop.value = S.getState().ui.filter || "all";
-        const markup = poleIds.map(id => fiberPoleIds ? renderFiberPoleListItem(id) : renderPoleListItem(id)).join("") || `<div class="detail-placeholder">No poles match that filter.</div>`;
+        const markup = poleIds.map(renderPoleListItem).join("") || `<div class="detail-placeholder">No poles match that filter.</div>`;
         [els.polesList, els.polesListTop].forEach(list => {
           list.innerHTML = markup;
           list.querySelectorAll("[data-pole-select]").forEach(btn => {

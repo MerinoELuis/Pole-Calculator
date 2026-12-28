@@ -63,7 +63,10 @@
       return Object.values(S().getState().poles || {}).find(pole => normalizedText(pole.poleId) === wanted) || null;
     }
 
-    function finalMidspan(side) {
+    function finalMidspan(side, overlash) {
+      if (overlash) {
+        return side.finalMidspan || side.msProposed || global.Calculations.overlashMidspanForReview(side);
+      }
       return side.finalMidspan || side.msProposed || side.proposedMidspan || side.ocalcMS || "";
     }
 
@@ -112,12 +115,14 @@
         .filter(side => text(side.proposedHOA))
         .map(side => {
           const span = S().getSpan(side.spanId);
+          const overlash = isIntecProject() && global.Calculations?.isOverlashSide?.(side);
           return {
             spanId: side.spanId,
             otherPole: span ? S().getOtherPoleId(span, poleId) : "",
             direction: span?.fromPole === poleId ? span.direction : oppositeDirection(span?.direction),
             proposedHOA: side.proposedHOA,
-            proposedMidspan: finalMidspan(side),
+            proposedMidspan: finalMidspan(side, overlash),
+            overlash,
             isManualProposed: Boolean(side.isManualProposed),
             isAdditionalProposed: Boolean(side.isAdditionalProposed)
           };
@@ -138,9 +143,14 @@
         const key = parsed === null ? `text:${normalizedText(item.proposedHOA)}` : `height:${parsed}`;
         const rank = Number(Boolean(item.isManualProposed)) + Number(Boolean(item.isAdditionalProposed));
         const previous = unique.get(key);
-        if (!previous || rank < previous.rank) unique.set(key, { item, rank });
+        if (!previous) {
+          unique.set(key, { item, rank, alternatives: [item] });
+        } else {
+          previous.alternatives.push(item);
+          if (rank < previous.rank) Object.assign(previous, { item, rank });
+        }
       });
-      return Array.from(unique.values()).map(entry => entry.item);
+      return Array.from(unique.values()).map(({ item, alternatives }) => ({ ...item, alternatives }));
     }
 
     function addIntecEquipmentChecks(result, poleId) {
@@ -183,6 +193,17 @@
         }
 
         const excelMS = heightValue(selected.row, ["Proposed Mid Span.display", "Proposed Midspan.display", "Proposed Mid Span Display"], ["Proposed Mid Span", "Proposed Midspan"]);
+        if (item.alternatives.some(route => route.overlash)) {
+          const directions = attachmentDirection(pick(selected.row, ["Attachment Size"], { contains: true }));
+          const spanId = text(pick(selected.row, ["Span Id", "Span ID", "spanId"]));
+          const routes = item.alternatives;
+          const exact = routes.filter(route => spanId && route.spanId === spanId);
+          const matching = exact.length ? exact : routes.filter(route =>
+            !directions.length || directions.includes(text(route.direction).toUpperCase()));
+          const heights = new Set(matching.map(route => H().parseHeight(route.proposedMidspan)));
+          item.proposedMidspan = heights.size === 1 && !heights.has(null) ? matching[0].proposedMidspan : "";
+          if (matching.length === 1) item.direction = matching[0].direction;
+        }
         if (text(item.proposedMidspan) && (!text(excelMS) || !heightMatches(item.proposedMidspan, excelMS))) {
           add(result, {
             phase: "FINAL", section: "Make Ready", code: "PROPOSED_MIDSPAN_MISMATCH", status: "ERROR",

@@ -1,5 +1,11 @@
 # Change history
 
+## 1.8.317 — Pole Index and Excel Review
+
+INTEC Excel Review compares Overlash midspans with the matched cable, including calculated values on reciprocal rows.
+
+The Pole Index is available only in Calculator and closes when switching to Fiber Assignment.
+
 ## 1.8.316 — INTEC MR Attachment and Pole Index
 
 The Fiber Assignment preview and AutoMR attachment text now list Fore Span, Back Span, then Other from the current pole.
