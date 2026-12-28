@@ -1,5 +1,9 @@
 # Open questions and resolved regressions
 
+## Resolved — Combined attachment MS
+
+The pole Id could be mistaken for a missing Span Id. Combined directions now follow the pole-level MS priority with a matched cable fallback.
+
 ## Resolved — INTEC Overlash MS review
 
 Excel Review reported a missing comparison on reciprocal rows with a calculated cable MS. Coverage includes shared heights and conflicting directions.

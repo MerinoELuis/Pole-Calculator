@@ -799,7 +799,7 @@ const newRoutes = Array.from(FiberTabRenderer.buildRows(sizedState)).filter(row 
 const mismatchPoles = () => Array.from(FiberTabRenderer.installTypeMismatches(sizedState), row => row.poleId);
 resetSides();
 assert.deepEqual(mismatchPoles(), newRoutes.map(row => row.poleId), "only New routes are compared");
-assert.match(renderFiberView(sizedState), /New here but Overlash in Calculator/);
+assert.match(renderFiberView(sizedState), /Calculator uses Overlash settings/);
 
 // A choice on the reciprocal record of the same span counts for the route.
 const plannedSpan = sizedState.spans[newRoutes[0].spanId];
@@ -812,7 +812,7 @@ resetSides();
 assert.equal(FiberTabRenderer.applyNewInstallToCalculator(sizedState), newRoutes.length);
 assert.deepEqual(mismatchPoles(), []);
 assert.equal(FiberTabRenderer.applyNewInstallToCalculator(sizedState), 0, "a second import changes nothing");
-assert.doesNotMatch(renderFiberView(sizedState), /New here but Overlash/, "matching installs show no notice");
+assert.doesNotMatch(renderFiberView(sizedState), /Calculator uses Overlash settings/, "matching installs show no notice");
 assert.equal(window.AppStore.getSpanSide("reciprocal", newRoutes[0].poleId).attachmentTypeOverride, "NEW");
 
 resetSides();

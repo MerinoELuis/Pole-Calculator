@@ -139,6 +139,8 @@ const proposedFor = (poleId, spanSides, spans = proposedState.spans) => JSON.par
   window.AutoMRExport.proposedForPole({ ...proposedState, spans, spanSides }, poleId)));
 const backSide = { spanId: "p2p1", poleId: "P2", proposedHOA: "19'", finalMidspan: "16'" };
 const foreSide = { spanId: "p2p3", poleId: "P2", proposedHOA: "20'4\"", msProposed: "17'", finalMidspan: "17'2\"" };
+assert.equal(window.AutoMRExport.proposedForPole({ ...proposedState, spanSides: { a: backSide, b: foreSide } },
+  "P2", "OVERLASH", { review: true, reviewHoa: 228 }).midspan, 192);
 assert.deepEqual(proposedFor("P2", { a: backSide, b: foreSide }), { hoa: 244, midspan: 206 },
   "the Fore Span supplies the height and the adjusted final Midspan, in inches");
 assert.deepEqual(proposedFor("P2", { a: backSide, b: { ...foreSide, msProposed: "", finalMidspan: "" } }), { hoa: 244, midspan: 192 },

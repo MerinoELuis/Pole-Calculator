@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.318 — INTEC Excel Review
+
+Combined Make Ready attachments use the pole's Fore-first MS priority. The Fiber Assignment notice clarifies when Calculator uses global Overlash settings.
+
 ## 1.8.317 — Pole Index and Excel Review
 
 INTEC Excel Review compares Overlash midspans with the matched cable, including calculated values on reciprocal rows.

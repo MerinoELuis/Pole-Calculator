@@ -146,10 +146,11 @@
   // IKE stores one attachment per pole. The Fore Span supplies its height and
   // Midspan; each value falls back separately to another aerial span. The
   // Midspan is the displayed result (finalMidspan), as in Excel Review.
-  function proposedForPole(state, poleId, installType = "") {
+  function proposedForPole(state, poleId, installType = "", { review = false, reviewHoa = null } = {}) {
     const kindOrder = { F: 0, O: 1, B: 2 };
     const sides = Object.values(state?.spanSides || {})
       .filter(side => text(side?.poleId) === poleId)
+      .filter(side => reviewHoa === null || heightInches(side.proposedHOA) === reviewHoa)
       .map(side => {
         const own = state?.spans?.[side.spanId];
         const span = own?.sourceSpanId ? state?.spans?.[own.sourceSpanId] || own : own;
@@ -172,7 +173,9 @@
     const borrowed = side => heightInches(side.proposedHOA) === null
       || installType === "NEW" && global.Calculations?.isOverlashSide?.(side) === true;
     const midspan = first(side => borrowed(side) ? null
-      : heightInches(side.finalMidspan) ?? heightInches(side.msProposed));
+      : heightInches(side.finalMidspan) ?? heightInches(side.msProposed)
+        ?? (review && global.Calculations?.isOverlashSide?.(side)
+          ? heightInches(global.Calculations.overlashMidspanForReview(side)) : null));
     return { ...(hoa === null ? {} : { hoa }), ...(midspan === null ? {} : { midspan }) };
   }
 

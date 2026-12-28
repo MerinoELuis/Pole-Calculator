@@ -96,7 +96,7 @@
         .map((row, index) => ({ row, index }))
         .filter(item => !used.has(item.index))
         .map(item => {
-          const rawSpanId = text(pick(item.row, ["Span Id", "Span ID", "spanId"]));
+          const rawSpanId = text(pick(item.row, ["Span Id", "Span ID", "spanId"], { contains: false }));
           const rawConnection = text(pick(item.row, ["Linked Collection.Title", "Other Pole", "To Pole"], { contains: true }));
           const directions = attachmentDirection(pick(item.row, ["Attachment Size"], { contains: true }));
           const actualHeight = H().parseHeight(heightValue(item.row, ["Attachment Height.display", "Attachment Height Display"], ["Attachment Height"]));
@@ -195,14 +195,26 @@
         const excelMS = heightValue(selected.row, ["Proposed Mid Span.display", "Proposed Midspan.display", "Proposed Mid Span Display"], ["Proposed Mid Span", "Proposed Midspan"]);
         if (item.alternatives.some(route => route.overlash)) {
           const directions = attachmentDirection(pick(selected.row, ["Attachment Size"], { contains: true }));
-          const spanId = text(pick(selected.row, ["Span Id", "Span ID", "spanId"]));
+          const spanId = text(pick(selected.row, ["Span Id", "Span ID", "spanId"], { contains: false }));
           const routes = item.alternatives;
           const exact = routes.filter(route => spanId && route.spanId === spanId);
           const matching = exact.length ? exact : routes.filter(route =>
             !directions.length || directions.includes(text(route.direction).toUpperCase()));
-          const heights = new Set(matching.map(route => H().parseHeight(route.proposedMidspan)));
-          item.proposedMidspan = heights.size === 1 && !heights.has(null) ? matching[0].proposedMidspan : "";
-          if (matching.length === 1) item.direction = matching[0].direction;
+          const install = text(pick(selected.row, ["Attachment Type"])).toUpperCase();
+          // IKE stores one MS per pole. A combined attachment follows the
+          // same Fore-first selection as AutoMR, independent of the Excel MS.
+          const combined = !spanId && makeReadyRows.length === 1 && directions.length > 1 && matching.length
+            && ["OVERLASH", "NEW"].includes(install);
+          if (combined) {
+            const ms = global.AutoMRExport?.proposedForPole(S().getState(), poleId, install, {
+              review: true, reviewHoa: H().parseHeight(item.proposedHOA)
+            }).midspan;
+            item.proposedMidspan = ms == null ? "" : H().formatHeight(ms);
+          } else {
+            const heights = new Set(matching.map(route => H().parseHeight(route.proposedMidspan)));
+            item.proposedMidspan = heights.size === 1 && !heights.has(null) ? matching[0].proposedMidspan : "";
+          }
+          if (matching.length === 1 || (combined && matching.length)) item.direction = matching[0].direction;
         }
         if (text(item.proposedMidspan) && (!text(excelMS) || !heightMatches(item.proposedMidspan, excelMS))) {
           add(result, {

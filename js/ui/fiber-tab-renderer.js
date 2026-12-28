@@ -1571,8 +1571,8 @@
         </section>` : "";
       const mismatches = installTypeMismatches(state, rows);
       const mismatchNotice = mismatches.length ? `<section class="fiber-notice" aria-labelledby="fiberMismatchTitle">
-          <div class="fiber-notice-heading"><h3 id="fiberMismatchTitle">${mismatches.length} route${mismatches.length === 1 ? " is" : "s are"} New here but Overlash in Calculator</h3></div>
-          <p>Make both match before you export. Change Install below, or Attachment Type for that span in Calculator.</p>
+          <div class="fiber-notice-heading"><h3 id="fiberMismatchTitle">Check installation type for ${mismatches.length} route${mismatches.length === 1 ? "" : "s"}</h3></div>
+          <p>Fiber Assignment uses New. Calculator uses Overlash settings. For new construction, select New under Attachment Type in Calculator. For Overlash, verify the existing cable and change Install below.</p>
           <ul>${mismatches.map(row => `<li>${escapeHtml(spanLabel(state, row.poleId, state.spans?.[row.spanId] || row))}</li>`).join("")}</ul>
         </section>` : "";
 
