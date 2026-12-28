@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.319 — Existing insulator sides
+
+INTEC `PLA Existing` adds Insulator Sides, one table with the sets of poles, their map and the side of each insulator type. Sets are proposed from the connected spans and can be edited: add, remove or join. Sides are exported in the same AutoExisting file as the loadings and are kept by Update Data. Requires the matching AutoExisting plugin; older plugins ignore the new fields. Other profiles are unchanged. Covered by tests/existing-insulators.test.js.
+
 ## 1.8.318 — INTEC Excel Review
 
 Combined Make Ready attachments use the pole's Fore-first MS priority. The Fiber Assignment notice clarifies when Calculator uses global Overlash settings.

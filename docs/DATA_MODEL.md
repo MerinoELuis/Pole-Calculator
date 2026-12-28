@@ -52,6 +52,7 @@ Important settings and defaults:
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `projectProfile` | `INTEC` | Active project behavior. |
+| `plaExistingSingleBoltInline` | `true` | INTEC job-wide option: AutoExisting sets existing Single Bolts to Inline, facing their span, and splits one that holds several directions. |
 | `plaExistingLoadingProfile` | `MEDIUM` | INTEC job-wide principal loading selector; applies Medium or Light to every 2018+ Collection pole. |
 | `position` | `TOP_COMM` | Proposed is placed above or below the comm stack. Auto Calculate supports both values. |
 | `polePowerCommsClearance` | `40"` | Low Power to comm clearance on the pole. |
@@ -86,7 +87,7 @@ Imported, editable, and derived values live together but have different ownershi
 | `collectionId` | imported | Collection identity used while linking Span rows. |
 | `poleHeight` | imported/editable | Pole height/type reference. |
 | `tipHeight` | imported | Above-ground tip measurement used by Pole Type Check. |
-| `metadata.plaExisting` | editable | Per-pole Year Installed override (only when Excel has no year) and positive wind speed (mph) for 2018+ poles. Preserved by Save/Load and Update Data. |
+| `metadata.plaExisting` | editable | Per-pole Year Installed override (only when Excel has no year) and positive wind speed (mph) for 2018+ poles, `insulatorSides` (chosen side per type and line direction) and `insulatorSets` (only for sets the operator edited). Preserved by Save/Load and Update Data. |
 | `metadata.fiberAssignment.messengerSize` | editable | INTEC Fiber Assignment's per-pole messenger selection (`6M`, `6.6M`, `10M`, `12.5M`, `20M`, or `25M`), preserved by Save/Load and Update Data. New fiber routes require `6M` or `6.6M`; Overlash routes reuse any existing messenger and do not create one. Diameter remains global in `settings.fiberPlanDefaults.messengerDiameters`. |
 | `lowPower` | imported/editable/derived from equipment action | Effective lowest power attachment on the pole. |
 | `maxCommHeight` | derived | Lowest applicable Low Power and project-specific equipment ceiling. |

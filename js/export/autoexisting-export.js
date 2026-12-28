@@ -195,6 +195,7 @@
     else if (missingYearPoleIds.length) reason = `Enter Year Installed for: ${missingYearPoleIds.join(", ")}.`;
     else if (missingWindPoleIds.length) reason = `Enter a wind speed above 0 mph for: ${missingWindPoleIds.join(", ")}.`;
     else if (!readyPoleCount) reason = "No poles are ready for AutoExisting export.";
+    const insulators = global.ExistingInsulators?.payloadByPole(state) || {};
 
     return {
       canExport: !reason,
@@ -208,12 +209,14 @@
         project: "INTEC",
         job: text(state?.jobName),
         loadingPrincipal: loadingPrincipal(state),
+        singleBoltInline: global.ExistingInsulators?.singleBoltInline(state) === true,
         poles: plans.map(plan => ({
           id: plan.id,
           yearInstalled: plan.yearInstalled,
           loadingProfile: plan.loadingProfile,
           status: plan.status,
-          loadings: plan.loadings
+          loadings: plan.loadings,
+          ...(insulators[plan.id]?.length ? { insulators: insulators[plan.id] } : {})
         }))
       }
     };

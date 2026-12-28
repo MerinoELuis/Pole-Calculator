@@ -135,3 +135,7 @@ IKE Office stores one attachment per pole. When a pole has several proposed span
 ## DEC-026 — A sized strand travels by name in AutoProposed
 
 `sizes.messenger` stays the single messenger for New fiber. A strand without fiber names its size in `span.strand` and its diameter in `sizes.strand`, because one diameter can belong to two sizes: 0.306 is both 10M and the CenturyLink 72 messenger in the plugin catalog.
+
+## DEC-027 — Insulator sides travel with AutoExisting
+
+The operator chooses one physical side per insulator type for each set of poles in `PLA Existing`; it is exported in the AutoExisting JSON and applied in the same plugin run as the loadings, not through a separate adjustments file. The calculator stores compass directions only, because Street, Field and the crossarm offset depend on each element's rotation in O-Calc. A Single Bolt that holds spans in several directions is split by the plugin, one per direction. Crossarm merging, bracing and Face are outside this decision.

@@ -887,6 +887,58 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 .pla-existing-wind-field { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; width: 100%; margin: 0; }
 .pla-existing-wind-field .input { display: block; width: 96px; min-width: 96px; margin: 0; text-align: center; }
 .pla-existing-wind-field > span { position: absolute; top: 50%; left: calc(50% + 54px); transform: translateY(-50%); white-space: nowrap; }
+.pla-existing-insulators { display: grid; gap: 12px; min-width: 0; margin-top: 14px; }
+.pla-existing-insulators .panel-header { margin-bottom: 0; }
+.pla-existing-global-loading .pla-existing-single-bolt { width: 160px; }
+.pla-existing-insulator-table { table-layout: fixed; }
+.pla-existing-insulator-table th:first-child { width: 25%; }
+.pla-existing-insulator-table th:last-child { width: 32%; }
+.pla-existing-insulator-table td { padding: 0; vertical-align: top; }
+.pla-existing-insulator-table td + td { border-left: 1px solid var(--line); }
+.pla-existing-insulator-table td > .muted { margin: 0; padding: 0 12px 12px; }
+.pla-existing-insulator-sets { max-height: 460px; overflow-y: auto; }
+.pla-existing-insulator-set {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pla-existing-insulator-set > span:last-child { grid-column: 1 / -1; color: var(--muted); overflow-wrap: anywhere; }
+.pla-existing-insulator-set:hover { background: var(--panel-2); }
+.pla-existing-insulator-set:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.pla-existing-insulator-set.selected { background: color-mix(in srgb, var(--primary) 10%, var(--panel)); }
+.pla-existing-insulator-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 170px);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+  text-align: left;
+}
+.pla-existing-insulator-row:last-child { border-bottom: 0; }
+.pla-existing-insulator-row small { display: block; font-weight: 400; }
+.pla-existing-insulator-row .input { width: 100%; }
+.pla-existing-insulator-map { display: block; width: 100%; height: auto; }
+.pla-existing-insulator-map line { stroke: var(--line); stroke-width: 2; }
+.pla-existing-insulator-map line.is-set { stroke: var(--muted); stroke-width: 3; }
+.pla-existing-insulator-map circle { fill: var(--line); }
+.pla-existing-insulator-map circle.is-set { fill: var(--text); }
+.pla-existing-insulator-map text { fill: var(--muted); font-size: 13px; text-anchor: middle; }
+.pla-existing-insulator-map text.is-set { fill: var(--text); font-weight: 700; }
+.pla-existing-insulator-map .arrow { stroke: var(--primary); stroke-width: 2.5; }
+.pla-existing-insulator-map .arrow-head { fill: var(--primary); }
 .pla-existing-empty { color: var(--muted); font-size: .82rem; }
 .clearance-settings.compact .clearance-row {
   grid-template-columns: minmax(0, 1fr) minmax(72px, 96px);

@@ -560,6 +560,22 @@
     }
   }
 
+  function applyPlaExistingChanges(changes) {
+    Object.entries(changes || {}).forEach(([poleId, fields]) => {
+      const pole = S.getPole(poleId);
+      if (!pole) return;
+      const plaExisting = { ...(pole.metadata?.plaExisting || {}), ...fields };
+      S.upsertPole({ ...pole, metadata: { ...(pole.metadata || {}), plaExisting } });
+    });
+    plaExistingRenderer?.render();
+    markDirty();
+  }
+
+  function resetInsulatorSets() {
+    recordUndoSnapshot();
+    applyPlaExistingChanges(global.ExistingInsulators.clearSets(S.getState()));
+  }
+
   function commitEditableChange(event) {
     const el = event.currentTarget;
     const scope = el.dataset.scope;
@@ -578,6 +594,21 @@
       S.updateSetting("plaExistingLoadingProfile", String(value || "").toUpperCase() === "LIGHT" ? "LIGHT" : "MEDIUM");
       plaExistingRenderer?.render();
       markDirty();
+      return;
+    }
+
+    if (scope === "plaExistingSingleBolt") {
+      S.updateSetting("plaExistingSingleBoltInline", value === "INLINE");
+      plaExistingRenderer?.render();
+      markDirty();
+      return;
+    }
+
+    if (scope === "plaExistingInsulator") {
+      const api = global.ExistingInsulators;
+      applyPlaExistingChanges(field === "side"
+        ? api.changesForSide(S.getState(), el.dataset.set || "", el.dataset.layer || "", String(value || ""))
+        : api.changesForSet(S.getState(), el.dataset.set || "", field, String(value || "")));
       return;
     }
 
@@ -1257,7 +1288,8 @@
       spanRelationOf: spanRelationOf,
       toast: toast,
       updatePoleIndexToggleVisibility: updatePoleIndexToggleVisibility,
-      wireEditableEvents: wireEditableEvents
+      wireEditableEvents: wireEditableEvents,
+      resetInsulatorSets: resetInsulatorSets
     };
     fiberTabRenderer = global.FiberTabRenderer?.create(rendererContext) || null;
     plaExistingRenderer = global.PlaExistingRenderer?.create(rendererContext) || null;
