@@ -60,27 +60,31 @@
       }
       const anchor = control || next;
       const expected = control ? top : cardTop;
-      function align() {
-        const delta = anchor.getBoundingClientRect().top - expected;
-        if (Math.abs(delta) >= 1) global.scrollBy({ top: delta, behavior: "instant" });
-      }
-      align();
-      // content-visibility:auto resolves neighboring card heights after
-      // layout. Native scroll anchoring may compensate for only one card.
-      const pending = new AbortController();
-      for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
-        global.addEventListener(type, () => pending.abort(), { signal: pending.signal, passive: true });
-      }
-      let frames = 3;
-      function settle() {
-        if (pending.signal.aborted || !anchor.isConnected) return pending.abort();
-        align();
-        if (--frames) global.requestAnimationFrame(settle);
-        else pending.abort();
-      }
-      global.requestAnimationFrame(settle);
+      alignWhileLoading(anchor, expected);
     };
   }
 
-  global.PoleViewport = { captureCard, capturePosition };
+  function alignWhileLoading(anchor, expected, frameCount = 3) {
+    function align() {
+      const delta = anchor.getBoundingClientRect().top - expected;
+      if (Math.abs(delta) >= 1) global.scrollBy({ top: delta, behavior: "instant" });
+    }
+    align();
+    // content-visibility:auto resolves neighboring card heights after
+    // layout. Native scroll anchoring may compensate for only one card.
+    const pending = new AbortController();
+    for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+      global.addEventListener(type, () => pending.abort(), { signal: pending.signal, passive: true });
+    }
+    let frames = frameCount;
+    function settle() {
+      if (pending.signal.aborted || !anchor.isConnected) return pending.abort();
+      align();
+      if (--frames) global.requestAnimationFrame(settle);
+      else pending.abort();
+    }
+    global.requestAnimationFrame(settle);
+  }
+
+  global.PoleViewport = { captureCard, capturePosition, alignWhileLoading };
 })(window);

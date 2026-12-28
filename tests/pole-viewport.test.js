@@ -56,3 +56,11 @@ scroll += 100;
 frames.shift()();
 assert.equal(scroll, 236, "Follow the user's scroll once they move away");
 assert.equal(frames.length, 0);
+
+const destination = input("target", scroll + 18);
+window.PoleViewport.alignWhileLoading(destination, 18, 6);
+frames.shift()();
+scroll -= 1640;
+frames.shift()();
+assert.equal(destination.getBoundingClientRect().top, 18, "Keep the target aligned after two preceding cards expand");
+while (frames.length) frames.shift()();

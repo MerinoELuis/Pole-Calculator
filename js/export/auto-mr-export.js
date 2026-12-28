@@ -68,8 +68,16 @@
   // each route's assignment.
   function attachmentSizeForPole(state, poleId, messengerSize, rows) {
     const messengerPrefix = text(messengerSize) ? `${text(messengerSize)} ` : "";
+    const kindOrder = { F: 0, B: 1, O: 2 };
     const directionOrder = ["N", "S", "W", "E", "NW", "NE", "SW", "SE"];
+    const routeKind = row => {
+      const span = state?.spans?.[row.spanId];
+      if (row.externalTo || !span) return "O";
+      return spanKindAtPole(state.spans[span.sourceSpanId] || span, poleId);
+    };
     const routeRows = rows.filter(row => text(row?.poleId) === poleId).slice().sort((left, right) => {
+      const kindDifference = kindOrder[routeKind(left)] - kindOrder[routeKind(right)];
+      if (kindDifference) return kindDifference;
       const leftIndex = Number(state?.spans?.[left?.spanId]?.spanIndex);
       const rightIndex = Number(state?.spans?.[right?.spanId]?.spanIndex);
       if (Number.isFinite(leftIndex) && Number.isFinite(rightIndex) && leftIndex !== rightIndex) return leftIndex - rightIndex;

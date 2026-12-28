@@ -1,5 +1,7 @@
 # Implementation decisions
 
+- Order INTEC MR Attachment components and grouped directions by the current pole's Fore, Back, Other sequence. A reciprocal span reverses Fore and Back at its destination. Use the existing index and direction tie breakers within each group. Proposed height and Midspan selection retain their independent priority.
+
 - In INTEC Low Comm, explicit New spans take precedence over global Overlash for pole and midspan checks. Use the actual proposal row for installation type and the physical span for clearance references.
 
 - Position is Top Comm or Low Comm; Attachment Type separately defaults to New and supports Overlash and New/Overlash. Resolve Overlash on the physical span using the proposed owner; ambiguous matches require review. Preserve manual New heights and emit independent Attach and Overlash MR lines.

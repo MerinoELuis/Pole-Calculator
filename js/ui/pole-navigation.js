@@ -39,7 +39,11 @@
 
       function scrollToPole(poleId) {
         const card = document.querySelector(`[data-pole-card="${global.CSS.escape(poleId)}"]`);
-        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (!card) return;
+        // Nearby placeholders can change height after the initial jump.
+        card.scrollIntoView({ behavior: "instant", block: "start" });
+        const margin = parseFloat(global.getComputedStyle(card).scrollMarginTop) || 0;
+        global.PoleViewport.alignWhileLoading(card, margin, 6);
       }
 
       // From Fiber Assignment the index stays in that tab: it goes to the pole's

@@ -10,7 +10,7 @@ The separate `poles` array retains the fiber plan and contains only job poles wi
 
 Only New components carry the messenger prefix. On a pole that mixes New and Overlash, the Overlash fiber is written without it, for example `6.6M 48CT Fiber (NW) / 24CT Fiber (S)`; an Overlash-only pole exports an empty `messengerSize`.
 
-Same-type routes with the same installation combine directions in the MR string, for example:
+The preview and `attachmentSize` use Fore Span, Back Span, then Other from the current pole. The first route in each group determines its position. Same-type routes with the same installation combine directions in that order, for example:
 
 ```text
 6.6M 144CT Fiber (W/E)

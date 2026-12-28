@@ -105,7 +105,7 @@ assert.equal(window.AutoMRExport.attachmentSizeForPole({}, "P3", "6.6M", [
   { poleId: "P3", fiberType: "MST", mstPorts: "16", spanDirection: "E" }
 ]), "6.6M MST (W/E)",
 "the MR attachment text names MST without its port count");
-assert.equal(pole2.attachmentSize, "48CT Fiber (N) / 6.6M 24CT Fiber (W)",
+assert.equal(pole2.attachmentSize, "6.6M 24CT Fiber (W) / 48CT Fiber (N)",
   "on a mixed pole only the New fiber carries the messenger");
 assert.equal(window.AutoMRExport.attachmentSizeForPole({}, "P3", "6.6M", [
   { poleId: "P3", fiberType: "24CT Fiber", spanDirection: "W", installType: "NEW" },
@@ -113,6 +113,20 @@ assert.equal(window.AutoMRExport.attachmentSizeForPole({}, "P3", "6.6M", [
 ]), "6.6M 24CT Fiber (W) / 24CT Fiber (E)", "the same fiber splits when one route is New and the other Overlash");
 assert.equal("hoa" in result.payload.poles[0], false,
   "a pole without a Proposed omits hoa instead of exporting a blank height");
+const localOrder = {
+  spans: {
+    incoming: { fromPole: "P1", toPole: "P2", type: "Fore Span", spanIndex: 2 },
+    outgoing: { fromPole: "P2", toPole: "P3", type: "Fore Span", spanIndex: 3 },
+    branch: { fromPole: "P2", toPole: "P4", type: "Other", spanIndex: 1 }
+  }
+};
+const routes = [
+  { poleId: "P2", spanId: "branch", direction: "N", fiberType: "48CT Fiber", installType: "OVERLASH" },
+  { poleId: "P2", spanId: "incoming", direction: "E", fiberType: "48CT Fiber", installType: "OVERLASH" },
+  { poleId: "P2", spanId: "outgoing", direction: "W", fiberType: "24CT Fiber", installType: "OVERLASH" }
+];
+assert.equal(window.AutoMRExport.attachmentSizeForPole(localOrder, "P2", "", routes),
+  "24CT Fiber (W) / 48CT Fiber (E/N)", "Order components and grouped directions from the current pole");
 const proposedState = {
   ...state,
   spans: {

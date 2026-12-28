@@ -1,5 +1,11 @@
 # Change history
 
+## 1.8.316 — INTEC MR Attachment and Pole Index
+
+The Fiber Assignment preview and AutoMR attachment text now list Fore Span, Back Span, then Other from the current pole.
+
+Calculator jumps now keep the selected pole aligned as nearby cards load.
+
 ## 1.8.315 — INTEC Low Comm
 
 Explicit New spans now apply Low Comm spacing under a global Overlash setting. Adjusted Final MS displays the adjusted height alongside the original MS Proposed.

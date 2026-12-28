@@ -17,7 +17,11 @@ const document = {
   activeElement: { blur: () => calls.push(["blur"]) },
   querySelector: selector => (calls.push(["query", selector]), card)
 };
-const window = { CSS: { escape: value => String(value).replaceAll(" ", "\\ ") } };
+const window = {
+  CSS: { escape: value => String(value).replaceAll(" ", "\\ ") },
+  getComputedStyle: () => ({ scrollMarginTop: "18px" }),
+  PoleViewport: { alignWhileLoading: (...args) => calls.push(["align", ...args]) }
+};
 const modulePath = path.join(__dirname, "..", "js", "ui", "pole-navigation.js");
 vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), { window }, { filename: modulePath });
 
@@ -50,6 +54,7 @@ assert.equal(state.ui.activeView, "calculator");
 assert.ok(calls.some(call => call[0] === "undo"));
 assert.ok(calls.some(call => call[0] === "render"));
 assert.ok(calls.some(call => call[0] === "scroll"));
+assert.deepEqual(calls.find(call => call[0] === "align"), ["align", card, 18, 6]);
 
 state.ui.activeView = "fiber";
 state.ui.hiddenPoleIds = ["P3"];

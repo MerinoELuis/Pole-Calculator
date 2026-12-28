@@ -1,5 +1,9 @@
 # Open questions and resolved regressions
 
+## Pole Index — delayed card layout
+
+Selecting a distant pole could leave an earlier card visible. The local fix rechecks alignment after lazy rendering. Regression coverage simulates a layout shift and user interruption.
+
 ## Resolved — INTEC Low Comm under global Overlash
 
 Global Overlash suppressed spacing on explicit New rows. The mixed installation regression is covered in attachment-resolution.test.js.
