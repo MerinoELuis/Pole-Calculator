@@ -1,5 +1,9 @@
 # Open questions and resolved regressions
 
+## Resolved — INTEC Low Comm under global Overlash
+
+Global Overlash suppressed spacing on explicit New rows. The mixed installation regression is covered in attachment-resolution.test.js.
+
 ## Open — APS anchor note scope
 
 `generateAnchorGroundlineViolationMR` in js/rules/mr-logic.js checks resolution and power ownership, not the project directly. Do not assume that all other profiles suppress the note. Before changing behavior confirm the desired project scope and trace project-specific callers. This is not a confirmed non-INTEC incident.

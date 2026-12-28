@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.315 — INTEC Low Comm
+
+Explicit New spans now apply Low Comm spacing under a global Overlash setting. Adjusted Final MS displays the adjusted height alongside the original MS Proposed.
+
 ## Unreleased — Attachment Type
 
 Overlash no longer displays or calculates End Drop or Next Pole Proposed, and no longer displays Adjusted Final MS because MS Proposed is the value used. Pole clearance recognizes the matching owner's existing attachment on the same physical span even if the remote cable needs review; unrelated attachments still require clearance. A Service Drop of the Proposed Owner no longer raises a pole clearance problem against Proposed.

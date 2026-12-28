@@ -1,5 +1,7 @@
 # Implementation decisions
 
+- In INTEC Low Comm, explicit New spans take precedence over global Overlash for pole and midspan checks. Use the actual proposal row for installation type and the physical span for clearance references.
+
 - Position is Top Comm or Low Comm; Attachment Type separately defaults to New and supports Overlash and New/Overlash. Resolve Overlash on the physical span using the proposed owner; ambiguous matches require review. Preserve manual New heights and emit independent Attach and Overlash MR lines.
 
 These decisions record approved behavior so future changes do not need to rediscover it from conversation history.

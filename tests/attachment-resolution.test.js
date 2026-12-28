@@ -65,4 +65,20 @@ assert.equal(C.resolveAttachment(b).type, "REVIEW");
 b.attachmentTypeOverride = "NEW";
 S.updateSetting("proposedOwner", "Other");
 assert.equal(C.resolveAttachment(a).type, "NEW");
+S.updateSetting("proposedOwner", "CenturyLink");
+S.updateSetting("position", "LOW_COMM");
+S.updateSetting("attachmentType", "OVERLASH");
+S.updateSetting("midspanCommCommClearance", '4"');
+S.upsertSpanComm(S.createSpanComm({
+  spanId: "B", poleId: "P2", owner: "Cox", wireId: "W2",
+  existingHOA: "21'", existingHOAChange: "20'2\"", midspan: "16'6\""
+}));
+S.upsertSpanSide({ ...b, attachmentTypeOverride: "NEW", proposedHOA: "19'2\"", ocalcMS: "16.51" });
+C.calculateMidspanForComm(S.getSpanCommsForSpan("B")[0]);
+const proposed = C.calculateSpanSideMidspan("B", "P2");
+assert.equal(proposed.msProposed, "16'6\"");
+assert.equal(proposed.finalMidspan, "15'9\"");
+assert.equal(proposed.clearanceMSStatus, "ADJUSTED");
+assert.equal(C.resolveAttachment(S.getSpanSide("A", "P2")).type, "OVERLASH");
+assert.equal(C.evaluateSpanSideMidspan(186, overlaySpan, "P2").finalFormatted, "15'6\"");
 console.log("Physical attachment resolution tests passed.");

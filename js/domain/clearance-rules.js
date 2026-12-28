@@ -67,10 +67,13 @@
     return Math.round((roundedLengthFeet / 100) * sagPer100);
   }
 
-  function getSettingPosition() {
-    if (String(S().getState().settings?.attachmentType || "NEW").toUpperCase() === "OVERLASH"
-      || String(S().getState().settings?.position || "").toUpperCase() === "OVERLASH") return "OVERLASH";
-    const value = String(S().getState().settings?.position || "TOP_COMM").toUpperCase();
+  function getSettingPosition(side) {
+    const settings = S().getState().settings;
+    const value = String(settings?.position || "TOP_COMM").toUpperCase();
+    if (settings?.projectProfile === "INTEC" && side?.attachmentTypeOverride === "NEW" && value === "LOW_COMM") {
+      return value;
+    }
+    if (String(settings?.attachmentType || "NEW").toUpperCase() === "OVERLASH") return "OVERLASH";
     if (value === "OVERLASH") return "OVERLASH";
     return value === "LOW_COMM" ? "LOW_COMM" : "TOP_COMM";
   }
@@ -686,8 +689,7 @@
    * @param {string} [poleId] Pole that owns the Proposed row.
    * @returns {Object} Formatted result, status, reason, and adjustment message.
    */
-  function evaluateSpanSideMidspan(baseInches, span, poleId = "") {
-    const attachmentSide = span && poleId ? S().getSpanSide(span.spanId, poleId) : null;
+  function evaluateSpanSideMidspan(baseInches, span, poleId = "", attachmentSide = span && poleId ? S().getSpanSide(span.spanId, poleId) : null) {
     const isOverlay = attachmentSide && isOverlashSide(attachmentSide);
     if (baseInches === null || !span) {
       return {
@@ -699,7 +701,7 @@
         needsAdjustment: false,
         clearanceMSReason: "",
         message: "Missing O-CALC MS.",
-        position: getSettingPosition()
+        position: getSettingPosition(attachmentSide)
       };
     }
     const commClearance = getMidspanCommCommClearance();
@@ -715,7 +717,7 @@
     const envMin = isCsuProfile() && !csuHasImportedMidspan
       ? H().parseHeight("9'6\"")
       : getEnvironmentMinimum(span);
-    const position = getSettingPosition();
+    const position = getSettingPosition(attachmentSide);
     let target = baseInches;
     let issue = false;
     let needsAdjustment = false;
@@ -818,7 +820,7 @@
     const pole = S().getPole(spanSide?.poleId);
     const proposed = H().parseHeight(spanSide?.proposedHOA || "");
     if (!spanSide || proposed === null) return { status: "OK", message: "" };
-    const position = getSettingPosition();
+    const position = getSettingPosition(spanSide);
     const topComm = H().parseHeight(pole?.topComm || "");
     const lowComm = H().parseHeight(pole?.lowComm || "");
     const maxPole = H().parseHeight(pole?.maxCommHeight || spanSide.maxCommHeight || "");
@@ -861,7 +863,7 @@
     if (!side || !span) return null;
     const calculationSpan = span.sourceSpanId ? S().getSpan(span.sourceSpanId) || span : span;
     const baseInches = calculateProposedMidspanBase(side, calculationSpan);
-    const evaluation = evaluateSpanSideMidspan(baseInches, calculationSpan, poleId);
+    const evaluation = evaluateSpanSideMidspan(baseInches, calculationSpan, poleId, side);
     const proposedFlagging = evaluateSpanSideFlagging(side);
     S().upsertSpanSide({
       ...side,
