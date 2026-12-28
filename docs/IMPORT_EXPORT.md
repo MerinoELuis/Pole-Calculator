@@ -191,7 +191,7 @@ Preserved user work includes matching:
 - Service Drop and DG edits
 - Transfer to New Pole and INTEC/Olsson OPPD Re-sag Service Drop edits
 - Manual/additional Proposed rows
-- Fiber-tab assignments and their New/Overlash, span, fiber-type, and MST-port edits
+- Fiber-tab assignments and their New/Overlash, span, fiber-type, and MST-port edits, plus the messenger size of each pole
 - UG/PCO pole state
 - attachment diameter settings
 - ignored Excel Review findings

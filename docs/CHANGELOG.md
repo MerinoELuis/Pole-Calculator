@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.323 — Update Data messenger
+
+Update Data keeps the messenger size of each pole set by Import Fiber Plan or in Fiber Assignment. Covered by tests/update-merge.test.js.
+
 ## 1.8.322 — Update Data anchors
 
 Update Data keeps every existing anchor and guy that the new workbook omits, including unedited ones and poles present only as a span endpoint. It also keeps additional proposed ANCs and the proposed ANC size. Matching anchors are still refreshed. Covered by tests/update-merge.test.js.

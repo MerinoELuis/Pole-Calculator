@@ -918,6 +918,7 @@
           } : {}),
           ...(anchors ? { anchors } : {}),
           ...(oldMetadata.proposedANCs ? { proposedANCs: oldMetadata.proposedANCs } : {}),
+          ...(oldMetadata.fiberAssignment ? { fiberAssignment: oldMetadata.fiberAssignment } : {}),
           ...(oldMetadata.unitilNotes ? { unitilNotes: oldMetadata.unitilNotes } : {})
         }
       };

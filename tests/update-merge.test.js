@@ -190,6 +190,11 @@ const plannedAncPole = merge(plannedAncPrevious, plannedAncImport).poles.P1;
 assert.deepEqual(JSON.parse(JSON.stringify(plannedAncPole.metadata.proposedANCs)), plannedAncPrevious.poles.P1.metadata.proposedANCs,
   "Update Data must preserve additional proposed ANCs");
 assert.equal(plannedAncPole.ancSize, '10"', "Update Data must preserve the proposed ANC size over the import default");
+
+const messengerPrevious = JSON.parse(JSON.stringify(previous));
+messengerPrevious.poles.P1.metadata.fiberAssignment = { messengerSize: "6.6M" };
+assert.equal(merge(messengerPrevious, JSON.parse(JSON.stringify(imported))).poles.P1.metadata.fiberAssignment?.messengerSize, "6.6M",
+  "Update Data must preserve the messenger chosen in Fiber Assignment or set by Import Fiber Plan");
 assert.equal(result.excelReviewSource.collection.rows.find(row => row.Id === "P1")["Tip.display"], "36'", "updated Review rows must use the new workbook value");
 assert.ok(result.excelReviewSource.collection.rows.some(row => row.Id === "P2"), "partial Update Data must retain other poles in Excel Review");
 assert.ok(result.excelReviewSource.spans.rows.some(row => row["Span Id"] === "REVIEW-S2"), "partial Update Data must retain other poles' Review span rows");
