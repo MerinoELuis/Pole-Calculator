@@ -149,6 +149,47 @@ const importedWithoutAnchors = JSON.parse(JSON.stringify(imported));
 delete importedWithoutAnchors.poles.P1.metadata.anchors;
 const noAnchorSheetResult = merge(previous, importedWithoutAnchors);
 assert.equal(noAnchorSheetResult.poles.P1.metadata.anchors[0].leadLength, "18'", "an update without an Anchor sheet should retain the existing ANC data");
+
+// Update Data may carry a single pole, so an anchor missing from the workbook
+// is not evidence that it was removed, whether or not the operator edited it.
+const anchorRow = (id, index, leadLength, guys = []) => ({
+  anchorId: id, anchorIndex: String(index), owner: "UTILITY > APS", leadLength, bearing: "90°",
+  groundlineViolation: false, manualFields: [], guys
+});
+const guyRow = (id, index, attachmentHeight) => ({
+  guyId: id, guyIndex: String(index), size: "EHS 5/16 DG", owner: "UTILITY > APS", attachmentHeight, manualFields: []
+});
+function anchorsAfterUpdate(oldAnchors, newAnchors) {
+  const before = JSON.parse(JSON.stringify(previous));
+  before.poles.P1.metadata.anchors = oldAnchors;
+  const update = JSON.parse(JSON.stringify(imported));
+  update.poles.P1.metadata.anchors = newAnchors;
+  return JSON.parse(JSON.stringify(merge(before, update).poles.P1.metadata.anchors));
+}
+const anchorSummary = rows => rows.map(row => `${row.anchorId} ${row.leadLength}`);
+const storedAnchors = [anchorRow("A1", 1, "18'", [guyRow("G1", 1, "19'"), guyRow("G2", 2, "21'")]), anchorRow("A2", 2, "20'")];
+assert.deepEqual(anchorSummary(anchorsAfterUpdate(storedAnchors, [])), ["A1 18'", "A2 20'"],
+  "an empty Anchor sheet or a pole present only as a span endpoint keeps its unedited anchors");
+assert.deepEqual(anchorSummary(anchorsAfterUpdate(storedAnchors, [anchorRow("A1", 1, "25'")])), ["A1 25'", "A2 20'"],
+  "a missing Anchor row keeps the stored anchor while the matching one is refreshed");
+assert.deepEqual(anchorSummary(anchorsAfterUpdate(storedAnchors, [anchorRow("A2", 1, "26'")])), ["A2 26'", "A1 18'"],
+  "a renumbered anchor matches by ID and never replaces the anchor that had its index");
+assert.deepEqual(anchorSummary(anchorsAfterUpdate(storedAnchors, [anchorRow("A1", 1, "18'"), anchorRow("A2", 2, "20'"), anchorRow("A3", 3, "22'")])),
+  ["A1 18'", "A2 20'", "A3 22'"], "a full update adds new anchors without duplicating the stored ones");
+assert.equal(anchorsAfterUpdate(storedAnchors, [anchorRow("A1", 1, "")])[0].leadLength, "18'",
+  "a blank updated anchor cell keeps the stored value");
+assert.deepEqual(anchorsAfterUpdate(storedAnchors, [anchorRow("A1", 1, "18'", [guyRow("G2", 1, "23'")])])[0].guys.map(row => `${row.guyId} ${row.attachmentHeight}`),
+  ["G2 23'", "G1 19'"], "guys missing from the update stay on their anchor");
+
+const plannedAncPrevious = JSON.parse(JSON.stringify(previous));
+plannedAncPrevious.poles.P1.ancSize = '10"';
+plannedAncPrevious.poles.P1.metadata.proposedANCs = [{ id: "extra", ancSize: '12"', ancDistance: "12'", ancDirection: "N", dgHoa: "20'", manualFields: [] }];
+const plannedAncImport = JSON.parse(JSON.stringify(imported));
+plannedAncImport.poles.P1.ancSize = '8"';
+const plannedAncPole = merge(plannedAncPrevious, plannedAncImport).poles.P1;
+assert.deepEqual(JSON.parse(JSON.stringify(plannedAncPole.metadata.proposedANCs)), plannedAncPrevious.poles.P1.metadata.proposedANCs,
+  "Update Data must preserve additional proposed ANCs");
+assert.equal(plannedAncPole.ancSize, '10"', "Update Data must preserve the proposed ANC size over the import default");
 assert.equal(result.excelReviewSource.collection.rows.find(row => row.Id === "P1")["Tip.display"], "36'", "updated Review rows must use the new workbook value");
 assert.ok(result.excelReviewSource.collection.rows.some(row => row.Id === "P2"), "partial Update Data must retain other poles in Excel Review");
 assert.ok(result.excelReviewSource.spans.rows.some(row => row["Span Id"] === "REVIEW-S2"), "partial Update Data must retain other poles' Review span rows");

@@ -185,7 +185,8 @@ Preserved user work includes matching:
 - HOA changes
 - Proposed values and Next Pole Proposed overrides
 - Manually overridden ANC Distance values (the manual value wins over a refreshed automatic/default distance)
-- Manually edited Anchor and Guy fields (only explicitly edited fields override refreshed Excel values)
+- Every existing Anchor and Guy: matching rows are refreshed, explicitly edited fields override Excel, and rows missing from the workbook stay because it may update a single pole
+- Additional proposed ANCs and the proposed ANC size
 - Notes
 - Service Drop and DG edits
 - Transfer to New Pole and INTEC/Olsson OPPD Re-sag Service Drop edits

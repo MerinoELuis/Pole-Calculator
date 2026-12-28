@@ -5,7 +5,7 @@
   // metadata from the workflow. The committed fallback keeps local copies
   // explicit instead of leaving the version badge blank.
   global.AppDeploymentVersion = Object.freeze({
-    version: "1.8.321",
+    version: "1.8.322",
     commit: "local",
     shortCommit: "local",
     branch: "development",

@@ -556,70 +556,53 @@
     return Array.isArray(row?.manualFields) ? row.manualFields.filter(field => typeof field === "string") : [];
   }
 
-  function hasAnchorUserWork(anchor) {
-    return manualFieldsOf(anchor).length > 0
-      || (anchor?.guys || []).some(guy => manualFieldsOf(guy).length > 0);
-  }
-
-  function anchorRowMatch(importedRow, oldRow) {
-    const oldId = String(oldRow?.anchorId || "").trim().toLowerCase();
-    const importedId = String(importedRow?.anchorId || "").trim().toLowerCase();
-    if (oldId && importedId && oldId === importedId) return true;
-    const oldIndex = String(oldRow?.anchorIndex || "").trim();
-    return Boolean(oldIndex && String(importedRow?.anchorIndex || "").trim() === oldIndex);
-  }
-
-  function mergeAnchorGuysUserWork(importedGuys, oldGuys, reconciliation) {
-    const rows = Array.isArray(importedGuys) ? importedGuys.map(row => ({ ...row })) : [];
+  // Pair every stored row with its updated one. IDs are settled first, so a
+  // renumbered row cannot take the match of the row that had its index.
+  function pairStoredRows(rows, oldRows, idField, indexField) {
+    const clean = value => String(value || "").trim().toLowerCase();
     const claimed = new Set();
-    (oldGuys || []).filter(guy => manualFieldsOf(guy).length).forEach(oldGuy => {
-      const oldId = String(oldGuy.guyId || "").trim().toLowerCase();
-      let matchIndex = oldId
-        ? rows.findIndex((row, index) => !claimed.has(index) && String(row.guyId || "").trim().toLowerCase() === oldId)
-        : -1;
-      const oldIndex = String(oldGuy.guyIndex || "").trim();
-      if (matchIndex < 0 && oldIndex) {
-        matchIndex = rows.findIndex((row, index) => !claimed.has(index) && String(row.guyIndex || "").trim() === oldIndex);
-      }
-      if (matchIndex < 0) {
-        rows.push({ ...oldGuy });
-        reconciliation.anchorEditsPreserved += 1;
+    const matches = new Map();
+    [idField, indexField].forEach(field => {
+      (oldRows || []).forEach(oldRow => {
+        const key = clean(oldRow?.[field]);
+        if (!key || matches.has(oldRow)) return;
+        const index = rows.findIndex((row, position) => !claimed.has(position) && clean(row?.[field]) === key);
+        if (index < 0) return;
+        claimed.add(index);
+        matches.set(oldRow, index);
+      });
+    });
+    return matches;
+  }
+
+  // Refresh imported Anchor/Guys facts and keep the fields the operator edited.
+  // Update Data may carry a single pole, so a stored row missing from the
+  // workbook always stays: its absence is not evidence of removal.
+  function mergeStoredRows(importedRows, oldRows, idField, indexField, reconciliation, mergeChildren) {
+    const rows = Array.isArray(importedRows) ? importedRows.map(row => ({ ...row })) : [];
+    const matches = pairStoredRows(rows, oldRows, idField, indexField);
+    (oldRows || []).forEach(oldRow => {
+      const edited = manualFieldsOf(oldRow);
+      if (!matches.has(oldRow)) {
+        rows.push(JSON.parse(JSON.stringify(oldRow)));
+        reconciliation[edited.length ? "anchorEditsPreserved" : "missingRowsPreserved"] += 1;
         return;
       }
-      claimed.add(matchIndex);
-      const row = { ...rows[matchIndex] };
-      manualFieldsOf(oldGuy).forEach(field => { row[field] = oldGuy[field]; });
-      row.manualFields = Array.from(new Set([...manualFieldsOf(row), ...manualFieldsOf(oldGuy)]));
-      rows[matchIndex] = row;
-      reconciliation.anchorEditsPreserved += 1;
+      const index = matches.get(oldRow);
+      const row = preserveValuesMissingFromUpdate(rows[index], oldRow, reconciliation);
+      edited.forEach(field => { row[field] = oldRow[field]; });
+      row.manualFields = Array.from(new Set([...manualFieldsOf(row), ...edited]));
+      mergeChildren?.(row, oldRow);
+      rows[index] = row;
+      if (edited.length) reconciliation.anchorEditsPreserved += 1;
     });
     return rows;
   }
 
-  // Refresh imported Anchor/Guys facts, but preserve only fields the operator
-  // explicitly edited. Unmatched manually edited rows remain available.
-  function mergeAnchorUserWork(importedAnchors, oldAnchors, reconciliation) {
-    const rows = Array.isArray(importedAnchors) ? importedAnchors.map(anchor => ({
-      ...anchor,
-      guys: Array.isArray(anchor.guys) ? anchor.guys.map(guy => ({ ...guy })) : []
-    })) : [];
-    const claimed = new Set();
-    (oldAnchors || []).filter(hasAnchorUserWork).forEach(oldAnchor => {
-      const matchIndex = rows.findIndex((row, index) => !claimed.has(index) && anchorRowMatch(row, oldAnchor));
-      if (matchIndex < 0) {
-        rows.push({ ...oldAnchor, guys: (oldAnchor.guys || []).map(guy => ({ ...guy })) });
-        reconciliation.anchorEditsPreserved += 1;
-        return;
-      }
-      claimed.add(matchIndex);
-      const row = { ...rows[matchIndex] };
-      manualFieldsOf(oldAnchor).forEach(field => { row[field] = oldAnchor[field]; });
-      row.manualFields = Array.from(new Set([...manualFieldsOf(row), ...manualFieldsOf(oldAnchor)]));
-      row.guys = mergeAnchorGuysUserWork(row.guys, oldAnchor.guys, reconciliation);
-      rows[matchIndex] = row;
-      reconciliation.anchorEditsPreserved += 1;
+  function mergeAnchors(importedAnchors, oldAnchors, reconciliation) {
+    return mergeStoredRows(importedAnchors, oldAnchors, "anchorId", "anchorIndex", reconciliation, (row, oldRow) => {
+      row.guys = mergeStoredRows(row.guys, oldRow.guys, "guyId", "guyIndex", reconciliation);
     });
-    return rows;
   }
 
   // A deleted pole is job-level user intent. Apply its canonical tombstone to
@@ -893,7 +876,7 @@
       const oldMetadata = mappedOldPole.metadata || {};
       const hasImportedAnchors = Object.prototype.hasOwnProperty.call(importedMetadata, "anchors");
       const anchors = hasImportedAnchors
-        ? mergeAnchorUserWork(importedMetadata.anchors, oldMetadata.anchors || [], reconciliation)
+        ? mergeAnchors(importedMetadata.anchors, oldMetadata.anchors || [], reconciliation)
         : (oldMetadata.anchors || importedMetadata.anchors);
       const lowPowerBaseline = importedPole.lowPower
         || mappedOldPole.metadata?.lowPowerBaseline
@@ -915,6 +898,8 @@
         riserActive: mappedOldPole.riserActive === true || mappedOldPole.riserActive === false
           ? mappedOldPole.riserActive
           : preservedPole.riserActive,
+        // The workbook has no proposed ANC size; the import only sets a default.
+        ancSize: mappedOldPole.ancSize || preservedPole.ancSize || "",
         ancDistance: preserveManualAncDistance ? mappedOldPole.ancDistance : (preservedPole.ancDistance || ""),
         ancDistanceManual: Boolean(preserveManualAncDistance || preservedPole.ancDistanceManual),
         secondaryDripLoopActive: Boolean(mappedOldPole.secondaryDripLoopActive || preservedPole.secondaryDripLoopActive),
@@ -932,6 +917,7 @@
             }
           } : {}),
           ...(anchors ? { anchors } : {}),
+          ...(oldMetadata.proposedANCs ? { proposedANCs: oldMetadata.proposedANCs } : {}),
           ...(oldMetadata.unitilNotes ? { unitilNotes: oldMetadata.unitilNotes } : {})
         }
       };

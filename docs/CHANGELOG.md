@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.322 — Update Data anchors
+
+Update Data keeps every existing anchor and guy that the new workbook omits, including unedited ones and poles present only as a span endpoint. It also keeps additional proposed ANCs and the proposed ANC size. Matching anchors are still refreshed. Covered by tests/update-merge.test.js.
+
 ## 1.8.321 — Excel Review
 
 Remove the INTEC Load Cases warning for poles installed in 2018 or later. Missing Year Installed still warns.

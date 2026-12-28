@@ -1,5 +1,7 @@
 # Implementation decisions
 
+- Update Data never deletes an existing Anchor or Guy because the workbook omits it. A workbook may update a single pole, so an absent row is not evidence of removal.
+
 - Excel Review does not warn about Load Cases for INTEC poles installed in 2018 or later. The missing Year Installed warning and the `PLA Existing` load cases are unchanged.
 
 - PCO poles require no Attachment Height or Proposed Midspan comparison in Excel Review.
