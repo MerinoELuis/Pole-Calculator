@@ -21,6 +21,16 @@ const heights = {
 };
 const normalizers = window.ImportNormalizers.create(heights);
 
+const parsedCsv = normalizers.collectionCsv('Id,Sequence,Notes\r\nP1,001,"a, b ""quoted""\nnext line"');
+assert.equal(parsedCsv[1][2], 'a, b "quoted"\nnext line');
+assert.throws(() => normalizers.collectionCsv('Id,Notes\nP1,"unfinished'), /quote/);
+assert.throws(() => normalizers.collectionCsv('Id,Id\nP1,P2'), /duplicate/);
+assert.throws(() => normalizers.collectionCsv('Id,Span Id\nP1,S2'), /Collection/);
+
+assert.throws(() => normalizers.rowsToObjects([
+  ["Id", "Span Id", "Span.ID"], ["P1", "A", "B"]
+], "Span"), /Span has duplicate header "Span.ID" in columns 2 and 3/);
+
 const rows = normalizers.rowsToObjects([
   ["Id", "Sequence", "Mid Span Height.display"],
   [1, 1, "18' 6\""]

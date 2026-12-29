@@ -6,6 +6,8 @@ Excel Review audits the currently imported workbook against the calculator state
 
 The review runs after a successful raw Excel import and after Update Data has reconciled user work. It does not change the active tab. `Re-run Review` first recalculates the complete calculator and then replaces all prior review results.
 
+Committed edits mark the review pending. The next review runs after 400 ms of inactivity or immediately on opening the tab. Undo and redo rebuild results when a source exists and clear them otherwise. Each run builds fresh indexes for pole identities, sheet rows and span connections.
+
 Results remain in memory. The saved job retains the original review source rows, so a loaded job can be reviewed again without storing stale review outcomes.
 
 ## Status Model
@@ -16,7 +18,7 @@ Each Collection row has:
 - `Final Review`: runs only when the imported workbook contains Make Ready or Comm Transfer data; otherwise it displays `N/A` because the workbook is HOA-only.
 - `Overall`: `ERROR`, then `WARNING`, then `PASS`. Final Review `N/A` does not lower Overall status.
 
-Pole results are ordered by Overall severity and then naturally by Sequence or Id. A missing Collection `Id` uses its source row as a visible temporary label so the problem is not lost.
+Pole results follow natural Sequence or Id order regardless of severity. A missing Collection `Id` uses its source row as a visible temporary label so the problem is not lost.
 
 ## HOA Review
 
@@ -59,14 +61,16 @@ When Final Review applies, PLA STATUS must be non-empty. MRE Construction Type m
 
 Height comparisons use `HeightUtils.parseHeight`, so feet/inches and decimal feet are equivalent after conversion to integer inches.
 
-For aerial work, Proposed HOA is compared with Attachment Height and the latest applicable Proposed midspan is compared with Proposed Mid Span using this priority:
+A full PCO does not require Attachment Height or Proposed Mid Span. INTEC Overlash uses the final value, then the calculated proposal, then the matched existing cable on that physical span when available.
+
+For other aerial work, Proposed HOA is compared with Attachment Height and the latest applicable Proposed midspan is compared with Proposed Mid Span using this priority:
 
 1. `finalMidspan`
 2. `msProposed`
 3. `proposedMidspan`
 4. `ocalcMS`
 
-Rows are ranked by span identity or physical connection when those fields exist, then attachment direction, and only then closest height.
+For INTEC routes sharing an attachment height, compare the supplied Span Id, then the exact endpoint when available, then direction. An unmatched explicit span cannot use the other side’s Midspan. A combined multi-direction row without a specific connection follows the AutoMR Fore-first rule among matching proposals.
 
 Make Ready Notes are compared as instructions rather than as exact strings. Action, owner aliases, heights, direction, DG, slack, anchor, and riser markers are normalized. Punctuation, case, whitespace, and line breaks are ignored.
 
@@ -84,7 +88,7 @@ Review cards remain in natural Collection sequence/pole order regardless of seve
 
 Each pole-level non-PASS finding has an `Ignore` control. Ignored findings remain visible in gray inside the expanded pole, but they do not affect HOA, Final, Overall, or summary counts. `Restore` activates the finding again. These job-specific decisions are saved in Calculator JSON and preserved by Update Data.
 
-The `Excel Review` view tab shows the number of poles with active Error or Warning status. Ignored findings do not contribute to this badge. The visible summary shows only Errors, Warnings, and Passed; internal Not Ready status is not displayed as a separate counter.
+The `Excel Review` view tab shows the number of poles with active Error or Warning status. Ignored findings do not contribute to this badge. Errors and Warnings count individual active findings including workbook issues. A pole with both contributes to both counters. Poles passed counts poles with no active problems.
 
 ## Not Applicable
 

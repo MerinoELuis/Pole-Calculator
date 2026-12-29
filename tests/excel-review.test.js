@@ -119,7 +119,20 @@ state.excelReviewSource = {
   commTransfers: { headers: [], rows: [] }
 };
 
+{
+  const row = state.excelReviewSource.spans.rows[0];
+  for (const external of ["P10", "P1234", "X99"]) {
+    row["Linked Collection.Title"] = external;
+    review.runReview();
+    assert.ok(!review.reviewPole("P1").checks.some(c => c.code === "RECIPROCAL_SPAN_WARNING"),
+      "a partial ID must not resolve to a local endpoint");
+  }
+  row["Linked Collection.Title"] = "P2";
+}
+
 let output = review.runReview();
+assert.equal(output.summary.activeWarnings,
+  output.results.flatMap(r => r.checks).filter(c => c.status === "WARNING").length);
 const p1 = review.reviewPole("P1");
 const p2 = review.reviewPole("P2");
 assert.equal(p1.hoaStatus, "WARNING", "Other must not count as Fore/Back and zero Back must warn");
@@ -173,6 +186,33 @@ assert.equal(
   assert.equal(checkMS(), undefined, "One combined attachment uses the Fore cable even when its REF display is blank");
   row["Proposed Mid Span.display"] = "16'5\"";
   assert.equal(checkMS()?.expected, "17'9\"", "The Excel value cannot select the Back Span");
+  // Two New routes have the same HOA. An exact span wins even when the
+  // wrong side was inserted first. A unique direction works without an Id.
+  const previousCalc = sandbox.window.Calculations;
+  sandbox.window.Calculations = { isOverlashSide: () => false };
+  state.spanSides.M1.finalMidspan = "17'9\"";
+  row["Attachment Type"] = "New";
+  row["Attachment Size"] = "24CT Fiber (W)";
+  row["Proposed Mid Span.display"] = "17'9\"";
+  for (const spanId of ["M1", ""]) {
+    row["Span Id"] = spanId;
+    for (let order = 0; order < 2; order++) {
+      assert.equal(checkMS(), undefined);
+      assert.ok(!review.reviewPole("P1").checks.some(c => c.code === "ATTACHMENT_DIRECTION_MISMATCH"));
+      state.spanSides = Object.fromEntries(Object.entries(state.spanSides).reverse());
+    }
+  }
+  row["Other Pole"] = "P20";
+  assert.equal(checkMS().code, "UNMATCHED_EXCEL_MIDSPAN", "a direction cannot override a different endpoint");
+  delete row["Other Pole"];
+  row["Span Id"] = "F1";
+  assert.equal(checkMS().expected, "16'5\"");
+  assert.ok(review.reviewPole("P1").checks.some(c => c.code === "ATTACHMENT_DIRECTION_MISMATCH"));
+  row["Span Id"] = "missing";
+  assert.equal(checkMS().code, "UNMATCHED_EXCEL_MIDSPAN");
+  delete row["Span Id"];
+  sandbox.window.Calculations = previousCalc;
+  row["Attachment Type"] = "Overlash";
   state.poles.P1.pcoActive = true;
   row["Attachment Height.display"] = "";
   row["Proposed Mid Span.display"] = "";
@@ -1040,4 +1080,20 @@ const duplicateOtherReciprocal = review.reviewPole("P5").checks.find(item => (
 assert.ok(duplicateOtherReciprocal, "more than one reverse Other row must remain ambiguous and warn");
 assert.match(duplicateOtherReciprocal.message, /Found 2\./, "the duplicate reciprocal warning should report both compatible reverse rows");
 
+// Count source reads instead of wall time so a slow CI runner is reliable.
+let reads = 0;
+const collection = Array.from({ length: 200 }, (_, index) => ({
+  get Id() { reads++; return "P" + (index + 1); }, Sequence: index + 1
+}));
+state.excelReviewSource = {
+  collection: { headers: ["Id", "Sequence"], rows: collection },
+  makeReady: { headers: ["Id", "Make Ready Notes"], rows: [{ Id: "P1", "Make Ready Notes": "Review" }] }
+};
+state.poles = Object.fromEntries(collection.map(({ Id }) => [Id, { poleId: Id }]));
+reads = 0;
+assert.equal(review.runReview().results.length, 200);
+assert.ok(reads < collection.length * 10, "Collection must not be read again for each pole");
+state.excelReviewSource.collection.rows = [collection[1]];
+assert.equal(review.runReview().results.length, 1);
+assert.equal(review.getResults()[0].poleId, "P2", "per-run indexes must not retain a previous source");
 console.log("Excel Review tests passed.");

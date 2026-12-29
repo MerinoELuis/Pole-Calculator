@@ -78,6 +78,18 @@ assert.deepEqual(JSON.parse(JSON.stringify(result.payload.makeReady)), [
   { id: "P6", text: "Replace pole due to UG." },
   { id: "P8-78001 STEEL", text: "Preserve alias-linked pole MR." }
 ], "generated Make Ready text is included for every real Collection pole in numeric order, even without fiber or when UG/PCO");
+const pcoJob = { ...state, spanSides: {
+  retained: { spanId: "p3p4", poleId: "P4", proposedHOA: "20'", finalMidspan: "17'" }
+} };
+const pcoResult = window.AutoMRExport.inspect(pcoJob);
+const pco = pcoResult.payload.poles.find(pole => pole.id === "P4");
+assert.ok(pco.assignments.length);
+assert.ok(!("hoa" in pco) && !("midspan" in pco));
+assert.equal(pcoResult.readiness.ready, 3);
+assert.equal(pcoResult.readiness.total, 7);
+assert.equal(pcoResult.readiness.incomplete.find(row => row.id === "P3").missing[0], "Make Ready Notes");
+assert.ok(!("readiness" in pcoResult.payload));
+
 const pole1 = result.payload.poles.find(pole => pole.id === "P1");
 assert.equal(pole1.installType, "NEW");
 assert.equal(pole1.messengerSize, "6.6M");

@@ -421,6 +421,32 @@
     return state;
   }
 
+  // Workbook readers build their graph through the store. Stage that synchronous
+  // work away from the live graph, including any relation indexes.
+  function stageImport(read) {
+    const previous = state;
+    const previousRelations = relations;
+    state = emptyState();
+    relations = null;
+    try {
+      return read();
+    } finally {
+      state = previous;
+      relations = previousRelations;
+    }
+  }
+
+  function installJob(candidate, afterInstall) {
+    const previous = state;
+    try {
+      global.AppStore.setState(candidate);
+      afterInstall();
+    } catch (error) {
+      state = previous;
+      throw error;
+    }
+  }
+
   function getPole(poleId) { return state.poles[poleId] || null; }
   function getSpan(spanId) { return state.spans[spanId] || null; }
 
@@ -1544,6 +1570,8 @@
     getState,
     setState,
     resetState,
+    stageImport,
+    installJob,
     saveToLocal,
     loadFromLocal,
     createPole,

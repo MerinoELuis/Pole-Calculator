@@ -7,7 +7,7 @@
   --line: #dbe4f0;
   --primary: #2563eb;
   --primary-dark: #1e40af;
-  --success: #059669;
+  --success: #047857;
   --danger: #dc2626;
   --warning: #d97706;
   --info: #0891b2;
@@ -56,7 +56,7 @@ html[data-theme="dark"] .btn.btn-primary:hover {
   border-color: #93c5fd;
 }
 html[data-theme="dark"] .btn.btn-success {
-  background: #059669;
+  background: #047857;
   border-color: #34d399;
   color: #fff;
 }
@@ -1340,7 +1340,7 @@ td textarea.input { min-width: 160px; min-height: 42px; resize: vertical; }
   background: #fef2f2;
 }
 .mini-btn[data-clear-comm-movements] {
-  background: #c4515b;
+  background: #b63b47;
   border-color: #d98a91;
   color: #ffffff;
 }
@@ -1350,7 +1350,7 @@ td textarea.input { min-width: 160px; min-height: 42px; resize: vertical; }
   color: #ffffff;
 }
 .mini-btn[data-delete-pole] {
-  background: #c4515b;
+  background: #b63b47;
   border-color: #d98a91;
   color: #ffffff;
 }
@@ -1368,7 +1368,7 @@ td textarea.input { min-width: 160px; min-height: 42px; resize: vertical; }
   border-color: #e6c98e;
 }
 .review-ignore-btn[data-review-ignore-value="true"] {
-  background: #c4515b;
+  background: #b63b47;
   border-color: #d98a91;
   color: #ffffff;
 }

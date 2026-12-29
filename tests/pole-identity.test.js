@@ -184,6 +184,10 @@ assert.equal(AppStore.getSpanCommsForPole("P4-313603 RECOLLECT").find(row => row
   assert.equal(restored.spans.S1.toPole, "Unknown-S1", "debug JSON must repair stale ambiguous links");
   assert.equal(restored.spans.S2.toPole, "Unknown-S2", "debug JSON must repair a stale self-link even without a source row");
   assert.ok(restored.poles["Unknown-S1"].isGenerated, "repaired JSON endpoints must remain generated Unknown poles");
+  assert.throws(() => ExcelImport.importOriginalWorkbook({
+    SheetNames: ["Collection"], Sheets: { Collection: [["Collection ID", "Sequence"], ["job", "001"]] }
+  }, "invalid.xlsx"), /any pole/);
+  assert.equal(AppStore.getState(), restored, "a Collection ID alone cannot replace the active job");
   console.log("Canonical pole identity import tests passed.");
 })().catch(error => {
   console.error(error);

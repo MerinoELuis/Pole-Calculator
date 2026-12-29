@@ -32,7 +32,31 @@
   ];
 
   let current = emptyResults();
-  let rowsForPoleCache = new Map();
+  // These indexes live for exactly one synchronous review. Never reuse a
+  // previous job's rows or aliases when importing, editing or undoing.
+  let indexes;
+
+  function groupBy(items, keyFor) {
+    const groups = new Map();
+    items.forEach((item, index) => {
+      const key = keyFor(item, index);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    });
+    return groups;
+  }
+
+  function buildIndexes() {
+    const state = S().getState();
+    return {
+      poles: groupBy(Object.keys(state.poles || {}), id => S().canonicalPoleIdentity(id)),
+      aliases: groupBy(Object.entries(state.poleIdAliases || {}), ([id]) => S().canonicalPoleIdentity(id)),
+      sheets: new Map(),
+      mr: new Map(),
+      anchors: groupBy(rows("anchors").map((row, index) => ({ row, index })),
+        ({ row }) => normalizedText(pick(row, ["Id", "Pole ID"], { contains: false })))
+    };
+  }
 
   function emptyResults() {
     return {
@@ -189,7 +213,7 @@
   }
 
   function collectionPoleId(row) {
-    return text(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"]));
+    return text(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"], { contains: false }));
   }
 
   function currentPoleIdForSource(value) {
@@ -201,20 +225,17 @@
       const id = text(value);
       if (state.poles?.[id]) return id;
       const canonicalId = S().canonicalPoleIdentity(id);
-      const matches = Object.keys(state.poles || {}).filter(poleId => S().canonicalPoleIdentity(poleId) === canonicalId);
+      const matches = indexes.poles.get(canonicalId) || [];
       return matches.length === 1 ? matches[0] : "";
     };
     const directAlias = poleForCanonicalIdentity(aliases[sourceId]);
     if (directAlias) return directAlias;
 
-    const directCanonicalMatches = Object.keys(state.poles || {}).filter(poleId =>
-      S().canonicalPoleIdentity(poleId) === S().canonicalPoleIdentity(sourceId)
-    );
+    const canonical = S().canonicalPoleIdentity(sourceId);
+    const directCanonicalMatches = indexes.poles.get(canonical) || [];
     if (directCanonicalMatches.length === 1) return directCanonicalMatches[0];
 
-    const canonical = S().canonicalPoleIdentity(sourceId);
-    const targets = new Set(Object.entries(aliases)
-      .filter(([alias]) => S().canonicalPoleIdentity(alias) === canonical)
+    const targets = new Set((indexes.aliases.get(canonical) || [])
       .map(([, target]) => poleForCanonicalIdentity(target))
       .filter(Boolean));
     if (targets.size === 1) return Array.from(targets)[0];
@@ -256,7 +277,7 @@
         sourcePoleId,
         displayPoleId: poleId || `Collection row ${index + 2}`,
         sequence: collectionSequence(row),
-        collectionId: text(pick(row, ["collectionId", "Collection ID"]))
+        collectionId: text(pick(row, ["collectionId", "Collection ID"], { contains: false }))
       };
     });
     const timestamp = entry => {
@@ -317,24 +338,21 @@
     if (maps.byCollection.has(candidate)) return maps.byCollection.get(candidate);
     const canonical = S().canonicalPoleIdentity(value);
     if (maps.byCanonicalPole.has(canonical)) return maps.byCanonicalPole.get(canonical);
-    for (const [key, poleId] of maps.byPole.entries()) {
-      if (candidate.includes(key) || key.includes(candidate)) return poleId;
-    }
     return "";
   }
 
   function spanModels(entries, maps) {
     return rows("spans").map((row, index) => {
-      const sourceId = text(pick(row, ["Id", "Pole ID", "Pole", "From Pole"]));
-      const sourceCollection = text(pick(row, ["collectionId", "Collection ID"]));
-      const linkedTitle = text(pick(row, ["Linked Collection.Title", "Linked Collection Title", "Other Pole", "To Pole", "Remote Pole"]));
-      const linkedCollectionId = text(pick(row, ["Linked Collection.ID", "Linked Collection ID"]));
+      const sourceId = text(pick(row, ["Id", "Pole ID", "Pole", "From Pole"], { contains: false }));
+      const sourceCollection = text(pick(row, ["collectionId", "Collection ID"], { contains: false }));
+      const linkedTitle = text(pick(row, ["Linked Collection.Title", "Linked Collection Title", "Other Pole", "To Pole", "Remote Pole"], { contains: false }));
+      const linkedCollectionId = text(pick(row, ["Linked Collection.ID", "Linked Collection ID"], { contains: false }));
       const fromPole = resolvePole(sourceId, maps) || maps.byCollection.get(normalizedText(sourceCollection)) || sourceId;
       const toPole = resolvePole(linkedTitle, maps) || maps.byCollection.get(normalizedText(linkedCollectionId)) || "";
       return {
         row,
         sourceRow: index + 2,
-        spanId: text(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"])),
+        spanId: text(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"], { contains: false })),
         spanIndex: text(pick(row, ["Span Index"])),
         typeRaw: text(pick(row, ["Type"])),
         type: normalizeSpanType(pick(row, ["Type"])),
@@ -346,7 +364,7 @@
         hasConnectionData: Boolean(linkedTitle || linkedCollectionId),
         details: {
           spanIndex: text(pick(row, ["Span Index"])),
-          spanId: text(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"])),
+          spanId: text(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"], { contains: false })),
           type: text(pick(row, ["Type"])),
           linkedCollectionTitle: linkedTitle
         }
@@ -361,30 +379,28 @@
 
   function rowsForPole(sheetName, poleId) {
     const wanted = normalizedText(poleId);
-    const cacheKey = `${sheetName}::${wanted}`;
-    if (rowsForPoleCache.has(cacheKey)) return rowsForPoleCache.get(cacheKey);
-    const matches = rows(sheetName).filter(row => normalizedText(currentPoleIdForSource(
-      pick(row, ["Id", "Pole ID", "PoleId", "Pole", "Structure Number"])
-    )) === wanted);
-    if (sheetName !== "makeReady") {
-      rowsForPoleCache.set(cacheKey, matches);
-      return matches;
+    if (!indexes.sheets.has(sheetName)) {
+      indexes.sheets.set(sheetName, groupBy(rows(sheetName), row => normalizedText(currentPoleIdForSource(
+        pick(row, ["Id", "Pole ID", "PoleId", "Pole", "Structure Number"], { contains: false })
+      ))));
     }
-
-    const entries = collectionEntries().filter(entry => normalizedText(entry.poleId) === wanted);
+    const matches = indexes.sheets.get(sheetName).get(wanted) || [];
+    if (sheetName !== "makeReady") return matches;
+    if (indexes.mr.has(wanted)) return indexes.mr.get(wanted);
+    const entries = indexes.entries.get(wanted) || [];
     const entriesByCollectionId = new Map(entries
       .filter(entry => entry.collectionId)
       .map(entry => [normalizedText(entry.collectionId), entry]));
     const entriesByPoleId = new Map(entries.map(entry => [normalizedText(entry.poleId), entry]));
     const unique = new Map();
     matches.forEach((row, index) => {
-      const collectionId = text(pick(row, ["collectionId", "Collection ID"]));
+      const collectionId = text(pick(row, ["collectionId", "Collection ID"], { contains: false }));
       const sourcePoleId = collectionPoleId(row);
       const resolvedPoleId = currentPoleIdForSource(sourcePoleId);
       const entry = (collectionId && entriesByCollectionId.get(normalizedText(collectionId)))
         || entriesByPoleId.get(normalizedText(resolvedPoleId));
-      const recordId = text(pick(row, ["Make Ready Id", "Make Ready ID", "MR ID"]))
-        || text(pick(row, ["Make Ready Index", "MR Index"]));
+      const recordId = text(pick(row, ["Make Ready Id", "Make Ready ID", "MR ID"], { contains: false }))
+        || text(pick(row, ["Make Ready Index", "MR Index"], { contains: false }));
       // Without a stable Make Ready identity, keep every row; it may represent
       // a separate attachment on the same pole.
       if (!recordId) {
@@ -404,7 +420,7 @@
       }
     });
     const result = Array.from(unique.values()).sort((a, b) => a.index - b.index).map(item => item.row);
-    rowsForPoleCache.set(cacheKey, result);
+    indexes.mr.set(wanted, result);
     return result;
   }
 
@@ -581,9 +597,7 @@
 
   function addAnchorChecks(result, poleId) {
     const wanted = normalizedText(poleId);
-    rows("anchors").forEach((row, index) => {
-      const rowPoleId = text(pick(row, ["Id", "Pole ID"], { contains: false }));
-      if (!rowPoleId || normalizedText(rowPoleId) !== wanted) return;
+    (indexes.anchors.get(wanted) || []).forEach(({ row, index }) => {
       const missing = missingAnchorFields(row);
       if (!missing.length) return;
       add(result, {
@@ -595,9 +609,7 @@
   }
 
   function addUnassignedAnchorChecks(globalChecks) {
-    rows("anchors").forEach((row, index) => {
-      const poleId = text(pick(row, ["Id", "Pole ID"], { contains: false }));
-      if (poleId) return;
+    (indexes.anchors.get("") || []).forEach(({ row, index }) => {
       const missing = missingAnchorFields(row);
       globalChecks.push(check({
         phase: "HOA", section: "Anchor", code: "ANCHOR_MISSING_REQUIRED_DATA", status: "ERROR",
@@ -653,17 +665,18 @@
     });
   }
 
-  function addReciprocalChecks(result, poleSpans, allSpans) {
+  function addReciprocalChecks(result, poleSpans, spansByPole) {
     poleSpans.filter(span => spanRelationOf(span) === "FORE" || spanRelationOf(span) === "BACK").forEach(span => {
       if (!span.hasConnectionData || !span.toPole) return;
       const relation = spanRelationOf(span);
       const expectedType = relation === "FORE" ? "BACK" : "FORE";
-      const endpointReverse = allSpans.filter(candidate => (
+      const targetSpans = spansByPole.get(normalizedText(span.toPole)) || [];
+      const endpointReverse = targetSpans.filter(candidate => (
         normalizedText(candidate.fromPole) === normalizedText(span.toPole)
         && normalizedText(candidate.toPole) === normalizedText(span.fromPole)
       ));
       const targetForeSpans = relation === "BACK"
-        ? allSpans.filter(candidate => (
+        ? targetSpans.filter(candidate => (
           normalizedText(candidate.fromPole) === normalizedText(span.toPole)
           && spanRelationOf(candidate) === "FORE"
         ))
@@ -692,7 +705,7 @@
     });
   }
 
-  function addEnvironmentChecks(result, poleSpans, allSpans, environmentPairsSeen) {
+  function addEnvironmentChecks(result, poleSpans, spansByPole, environmentPairsSeen) {
     poleSpans.forEach(span => {
       const fromPole = normalizedText(span.fromPole);
       const toPole = normalizedText(span.toPole);
@@ -700,7 +713,7 @@
       // between two distinct poles. Unlinked spans (or self-references) on the
       // same Collection must not be compared as reciprocal spans.
       if (!span.hasConnectionData || !fromPole || !toPole || fromPole === toPole || !span.environment) return;
-      const reverse = allSpans.filter(candidate => (
+      const reverse = (spansByPole.get(toPole) || []).filter(candidate => (
         candidate.hasConnectionData
         && normalizedText(candidate.fromPole)
         && normalizedText(candidate.toPole)
@@ -781,7 +794,11 @@
 
   function buildSummary(results, globalChecks) {
     const activeGlobalChecks = globalChecks.filter(item => !item.ignored);
+    const active = results.flatMap(result => result.checks).filter(item => item.applicable !== false && !item.ignored);
     return {
+      activeWarnings: active.filter(item => item.status === "WARNING").length + activeGlobalChecks.filter(item => item.status === "WARNING").length,
+      activeErrors: active.filter(item => item.status === "ERROR").length + activeGlobalChecks.filter(item => item.status === "ERROR").length,
+      flaggedPoles: results.filter(result => result.overallStatus !== "PASS").length,
       errors: results.filter(result => result.overallStatus === "ERROR").length + activeGlobalChecks.filter(item => item.status === "ERROR").length,
       warnings: results.filter(result => result.overallStatus === "WARNING").length + activeGlobalChecks.filter(item => item.status === "WARNING").length,
       passed: results.filter(result => result.overallStatus === "PASS").length,
@@ -802,11 +819,24 @@
   });
 
   function runReview() {
-    rowsForPoleCache = new Map();
+    const previous = current;
+    indexes = buildIndexes();
+    try {
+      return S().withRelations ? S().withRelations(reviewWorkbook) : reviewWorkbook();
+    } catch (error) {
+      current = previous;
+      throw error;
+    } finally {
+      indexes = null;
+    }
+  }
+
+  function reviewWorkbook() {
     current = emptyResults();
     const entries = collectionEntries();
+    indexes.entries = groupBy(entries, entry => normalizedText(entry.poleId));
     const maps = collectionMaps(entries);
-    const spans = spanModels(entries, maps);
+    const spans = groupBy(spanModels(entries, maps), span => normalizedText(span.fromPole));
     const environmentPairsSeen = new Set();
     const finalReviewApplicable = workbookHasFinalReviewData();
 
@@ -830,7 +860,7 @@
         overallStatus: "PASS",
         checks: []
       };
-      const poleSpans = spans.filter(span => normalizedText(span.fromPole) === normalizedText(entry.poleId));
+      const poleSpans = spans.get(normalizedText(entry.poleId)) || [];
       addCollectionChecks(result, entry);
       addAnchorChecks(result, entry.poleId);
       addSpanCountChecks(result, poleSpans);
@@ -944,6 +974,7 @@
     setCheckIgnored,
     setAllWarningsIgnored,
     warningControlState,
-    clearResults
+    clearResults,
+    restoreResults(review) { current = review; }
   };
 })(window);

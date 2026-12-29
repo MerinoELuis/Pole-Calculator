@@ -1,0 +1,180 @@
+const { test, expect } = require("@playwright/test");
+const fixture = require("../fixtures/compact-normal-state.json");
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.writes = [];
+    Object.defineProperty(window, "indexedDB", { value: undefined });
+    window.showOpenFilePicker = async () => {
+      const { name, data } = window.nextFile;
+      return [{
+        name,
+        getFile: async () => new File([data], name),
+        createWritable: async () => ({
+          async write(value) {
+            const { state } = JSON.parse(value);
+            window.writes.push({ name, job: state.jobName, poles: Object.keys(state.poles),
+              hoa: Object.values(state.spanSides).find(side => side.poleId === "P1")?.proposedHOA });
+            if (window.delay) await new Promise(resolve => { window.finishWrite = resolve; });
+          },
+          async close() {}
+        })
+      }];
+    };
+    window.showSaveFilePicker = async () => { throw new Error("Unexpected save picker"); };
+  });
+  await page.goto("/");
+});
+
+async function open(page, name, data = JSON.stringify({ app: "pole-calculator", state: { ...fixture, jobName: name } })) {
+  await page.evaluate(file => { window.nextFile = file; }, { name, data });
+  await page.click("#loadLocalBtn");
+}
+
+async function load(page, name) {
+  await open(page, name);
+  await expect(page.locator("#jobNameInput")).toHaveValue(name);
+}
+
+async function csv(page, input, content) {
+  await page.setInputFiles(input, { name: "data.csv", mimeType: "text/csv", buffer: Buffer.from(content) });
+  await expect(page.locator(input)).toHaveValue("");
+}
+
+test("failed JSON loads preserve the current model, save destination and clean status", async ({ page }) => {
+  await load(page, "A");
+  for (const data of ["{", '{"poles":[],"spans":[]}', '{"app":"other","poles":{},"spans":{}}']) {
+    await open(page, "B", data);
+    await expect(page.locator("#jobNameInput")).toHaveValue("A");
+    await expect(page.locator("#saveLocalBtn")).toHaveText("Save");
+    await page.click("#saveLocalBtn");
+  }
+  expect(await page.evaluate(() => writes.map(w => [w.name, w.job]))).toEqual([["A", "A"], ["A", "A"], ["A", "A"]]);
+});
+
+test("Load starts a fresh history and drafts use native undo", async ({ page }) => {
+  await load(page, "A");
+  await load(page, "B");
+  await page.keyboard.press("Control+z");
+  await expect(page.locator("#jobNameInput")).toHaveValue("B");
+  const name = page.locator("#jobNameInput");
+  await name.press("End");
+  await name.pressSequentially("x");
+  await name.press("Control+z");
+  await expect(name).toHaveValue("B");
+  await page.click("#saveLocalBtn");
+  expect(await page.evaluate(() => writes[0])).toMatchObject({ job: "B", name: "B" });
+});
+
+test("Ctrl+S commits the active height and a slow write keeps later edits dirty", async ({ page }) => {
+  await load(page, "A");
+  const hoa = page.locator('[data-field="proposedHOA"]:visible').first();
+  await expect(hoa).toHaveAccessibleName(/proposed HOA.*P1/i);
+  await hoa.fill("21'");
+  await page.evaluate(() => { window.delay = true; });
+  await hoa.press("Control+s");
+  await page.waitForFunction(() => window.finishWrite !== undefined);
+  expect(await page.evaluate(() => writes[0].hoa)).toBe("21'");
+  await page.fill("#jobNameInput", "later");
+  await page.press("#jobNameInput", "Enter");
+  await page.evaluate(() => window.finishWrite());
+  await expect(page.locator("#saveLocalBtn")).toHaveText("Save *");
+  await page.evaluate(() => { window.delay = false; });
+  await page.click("#saveLocalBtn");
+  expect(await page.evaluate(() => writes[1].job)).toBe("later");
+});
+
+test("invalid raw imports and failed updates cannot replace a saved job", async ({ page }) => {
+  await load(page, "A");
+  for (const input of ["#excelFileInput", "#updateExcelFileInput"]) {
+    await csv(page, input, "Id,Sequence\n,001");
+    await expect(page.locator("#jobNameInput")).toHaveValue("A");
+    await expect(page.locator("#saveLocalBtn")).toHaveText("Save");
+  }
+  await page.evaluate(() => {
+    const run = ExcelReview.runReview;
+    ExcelReview.runReview = () => { ExcelReview.runReview = run; throw new Error("Synthetic review failure"); };
+  });
+  await csv(page, "#updateExcelFileInput", "Id,Sequence\nP1,001");
+  await page.click("#saveLocalBtn");
+  expect(await page.evaluate(() => writes[0])).toMatchObject({ job: "A", name: "A", poles: ["P1", "P2"] });
+  await page.keyboard.press("Control+z");
+  await expect(page.locator("#jobNameInput")).toHaveValue("A");
+});
+
+test("CSV by keyboard, zero-overlap confirmation, undo and redo restore review", async ({ page }) => {
+  const picker = page.waitForEvent("filechooser");
+  await page.press("#importExcelBtn", "Enter");
+  await (await picker).setFiles({ name: "job.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Id,Sequence,Notes\nP1,001,\"example, one\"\nP2,002,two") });
+  await expect(page.locator("#jobNameInput")).toHaveValue("job");
+  await page.setInputFiles("#updateExcelFileInput", { name: "other.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Id,Sequence\nZ3,003") });
+  await page.click("[data-dialog-cancel]");
+  await expect(page.locator("#updateExcelFileInput")).toHaveValue("");
+  expect(await page.evaluate(() => Object.keys(AppStore.getState().poles))).toEqual(["P1", "P2"]);
+  await page.keyboard.press("Control+z");
+  await page.click('[data-view-tab="excelReview"]');
+  await expect(page.locator("[data-review-result-pole]")).toHaveCount(0);
+  await page.keyboard.press("Control+y");
+  await page.click('[data-view-tab="excelReview"]');
+  await expect(page.locator("[data-review-result-pole]")).toHaveCount(2);
+});
+
+test("an intentional extension keeps the original destination and is undoable", async ({ page }) => {
+  await load(page, "A");
+  await page.setInputFiles("#updateExcelFileInput", { name: "other.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Id,Sequence\nZ3,003") });
+  await page.getByRole("button", { name: "Combine jobs" }).click();
+  await expect(page.locator("#updateExcelFileInput")).toHaveValue("");
+  await page.click("#saveLocalBtn");
+  const saved = await page.evaluate(() => writes[0]);
+  expect(saved.name).toBe("A");
+  expect(saved.poles.sort()).toEqual(["P1", "P2", "Z3"]);
+  await page.keyboard.press("Control+z");
+  expect(await page.evaluate(() => Object.keys(AppStore.getState().poles))).toEqual(["P1", "P2"]);
+});
+
+test("Auto Proposed rolls back model, history and dirty flag on errors", async ({ page }) => {
+  await load(page, "A");
+  await page.evaluate(() => {
+    Calculations.autoCalculateMovements = async () => {
+      AppStore.resetState();
+      throw new Error("Synthetic solver failure");
+    };
+  });
+  await page.click("#autoCalculateBtn");
+  await expect(page.getByText(/Synthetic solver failure/)).toBeVisible();
+  await expect(page.locator("#saveLocalBtn")).toHaveText("Save");
+  await page.keyboard.press("Control+z");
+  await expect(page.locator("#saveLocalBtn")).toHaveText("Save");
+  await page.click("#saveLocalBtn");
+  expect(await page.evaluate(() => writes[0])).toMatchObject({ job: "A", poles: ["P1", "P2"] });
+});
+
+test("review uses the latest edits and shows warnings even for a pole with errors", async ({ page }) => {
+  const state = { ...fixture, jobName: "test", excelReviewSource: {
+    collection: { headers: ["Id", "Sequence"], rows: [{ Id: "P1", Sequence: "P1" }] },
+    makeReady: { headers: ["Id", "Attachment Height.display"], rows: [{ Id: "P1", "Attachment Height.display": "22'" }] }
+  } };
+  await open(page, "test", JSON.stringify({ state }));
+  const hoa = page.locator('[data-field="proposedHOA"]:visible').first();
+  await hoa.fill("20 ft 6 in");
+  await hoa.press("Enter");
+  await page.click('[data-view-tab="excelReview"]');
+  const mismatch = await page.evaluate(() => ExcelReview.reviewPole("P1").checks.find(c => c.code === "PROPOSED_HOA_MISMATCH"));
+  expect(mismatch.expected).toBe("20'6\"");
+  const counts = await page.evaluate(() => {
+    const warnings = ExcelReview.getResults().flatMap(row => row.checks)
+      .filter(check => check.status === "WARNING" && check.applicable !== false && !check.ignored);
+    return { all: warnings.length, final: warnings.filter(check => check.phase === "FINAL").length };
+  });
+  expect(counts.all).toBeGreaterThan(counts.final);
+  const badge = page.locator(".review-summary-item.warning strong");
+  await expect(badge).toHaveText(String(counts.all));
+  await expect(page.locator(".review-summary-item.error strong")).not.toHaveText("0");
+  await page.click("#ignoreHoaWarningsBtn");
+  await expect(badge).toHaveText(String(counts.final));
+  await page.click("#ignoreHoaWarningsBtn");
+  await expect(badge).toHaveText(String(counts.all));
+});

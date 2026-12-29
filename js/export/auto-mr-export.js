@@ -146,10 +146,15 @@
   // IKE stores one attachment per pole. The Fore Span supplies its height and
   // Midspan; each value falls back separately to another aerial span. The
   // Midspan is the displayed result (finalMidspan), as in Excel Review.
-  function proposedForPole(state, poleId, installType = "", { review = false, reviewHoa = null } = {}) {
+  function proposedForPole(state, poleId, installType = "", { review = false, reviewHoa = null, reviewSpanIds = null } = {}) {
+    const pole = state?.poles?.[poleId];
+    if (pole?.pcoActive || pole?.ugActive || ["PCO", "UG"].includes(pole?.poleResolution)) return {};
     const kindOrder = { F: 0, O: 1, B: 2 };
-    const sides = Object.values(state?.spanSides || {})
-      .filter(side => text(side?.poleId) === poleId)
+    const candidates = review && state === global.AppStore?.getState?.() && global.AppStore.getSpanSidesForPole
+      ? global.AppStore.getSpanSidesForPole(poleId)
+      : Object.values(state?.spanSides || {}).filter(side => text(side?.poleId) === poleId);
+    const sides = candidates
+      .filter(side => !reviewSpanIds || reviewSpanIds.has(side.spanId))
       .filter(side => reviewHoa === null || heightInches(side.proposedHOA) === reviewHoa)
       .map(side => {
         const own = state?.spans?.[side.spanId];
@@ -279,7 +284,19 @@
         assignments: pole.assignments
       }))
     };
-    return { canExport: !reason, reason, payload, poles };
+    // Match the AsisMR v3 reader without changing the external payload.
+    const byId = new Map(payload.poles.map(pole => [pole.id, pole]));
+    const incomplete = [];
+    for (const note of makeReady) {
+      const pole = byId.get(note.id);
+      const missing = [];
+      if (!text(pole?.attachmentSize)) missing.push("Attachment Size");
+      if (!["NEW", "OVERLASH"].includes(pole?.installType)) missing.push("Attachment Type");
+      if (!text(note.text)) missing.push("Make Ready Notes");
+      if (missing.length) incomplete.push({ id: note.id, missing });
+    }
+    const readiness = { ready: makeReady.length - incomplete.length, total: makeReady.length, incomplete };
+    return { canExport: !reason, reason, payload, poles, readiness };
   }
 
   function exportAutoMRJson(state = global.AppStore?.getState?.()) {

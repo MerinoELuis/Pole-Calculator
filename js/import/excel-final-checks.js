@@ -60,6 +60,7 @@
 
     function poleById(poleId) {
       const wanted = normalizedText(poleId);
+      if (S().getState().poles?.[poleId]) return S().getState().poles[poleId];
       return Object.values(S().getState().poles || {}).find(pole => normalizedText(pole.poleId) === wanted) || null;
     }
 
@@ -97,13 +98,15 @@
         .filter(item => !used.has(item.index))
         .map(item => {
           const rawSpanId = text(pick(item.row, ["Span Id", "Span ID", "spanId"], { contains: false }));
-          const rawConnection = text(pick(item.row, ["Linked Collection.Title", "Other Pole", "To Pole"], { contains: true }));
+          const rawConnection = text(pick(item.row, ["Linked Collection.Title", "Other Pole", "To Pole"], { contains: false }));
           const directions = attachmentDirection(pick(item.row, ["Attachment Size"], { contains: true }));
           const actualHeight = H().parseHeight(heightValue(item.row, ["Attachment Height.display", "Attachment Height Display"], ["Attachment Height"]));
           let score = 0;
-          if (rawSpanId && rawSpanId === expected.spanId) score += 100;
-          if (rawConnection && normalizedText(rawConnection).includes(normalizedText(expected.otherPole))) score += 70;
-          if (expected.direction && directions.includes(expected.direction.toUpperCase())) score += 40;
+          const routes = isIntecProject() ? expected.alternatives : [expected];
+          if (rawSpanId && routes.some(route => route.spanId === rawSpanId)) score += 200;
+          if (rawConnection && routes.some(route => route.otherPole &&
+            S().canonicalPoleIdentity(rawConnection) === S().canonicalPoleIdentity(route.otherPole))) score += 70;
+          if (routes.some(route => route.direction && directions.includes(route.direction.toUpperCase()))) score += 40;
           if (expectedHeight !== null && actualHeight !== null) score -= Math.abs(expectedHeight - actualHeight) / 100;
           return { ...item, score };
         })
@@ -174,6 +177,16 @@
 
     function addProposedComparisons(result, poleId, makeReadyRows) {
       const expected = proposedExpectations(poleId);
+      // IKE may have one row for several attachments. Match the physical
+      // span first, then its HOA, before consuming that row.
+      if (isIntecProject() && makeReadyRows.length === 1 && expected.length > 1) {
+        const row = makeReadyRows[0];
+        const spanId = text(pick(row, ["Span Id", "Span ID", "spanId"], { contains: false }));
+        const hoa = H().parseHeight(heightValue(row, ["Attachment Height.display"], ["Attachment Height"]));
+        const rank = item => (spanId && item.alternatives.some(route => route.spanId === spanId) ? 2 : 0)
+          + Number(hoa !== null && H().parseHeight(item.proposedHOA) === hoa);
+        expected.sort((a, b) => rank(b) - rank(a));
+      }
       const used = new Set();
       const missing = [];
       expected.forEach(item => {
@@ -193,28 +206,43 @@
         }
 
         const excelMS = heightValue(selected.row, ["Proposed Mid Span.display", "Proposed Midspan.display", "Proposed Mid Span Display"], ["Proposed Mid Span", "Proposed Midspan"]);
-        if (item.alternatives.some(route => route.overlash)) {
+        const spanId = text(pick(selected.row, ["Span Id", "Span ID", "spanId"], { contains: false }));
+        if (isIntecProject() && (item.alternatives.length > 1 || item.overlash || (item.spanId && spanId))) {
           const directions = attachmentDirection(pick(selected.row, ["Attachment Size"], { contains: true }));
-          const spanId = text(pick(selected.row, ["Span Id", "Span ID", "spanId"], { contains: false }));
           const routes = item.alternatives;
           const exact = routes.filter(route => spanId && route.spanId === spanId);
-          const matching = exact.length ? exact : routes.filter(route =>
+          const linked = text(pick(selected.row, ["Linked Collection.Title", "Other Pole", "To Pole"], { contains: false }));
+          const byEndpoint = linked ? routes.filter(route => route.otherPole &&
+            S().canonicalPoleIdentity(route.otherPole) === S().canonicalPoleIdentity(linked)) : [];
+          const matching = spanId ? exact : linked ? byEndpoint : routes.filter(route =>
             !directions.length || directions.includes(text(route.direction).toUpperCase()));
           const install = text(pick(selected.row, ["Attachment Type"])).toUpperCase();
           // IKE stores one MS per pole. A combined attachment follows the
           // same Fore-first selection as AutoMR, independent of the Excel MS.
-          const combined = !spanId && makeReadyRows.length === 1 && directions.length > 1 && matching.length
+          const combined = !spanId && !linked && makeReadyRows.length === 1 && directions.length > 1 && matching.length
             && ["OVERLASH", "NEW"].includes(install);
           if (combined) {
             const ms = global.AutoMRExport?.proposedForPole(S().getState(), poleId, install, {
-              review: true, reviewHoa: H().parseHeight(item.proposedHOA)
+              review: true, reviewHoa: H().parseHeight(item.proposedHOA),
+              reviewSpanIds: new Set(matching.map(route => route.spanId))
             }).midspan;
             item.proposedMidspan = ms == null ? "" : H().formatHeight(ms);
           } else {
             const heights = new Set(matching.map(route => H().parseHeight(route.proposedMidspan)));
             item.proposedMidspan = heights.size === 1 && !heights.has(null) ? matching[0].proposedMidspan : "";
           }
-          if (matching.length === 1 || (combined && matching.length)) item.direction = matching[0].direction;
+          if (matching.length) {
+            // A single direction can identify several physical rows. Only
+            // compare their MS when they agree. Never borrow from another side.
+            item.direction = matching.find(route => directions.includes(text(route.direction).toUpperCase()))?.direction
+              || matching[0].direction;
+          } else if (spanId) {
+            add(result, {
+              phase: "FINAL", section: "Make Ready", code: "UNKNOWN_ATTACHMENT_SPAN", status: "WARNING",
+              title: "Attachment span", message: "The supplied Span Id does not match a proposal at this height.",
+              expected: routes.map(route => route.spanId).filter(Boolean).join(", "), actual: spanId
+            });
+          }
         }
         if (text(item.proposedMidspan) && (!text(excelMS) || !heightMatches(item.proposedMidspan, excelMS))) {
           add(result, {

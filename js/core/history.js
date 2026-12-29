@@ -98,6 +98,7 @@
         clearPendingRender?.();
         S.setState(snapshot);
         Calculations.recalculateAll();
+        ExcelReview.clearResults?.();
         if (S.getState().excelReviewSource?.collection?.rows?.length) ExcelReview.runReview();
         render();
       } finally {
@@ -162,6 +163,13 @@
       toast("Last change redone.", "success");
     }
 
+    function startJob() {
+      undoHistory.length = 0;
+      redoHistory.length = 0;
+      undoTrace.length = 0;
+      undoTraceSequence = 0;
+    }
+
     function captureTransaction() {
       return { undoHistory: undoHistory.slice(), redoHistory: redoHistory.slice() };
     }
@@ -173,7 +181,7 @@
     }
 
     global.AppUndoTrace = { getTrace: () => undoTrace.map(entry => JSON.parse(JSON.stringify(entry))) };
-    return { cloneState, recordUndoSnapshot, undoLastAction, redoLastAction, restoreSnapshot, captureTransaction, restoreTransaction };
+    return { startJob, cloneState, recordUndoSnapshot, undoLastAction, redoLastAction, restoreSnapshot, captureTransaction, restoreTransaction };
   }
 
   global.AppHistory = Object.freeze({ create });

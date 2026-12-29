@@ -31,8 +31,15 @@
     let generated = 0;
 
     controls.forEach((control, index) => {
-      if (text(control.id) || text(control.getAttribute?.("name"))) return;
       const data = control.dataset || {};
+      if (!control.labels?.length && !control.getAttribute?.("aria-label") && !control.getAttribute?.("aria-labelledby")) {
+        const field = text(data.field || data.fiberField || data.manualProposedTarget || data.scope)
+          .replace(/([a-z])([A-Z])/g, "$1 $2");
+        const label = [field || control.title || control.placeholder, data.pole || data.poleId,
+          data.span || data.spanId, data.owner, data.wireId].filter(Boolean).join(" · ");
+        if (label) control.setAttribute?.("aria-label", label);
+      }
+      if (text(control.id) || text(control.getAttribute?.("name"))) return;
       const identity = [
         data.scope,
         data.pole || data.poleId,

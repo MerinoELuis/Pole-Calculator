@@ -40,7 +40,13 @@
       function renderExcelReviewTabWarning(review) {
         if (!els.excelReviewTabWarning || !els.excelReviewTabWarningCount) return;
         const summary = review?.summary || {};
-        const activeCount = Number(summary.errors || 0) + Number(summary.warnings || 0);
+        if (review?.pending) {
+          els.excelReviewTabWarningCount.textContent = "…";
+          els.excelReviewTabWarning.classList.toggle("hidden", false);
+          els.excelReviewTabWarning.title = "Review pending";
+          return;
+        }
+        const activeCount = summary.flaggedPoles ?? (Number(summary.errors || 0) + Number(summary.warnings || 0));
         els.excelReviewTabWarningCount.textContent = String(activeCount);
         els.excelReviewTabWarning.classList.toggle("hidden", activeCount === 0);
         els.excelReviewTabWarning.title = activeCount === 1
@@ -132,7 +138,7 @@
         updateExcelReviewWarningActions(review);
         updateExcelReviewExpandAction(review, openPoleIds);
         if (els.excelReviewTimestamp) {
-          els.excelReviewTimestamp.textContent = review.reviewedAt
+          els.excelReviewTimestamp.textContent = review.pending ? "Review out of date. Re-run Review." : review.reviewedAt
             ? `Last reviewed ${new Date(review.reviewedAt).toLocaleString()}`
             : "No review has been run.";
         }
@@ -151,9 +157,9 @@
         const globalChecks = review.globalChecks || [];
         els.excelReviewResults.innerHTML = `
           <div class="excel-review-summary" aria-label="Excel Review summary">
-            <div class="review-summary-item error"><strong>${Number(summary.errors || 0)}</strong><span>Errors</span></div>
-            <div class="review-summary-item warning"><strong>${Number(summary.warnings || 0)}</strong><span>Warnings</span></div>
-            <div class="review-summary-item pass"><strong>${Number(summary.passed || 0)}</strong><span>Passed</span></div>
+            <div class="review-summary-item error"><strong>${Number(summary.activeErrors ?? summary.errors ?? 0)}</strong><span>Errors</span></div>
+            <div class="review-summary-item warning"><strong>${Number(summary.activeWarnings ?? summary.warnings ?? 0)}</strong><span>Warnings</span></div>
+            <div class="review-summary-item pass"><strong>${Number(summary.passed || 0)}</strong><span>Poles passed</span></div>
           </div>
           ${globalChecks.length ? `<section class="excel-review-global">
             <h3>Workbook Issues</h3>
@@ -194,7 +200,7 @@
           button.addEventListener("click", event => {
             event.preventDefault();
             event.stopPropagation();
-            recordUndoSnapshot();
+            recordUndoSnapshot({ affectsReview: false });
             global.ExcelReview.setCheckIgnored(button.dataset.reviewIgnoreKey, button.dataset.reviewIgnoreValue === "true");
             renderExcelReviewResults();
           });
@@ -205,7 +211,7 @@
         if (!global.ExcelReview?.warningControlState || !global.ExcelReview?.setAllWarningsIgnored) return;
         const control = global.ExcelReview.warningControlState(phase);
         if (!control.count) return;
-        recordUndoSnapshot();
+        recordUndoSnapshot({ affectsReview: false });
         const ignored = !control.allIgnored;
         global.ExcelReview.setAllWarningsIgnored(phase, ignored);
         renderExcelReviewResults();

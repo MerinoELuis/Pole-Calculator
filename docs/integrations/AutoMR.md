@@ -26,6 +26,10 @@ The root `sizes` object contains positive diameters once per used type. `sizes.m
 
 Installation is summarized once per fiber pole. If any assigned fiber route at that pole is Overlash, `installType` is `OVERLASH`; otherwise every route must be New for the pole to export as `NEW`. New fiber routes require a `6M` or `6.6M` messenger; Overlash-only routes do not require a new messenger. Export still requires at least one fiber assignment and waits until each fiber row has a destination, direction, fiber, installation value, and every used component has a positive diameter. Full-pole UG poles are omitted from aerial assignments but remain in `makeReady`; PCO poles keep their assignments.
 
+A full-pole PCO keeps its assignments and notes. Omit both `hoa` and `midspan` for full PCO and UG even if a previous proposal is stored. Missing fields do not instruct the consumer to clear existing data.
+
+Fiber Assignment reports which Collection records lack Attachment Size, Attachment Type or Make Ready Notes before export. This check mirrors the AsisMR parser. It does not change the payload or confirm a write in IKE.
+
 IKE Office stores one attachment per pole, so each pole carries at most one `hoa` (Proposed attachment height) and one `midspan` (Proposed Midspan), both integer inches. The Fore Span supplies them, seen from that pole. When the Fore Span lacks one of the values, that value comes from another aerial span of the pole; a terminal pole uses its standalone Proposed. The Midspan is the same final value that Excel Review expects in `Proposed Mid Span`. Underground spans are ignored. The Midspan of an existing cable is not used when the span has no Proposed, or when the pole is only New and that span is calculated as Overlash. A value that does not exist is omitted, never exported as zero, and does not block Export MR. AsisMR writes them to `Attachment Height` and `Proposed Mid Span`.
 
 Example:

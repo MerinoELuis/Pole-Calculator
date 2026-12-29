@@ -1,5 +1,13 @@
 # Change history
 
+## 1.8.324 — Audit follow-up
+
+- Excel Review indexes each workbook once per run, refreshes after edits and clears stale findings on undo. The summary counts active findings, including warnings on poles with errors.
+- INTEC checks physical spans on equal-height New attachments and requires a named CATV provider for automatic Overlash. AutoMR preserves PCO notes and fiber without aerial heights. Fiber Assignment previews incomplete AsisMR records.
+- Load and Update Data protect the current job on failure. Load starts a separate history. Save commits the focused field and keeps later edits pending. Update Data asks before combining unrelated jobs. Auto Proposed restores the previous job on failure.
+- Import accepts quoted Collection CSV, detects ambiguous headers and recognizes profile tokens separated by underscores. Midspans reports records without a source pole. Height fields accept decimal commas and feet/inch units.
+- Import buttons support keyboard activation. Form controls have accessible names and action colors have stronger contrast.
+
 ## 1.8.323 — Update Data messenger
 
 Update Data keeps the messenger size of each pole set by Import Fiber Plan or in Fiber Assignment. Covered by tests/update-merge.test.js.

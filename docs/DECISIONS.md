@@ -1,5 +1,9 @@
 # Implementation decisions
 
+- A successful JSON Load starts a new undo history and owns the selected file. Preserve work, results and destination on failed loads. Update Data keeps the current destination. Require explicit confirmation for a workbook with no common pole identities.
+- Keep Excel Review indexes local to one synchronous review. Match a supplied span ID before an endpoint or direction. Never select a route based on the Excel Midspan itself.
+- INTEC Overlash requires evidence for the same named CATV provider at both endpoints. A generic category alone needs review. Full-pole PCO retains fiber and notes in AutoMR v3 and omits both aerial height fields.
+
 - Update Data never deletes an existing Anchor or Guy because the workbook omits it. A workbook may update a single pole, so an absent row is not evidence of removal.
 
 - Excel Review does not warn about Load Cases for INTEC poles installed in 2018 or later. The missing Year Installed warning and the `PLA Existing` load cases are unchanged.

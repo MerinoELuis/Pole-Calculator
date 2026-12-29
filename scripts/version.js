@@ -11,6 +11,12 @@ const manifest = read("package.json");
 const current = JSON.parse(manifest).version;
 if (!/^\d+\.\d+\.\d+$/.test(current)) throw Error("Expected numeric major.minor.patch");
 const version = mode === "patch" ? current.replace(/\d+$/, n => String(Number(n) + 1)) : current;
+const lockText = read("package-lock.json");
+const lock = JSON.parse(lockText);
+lock.version = version;
+lock.packages[""].version = version;
+const lineBreak = lockText.includes("\r\n") ? "\r\n" : "\n";
+const updatedLock = (JSON.stringify(lock, null, 2) + "\n").replace(/\n/g, lineBreak);
 const badge = read("js/core/deployment-version.js");
 const html = read("index.html");
 const assets = /((?:src|href)="(?:js|css)\/[^"?]+\?v=)[^"]*(?=")/g;
@@ -19,6 +25,7 @@ if (!html.includes('src="js/core/deployment-version.js?v=') || !fallback.test(ht
   throw Error("Missing deployment references. No files updated.");
 }
 const updated = [
+  ["package-lock.json", lockText, updatedLock],
   ["package.json", manifest, manifest.replace(/("version"\s*:\s*")[^"]+"/, (_, prefix) => prefix + version + '"')],
   ["js/core/deployment-version.js", badge, badge.replace(/version: "[^"]+"/, 'version: "' + version + '"')],
   ["index.html", html, html.replace(assets, (_, prefix) => prefix + version)

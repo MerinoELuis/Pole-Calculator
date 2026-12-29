@@ -14,4 +14,7 @@ assert.equal(parseHeight("15'6´´"), 186, "acute-accent double mark must parse 
 assert.equal(parseHeight("15'6′′"), 186, "prime double mark must parse as inches");
 assert.equal(parseHeight("6´´"), 6, "inch-only acute-accent input must parse");
 
+for (const value of ["15,5", "15 ft 6 in", "15ft6in", "15.5", "15′6″"]) assert.equal(parseHeight(value), 186);
+assert.equal(parseHeight("15,6,5"), null);
+assert.equal(parseHeight('40"'), 40);
 console.log("Height input tests passed.");

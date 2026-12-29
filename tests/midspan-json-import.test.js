@@ -99,6 +99,14 @@ const ambiguous = importer.buildPlan({
 assert.equal(ambiguous.assignments.length, 0);
 assert.equal(ambiguous.ambiguous.length, 1, "Do not guess when multiple calculator spans match a pole pair");
 
+const noSource = importer.buildPlan({ Poles: [
+  { Spans: [{ To: "P2", MsFeet: 17 }, { To: "P3", MsFeet: 16 }] },
+  { Pole: "P1", Spans: [{ To: "P2", MsFeet: 15 }] }
+] }, state);
+assert.equal(noSource.assignments.length, 1);
+assert.equal(noSource.invalid.length, 2);
+assert.match(noSource.invalid[0], /missing source pole/);
+
 const index = fs.readFileSync(indexPath, "utf8");
 const followIndex = index.indexOf('id="followProposedBtn"');
 const updateIndex = index.indexOf('id="importMidspansBtn"');

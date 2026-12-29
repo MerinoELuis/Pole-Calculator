@@ -86,4 +86,27 @@ Object.assign(overlay.row, { finalMidspan: "", msProposed: "", calculatedMidspan
 assert.equal(C.overlashMidspanForReview(a), "17'9\"");
 overlay.row.midspanMatchStatus = "AMBIGUOUS";
 assert.equal(C.overlashMidspanForReview(a), "");
+S.updateSetting("attachmentType", "NEW_OVERLASH");
+for (const [spanId, owner, proposed] of [["CX", "Cox Communications", "Cable One"], ["CO", "Cable One", "Cox"]]) {
+  const target = "P-" + spanId;
+  S.upsertPole(S.createPole({ poleId: target }));
+  S.upsertSpan(S.createSpan(spanId, "P1", target, "E"));
+  for (const poleId of ["P1", target]) {
+    S.upsertSpanComm(S.createSpanComm({ spanId, poleId, owner, wireId: spanId,
+      size: "Messenger", existingHOA: "20'", midspan: "17'" }));
+  }
+  const side = S.upsertSpanSide({ spanId, poleId: "P1" });
+  S.updateSetting("proposedOwner", proposed);
+  assert.notEqual(C.resolveAttachment(side).type, "OVERLASH", "CATV alone cannot identify an Overlash provider");
+  assert.equal(C.resolveAttachment({ ...side, attachmentTypeOverride: "OVERLASH" }).type, "REVIEW");
+  S.updateSetting("proposedOwner", owner.replace(" Communications", ""));
+  assert.equal(C.resolveAttachment(side).type, "OVERLASH", "an exact provider remains eligible");
+}
+S.updateSetting("proposedOwner", "Cox");
+for (const poleId of ["P2", "P3"]) {
+  S.upsertSpanComm(S.createSpanComm({ spanId: "B", poleId, owner: "CATV", wireId: "TV",
+    size: "Messenger", existingHOA: "20'", midspan: "17'" }));
+}
+assert.equal(C.resolveAttachment({ ...b, attachmentTypeOverride: "" }).type, "REVIEW",
+  "a CATV category without a named provider is ambiguous in mixed mode");
 console.log("Physical attachment resolution tests passed.");

@@ -6,6 +6,7 @@
   const S = () => global.AppStore;
   const H = () => global.HeightUtils;
   const {
+    collectionCsv,
     rowsToObjects,
     normalizeNumericProjectIdentifiers,
     sheetSnapshot,
@@ -249,7 +250,7 @@
 
   function buildPoleClassChecks(collectionRows) {
     return latestCollectionRowsByPoleIdentity(collectionRows).map(row => {
-      const poleId = String(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"])).trim();
+      const poleId = String(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"], { contains: false })).trim();
       if (!poleId) return null;
       const importedType = String(pick(row, ["Type", "Pole Type"])).trim();
       const tipHeight = heightFromRow(row, ["Tip.display", "Tip Display"], ["Tip"]);
@@ -366,7 +367,7 @@
       if (!poleId && !attachmentSize.attachmentSizeRaw) return null;
       return S().createMakeReadyReference({
         poleId,
-        collectionId: String(pick(row, ["collectionId", "Collection ID"])).trim(),
+        collectionId: String(pick(row, ["collectionId", "Collection ID"], { contains: false })).trim(),
         makeReadyIndex: pick(row, ["Make Ready Index", "MR Index"], { contains: true }),
         makeReadyId: pick(row, ["Make Ready Id", "Make Ready ID", "MR ID"], { contains: true }),
         ...attachmentSize,
@@ -465,7 +466,7 @@
   function latestCollectionRowsByPoleIdentity(collectionRows) {
     const winners = new Map();
     (collectionRows || []).forEach((row, index) => {
-      const poleId = String(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"])).trim();
+      const poleId = String(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"], { contains: false })).trim();
       const canonical = S().canonicalPoleIdentity
         ? S().canonicalPoleIdentity(poleId)
         : poleId.replace(/\s+/g, " ").toUpperCase();
@@ -481,7 +482,7 @@
     });
     const winningIndexes = new Set(Array.from(winners.values(), entry => entry.index));
     return (collectionRows || []).filter((row, index) => {
-      const poleId = String(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"])).trim();
+      const poleId = String(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"], { contains: false })).trim();
       return !poleId || winningIndexes.has(index);
     });
   }
@@ -491,7 +492,7 @@
     if (!sheet) return null;
     const cell = sheet.flat().find(value => typeof value === "string" && value.trim().startsWith("{"));
     if (!cell) return null;
-    return S().setState(JSON.parse(cell));
+    return S().setState(validatedJobState(JSON.parse(cell)));
   }
 
   function importExportedTables(workbook) {
@@ -507,12 +508,12 @@
     state.importedFileName = "Reimported exported Excel";
     state.autoCreateSpanComms = false;
 
-    rowsToObjects(polesSheet || []).forEach(row => {
+    rowsToObjects(polesSheet || [], "Poles").forEach(row => {
       const poleId = String(pick(row, ["poleId", "Pole ID", "Id"])).trim();
       if (!poleId) return;
       S().upsertPole(S().createPole({
         poleId,
-        collectionId: pick(row, ["collectionId", "Collection ID"]),
+        collectionId: pick(row, ["collectionId", "Collection ID"], { contains: false }),
         sequence: pick(row, ["sequence", "Sequence"]),
         poleHeight: pick(row, ["poleHeight", "Height", "Altura"]),
         tipHeight: pick(row, ["tipHeight", "Tip Height"]),
@@ -527,7 +528,7 @@
       }));
     });
 
-    rowsToObjects(spansSheet || []).forEach(row => {
+    rowsToObjects(spansSheet || [], "Spans").forEach(row => {
       const spanId = String(pick(row, ["spanId", "Span ID"])).trim();
       if (!spanId) return;
       S().upsertSpan(S().createSpan(
@@ -555,7 +556,7 @@
       ));
     });
 
-    rowsToObjects(spanSidesSheet || []).forEach(row => {
+    rowsToObjects(spanSidesSheet || [], "SpanSides").forEach(row => {
       S().upsertSpanSide({
         spanId: String(pick(row, ["spanId", "Span ID"])).trim(),
         poleId: String(pick(row, ["poleId", "Pole ID"])).trim(),
@@ -590,7 +591,7 @@
       });
     });
 
-    rowsToObjects(spanCommsSheet || []).forEach(row => {
+    rowsToObjects(spanCommsSheet || [], "SpanComms").forEach(row => {
       const owner = normalizeImportedCommOwner(pick(row, ["owner", "Owner", "Comm"]));
       S().upsertSpanComm({
         spanId: String(pick(row, ["spanId", "Span ID"])).trim(),
@@ -627,7 +628,7 @@
       });
     });
 
-    rowsToObjects(spanPowerSheet || []).forEach(row => {
+    rowsToObjects(spanPowerSheet || [], "SpanPower").forEach(row => {
       S().addSpanPower({
         spanId: String(pick(row, ["spanId", "Span ID"])).trim(),
         poleId: String(pick(row, ["poleId", "Pole ID"])).trim(),
@@ -642,9 +643,9 @@
       });
     });
 
-    state.makeReadyReferences = rowsToObjects(makeReadyRefsSheet || []).map(row => S().createMakeReadyReference({
+    state.makeReadyReferences = rowsToObjects(makeReadyRefsSheet || [], "Make Ready References").map(row => S().createMakeReadyReference({
       poleId: pick(row, ["poleId", "Pole ID", "Id"]),
-      collectionId: pick(row, ["collectionId", "Collection ID"]),
+      collectionId: pick(row, ["collectionId", "Collection ID"], { contains: false }),
       makeReadyIndex: pick(row, ["makeReadyIndex", "Make Ready Index"]),
       makeReadyId: pick(row, ["makeReadyId", "Make Ready ID"]),
       attachmentSizeRaw: pick(row, ["attachmentSizeRaw", "Attachment Size"]),
@@ -670,8 +671,8 @@
     const collectionPoleCandidates = {};
 
     latestCollectionRowsByPoleIdentity(collectionRows).forEach(row => {
-      const collectionId = String(pick(row, ["collectionId", "Collection ID"])).trim();
-      const poleId = String(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"])).trim();
+      const collectionId = String(pick(row, ["collectionId", "Collection ID"], { contains: false })).trim();
+      const poleId = String(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"], { contains: false })).trim();
       const sequence = String(pick(row, ["Sequence", "Seq"])).trim();
       if (collectionId && poleId) {
         if (!collectionPoleCandidates[collectionId]) collectionPoleCandidates[collectionId] = new Set();
@@ -711,7 +712,7 @@
 
   function importPolesFromCollection(collectionRows, collectionIndex) {
     latestCollectionRowsByPoleIdentity(collectionRows).forEach(row => {
-      const poleId = resolveCollectionPoleId(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"]), collectionIndex);
+      const poleId = resolveCollectionPoleId(pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"], { contains: false }), collectionIndex);
       if (!poleId) return;
 
       const poleType = String(pick(row, ["Type", "Pole Type"])).trim();
@@ -725,7 +726,7 @@
 
       S().upsertPole(S().createPole({
         poleId,
-        collectionId: String(pick(row, ["collectionId", "Collection ID"])).trim(),
+        collectionId: String(pick(row, ["collectionId", "Collection ID"], { contains: false })).trim(),
         sequence: String(pick(row, ["Sequence", "Seq"])).trim(),
         poleHeight,
         tipHeight,
@@ -748,12 +749,12 @@
     // Span rows define the graph edges between poles. Unknown remote poles are
     // still created so the user can finish the missing data manually.
     return spanRows.map((row, index) => {
-      const rawSpanId = String(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"])).trim() || `SPAN-${index + 1}`;
-      const currentPoleRaw = String(pick(row, ["Id", "Pole ID", "Pole", "From Pole"])).trim();
+      const rawSpanId = String(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"], { contains: false })).trim() || `SPAN-${index + 1}`;
+      const currentPoleRaw = String(pick(row, ["Id", "Pole ID", "Pole", "From Pole"], { contains: false })).trim();
       const currentPole = resolveCollectionPoleId(currentPoleRaw, collectionIndex)
-        || collectionIndex.byCollectionId[String(pick(row, ["collectionId"])).trim()] || "";
-      const linkedCollectionId = String(pick(row, ["Linked Collection.ID", "Linked Collection ID"], { contains: true })).trim();
-      const linkedTitle = String(pick(row, ["Linked Collection.Title", "Linked Collection Title", "Other Pole", "To Pole", "Remote Pole"], { contains: true })).trim();
+        || collectionIndex.byCollectionId[String(pick(row, ["collectionId"], { contains: false })).trim()] || "";
+      const linkedCollectionId = String(pick(row, ["Linked Collection.ID", "Linked Collection ID"], { contains: false })).trim();
+      const linkedTitle = String(pick(row, ["Linked Collection.Title", "Linked Collection Title", "Other Pole", "To Pole", "Remote Pole"], { contains: false })).trim();
       const linkedPole = resolveCollectionPoleId(linkedTitle, collectionIndex)
         || collectionIndex.byCollectionId[linkedCollectionId]
         || `Unknown-${rawSpanId}`;
@@ -784,7 +785,7 @@
         direction: dir.direction || String(pick(row, ["Direction", "Dir", "Bearing"])).trim(),
         bearingDegrees: dir.degrees,
         spanIndex: pick(row, ["Span Index"]),
-        sourceCollectionId: String(pick(row, ["collectionId"])).trim(),
+        sourceCollectionId: String(pick(row, ["collectionId"], { contains: false })).trim(),
         linkedCollectionId,
         note: "",
         isGeneratedOtherPole: !linkedTitle && !collectionIndex.byCollectionId[linkedCollectionId]
@@ -835,7 +836,7 @@
     // A fresh import must not accidentally reuse an ID from an older workbook.
     const importNonce = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
     wireRows.forEach((row, rowIndex) => {
-      const rawSpanId = String(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"])).trim();
+      const rawSpanId = String(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"], { contains: false })).trim();
       const spanId = rawSpanToSpanId[rawSpanId] || rawSpanId;
       if (!spanId) return;
 
@@ -1089,7 +1090,7 @@
    * @param {string} fileName Source filename used for profile detection and saving.
    * @returns {Object} Imported application state.
    */
-  function importOriginalWorkbook(workbook, fileName) {
+  function buildOriginalWorkbook(workbook, fileName) {
     const state = S().resetState();
     state.importedFileName = fileName || "Excel original";
     state.jobName = S().jobNameFromFileName(state.importedFileName);
@@ -1101,16 +1102,16 @@
     const wireSheet = findSheet(workbook, ["Span.Wire", "Span Wire", "Wires", "Comms"]);
     const makeReadySheet = findSheet(workbook, ["Make Ready", "MakeReady", "MR"]);
     const commTransfersSheet = findSheet(workbook, ["Make Ready.Comm Transfers", "MakeReady.CommTransfers", "Make Ready Comm Transfers", "Comm Transfers"]);
-    const collectionRows = rowsToObjects(collectionSheet || []);
-    const spanRows = rowsToObjects(spanSheet || []);
-    const wireRows = rowsToObjects(wireSheet || []);
+    const collectionRows = rowsToObjects(collectionSheet || [], "Collection");
+    const spanRows = rowsToObjects(spanSheet || [], "Span");
+    const wireRows = rowsToObjects(wireSheet || [], "Span.Wire");
     const equipmentSheet = findSheet(workbook, ["Equipment"]);
     const anchorSheet = findSheet(workbook, ["Anchor"]);
     const anchorGuySheet = findSheet(workbook, ["Anchor.Guys", "Anchor Guys", "Anchor Guy", "Guys"]);
-    const equipmentRows = rowsToObjects(equipmentSheet || []);
-    const anchorRows = rowsToObjects(anchorSheet || []);
-    const anchorGuyRows = rowsToObjects(anchorGuySheet || []);
-    const makeReadyRows = rowsToObjects(makeReadySheet || []);
+    const equipmentRows = rowsToObjects(equipmentSheet || [], "Equipment");
+    const anchorRows = rowsToObjects(anchorSheet || [], "Anchor");
+    const anchorGuyRows = rowsToObjects(anchorGuySheet || [], "Anchor.Guys");
+    const makeReadyRows = rowsToObjects(makeReadySheet || [], "Make Ready");
 
     if (!collectionRows.length && !spanRows.length && !wireRows.length) {
       throw new Error("Could not find readable Collection, Span or Span.Wire sheets.");
@@ -1152,7 +1153,7 @@
       anchors: sheetSnapshot(anchorSheet, isUnitil ? anchorRows : undefined),
       anchorGuys: sheetSnapshot(anchorGuySheet, anchorGuyRows),
       makeReady: sheetSnapshot(makeReadySheet, makeReadyRows),
-      commTransfers: sheetSnapshot(commTransfersSheet)
+      commTransfers: sheetSnapshot(commTransfersSheet, rowsToObjects(commTransfersSheet || [], "Make Ready.Comm Transfers"))
     };
 
     const collectionIndex = buildCollectionIndex(collectionRows);
@@ -1168,7 +1169,6 @@
     state.makeReadyReferences = importMakeReadyReferences(makeReadyRows);
 
     S().normalizeState(state);
-    global.Calculations.recalculateAll();
 
     if (!Object.keys(S().getState().poles).length) {
       throw new Error("Could not load any pole from the file.");
@@ -1189,7 +1189,7 @@
     const sourceRowsBySpanId = new Map();
 
     (Array.isArray(spanRows) ? spanRows : []).forEach(row => {
-      const rawSpanId = String(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"])).trim();
+      const rawSpanId = String(pick(row, ["Span Id", "Span ID", "spanId", "Wire Span ID"], { contains: false })).trim();
       if (rawSpanId && !sourceRowsBySpanId.has(rawSpanId)) sourceRowsBySpanId.set(rawSpanId, row);
     });
 
@@ -1202,8 +1202,8 @@
       let missingOrAmbiguousLink = false;
 
       if (collectionIndex && sourceRow) {
-        const linkedCollectionId = String(pick(sourceRow, ["Linked Collection.ID", "Linked Collection ID"], { contains: true })).trim();
-        const linkedTitle = String(pick(sourceRow, ["Linked Collection.Title", "Linked Collection Title", "Other Pole", "To Pole", "Remote Pole"], { contains: true })).trim();
+        const linkedCollectionId = String(pick(sourceRow, ["Linked Collection.ID", "Linked Collection ID"], { contains: false })).trim();
+        const linkedTitle = String(pick(sourceRow, ["Linked Collection.Title", "Linked Collection Title", "Other Pole", "To Pole", "Remote Pole"], { contains: false })).trim();
         missingOrAmbiguousLink = !linkedTitle && !collectionIndex.byCollectionId[linkedCollectionId];
       }
 
@@ -1229,20 +1229,39 @@
    * @param {File} file
    * @returns {Promise<Object>} Restored AppState.
    */
-  async function importJsonFile(file) {
-    const payload = JSON.parse(await file.text());
-    const nextState = repairRestoredSpanLinks(payload && payload.state ? payload.state : payload);
-    if (!nextState || typeof nextState !== "object" || !nextState.poles || !nextState.spans) {
-      throw new Error("The JSON does not contain valid calculator data.");
+  function validatedJobState(payload) {
+    const job = payload?.state ?? payload?.data?.state ?? payload;
+    const record = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
+    const validMap = value => record(value) && Object.values(value).every(record);
+    if ((payload?.app && payload.app !== "pole-calculator") || !record(job)
+        || !validMap(job.poles) || !validMap(job.spans)
+        || ["spanSides", "spanComms", "spanPower"].some(key => job[key] != null && !validMap(job[key]))) {
+      throw new Error("Choose a saved Pole Calculator job or Debug JSON with valid pole and span records.");
     }
-    const restored = S().setState({
+    return job;
+  }
+
+  async function readJob(file) {
+    const nextState = repairRestoredSpanLinks(validatedJobState(JSON.parse(await file.text())));
+    return {
       ...nextState,
       jobName: nextState.jobName || S().jobNameFromFileName(nextState.importedFileName || file.name),
       importedFileName: file.name || nextState.importedFileName || "Imported data",
       importedAt: new Date().toISOString()
-    });
-    global.Calculations.recalculateAll();
-    return restored;
+    };
+  }
+
+  function installImport(candidate) {
+    S().installJob(candidate, () => global.Calculations.recalculateAll());
+    return S().getState();
+  }
+
+  function importOriginalWorkbook(workbook, fileName) {
+    return installImport(S().stageImport(() => buildOriginalWorkbook(workbook, fileName)));
+  }
+
+  async function importJsonFile(file) {
+    return installImport(await readJob(file));
   }
 
   /**
@@ -1250,20 +1269,33 @@
    * @param {File} file
    * @returns {Promise<Object>} Imported AppState.
    */
-  async function importExcelFile(file) {
-    const ext = file.name.split(".").pop().toLowerCase();
-    if (ext === "csv") {
-      const text = await file.text();
-      const rows = text.split(/\r?\n/).filter(Boolean).map(line => line.split(",").map(v => v.replace(/^"|"$/g, "")));
-      const workbook = { SheetNames: ["CSV"], Sheets: { CSV: rows } };
-      return importOriginalWorkbook(workbook, file.name);
+  async function readExcelFile(file) {
+    if (/\.csv$/i.test(file.name)) {
+      const rows = collectionCsv(await file.text());
+      return { SheetNames: ["Collection"], Sheets: { Collection: rows } };
     }
-    const workbook = await global.MiniXLSX.readArrayBuffer(await file.arrayBuffer());
-    return importAppStateSheet(workbook) || importExportedTables(workbook) || importOriginalWorkbook(workbook, file.name);
+    return global.MiniXLSX.readArrayBuffer(await file.arrayBuffer());
+  }
+
+  function buildWorkbook(workbook, fileName) {
+    const state = importAppStateSheet(workbook) || importExportedTables(workbook) || buildOriginalWorkbook(workbook, fileName);
+    if (!Object.keys(state.poles || {}).length) throw new Error("No poles found in the workbook.");
+    return state;
+  }
+
+  async function prepareExcelFile(file) {
+    const workbook = await readExcelFile(file);
+    return S().stageImport(() => buildWorkbook(workbook, file.name));
+  }
+
+  async function importExcelFile(file) {
+    return installImport(await prepareExcelFile(file));
   }
 
   /** @namespace ExcelImport */
   global.ExcelImport = {
+    prepareExcelFile,
+    readJob,
     importExcelFile,
     importJsonFile,
     importOriginalWorkbook,

@@ -98,7 +98,34 @@
     return JSON.parse(JSON.stringify(S.getState()));
   }
 
-  function recordUndoSnapshot() { history?.recordUndoSnapshot(); }
+  let reviewTimer;
+  let fileOperation = false;
+
+  function refreshPendingReview() {
+    const review = global.ExcelReview.getReviewState();
+    if (!review.pending || autoCalculateRunning) return;
+    clearTimeout(reviewTimer);
+    try {
+      renderExcelReviewTabWarning(global.ExcelReview.runReview());
+    } catch (error) {
+      console.error(error);
+      toast("Excel Review could not refresh. Check the data and re-run Review.", "error");
+    }
+  }
+
+  function invalidateReview() {
+    const review = global.ExcelReview.getReviewState();
+    if (!review.reviewedAt || !S.getState().excelReviewSource?.collection?.rows?.length) return;
+    review.pending = true;
+    renderExcelReviewTabWarning(review);
+    clearTimeout(reviewTimer);
+    reviewTimer = setTimeout(refreshPendingReview, 400);
+  }
+
+  function recordUndoSnapshot({ affectsReview = true } = {}) {
+    history?.recordUndoSnapshot();
+    if (affectsReview) invalidateReview();
+  }
   function undoLastAction(source = "Ctrl+Z") { history?.undoLastAction(source); }
   function redoLastAction(source = "Ctrl+Y") { history?.redoLastAction(source); }
 
@@ -110,8 +137,33 @@
 
   function savePayload() { return persistence?.savePayload(); }
   function serializedSavePayload() { return persistence?.serializedSavePayload() || ""; }
-  function saveLocalFile() { return persistence?.saveLocalFile() || Promise.resolve(false); }
-  function loadLocalFile() { return persistence?.loadLocalFile() || Promise.resolve(false); }
+  function textEditor(element) {
+    return element?.isContentEditable || element?.matches?.('textarea, input:not([type]), input[type="text"], input[type="number"], input[type="search"], input[type="tel"]');
+  }
+
+  async function withFileOperation(run) {
+    if (fileOperation || autoCalculateRunning) {
+      toast("Please finish the current operation first.", "warning");
+      return false;
+    }
+    if (textEditor(document.activeElement)) document.activeElement.blur();
+    fileOperation = true;
+    try { return await run(); }
+    finally { fileOperation = false; }
+  }
+
+  function saveLocalFile() {
+    return withFileOperation(() => {
+      const invalid = document.querySelector('.height-input[aria-invalid="true"], .decimal-height-input[aria-invalid="true"]');
+      if (invalid) {
+        toast("Correct the invalid height before saving.", "warning");
+        invalid.focus();
+        return false;
+      }
+      return persistence.saveLocalFile();
+    });
+  }
+  function loadLocalFile() { return withFileOperation(() => persistence.loadLocalFile()); }
   function markDirty() { persistence?.markDirty(); }
   function markClean(serialized = "") { persistence?.markClean(serialized); }
   function updateSaveButtonState() { persistence?.updateSaveButtonState(); }
@@ -120,7 +172,7 @@
     root.querySelectorAll("input[data-scope], textarea[data-scope], select[data-scope]").forEach(input => {
       if (input.classList.contains("height-input") || input.classList.contains("decimal-height-input")) {
         const decimal = input.classList.contains("decimal-height-input");
-        const allowed = decimal ? /[0-9.\s-]/ : /[0-9.'"´′″\s-]/;
+
         // Feet/inch notation needs apostrophes and quotes, so use the normal
         // keyboard instead of Samsung's numeric-only layout.
         input.setAttribute("inputmode", isMobileHeightKeyboardViewport() ? "none" : "text");
@@ -135,11 +187,11 @@
           }, 0);
         });
         input.addEventListener("input", () => {
-          const filtered = Array.from(input.value).filter(character => allowed.test(character)).join("");
-          if (filtered !== input.value) {
-            input.value = filtered;
-            input.setSelectionRange(filtered.length, filtered.length);
-          }
+          // Do not strip letters or commas into a different, valid number.
+          if (decimal && input.value.includes(",")) input.value = input.value.replace(",", ".");
+          const invalid = Boolean(input.value.trim()) && H.parseHeight(input.value) === null;
+          input.classList.toggle("invalid", invalid);
+          input.setAttribute("aria-invalid", String(invalid));
         });
       }
       if (input.classList.contains("pole-mr-editor")) {
@@ -544,7 +596,6 @@
       return;
     }
     el.classList.remove("invalid");
-    el.value = H.formatHeight(parsed);
   }
 
   // Replacing an input on Enter can synchronously fire its native change.
@@ -586,6 +637,25 @@
     if (el.classList.contains("pole-mr-editor")) {
       delete el.dataset.undoCaptured;
       return;
+    }
+    if (el.matches(".height-input, .decimal-height-input") && value) {
+      const parsed = H.parseHeight(value);
+      if (parsed === null) {
+        el.classList.add("invalid");
+        el.setAttribute("aria-invalid", "true");
+        toast("Invalid height. Use feet and inches or decimal feet.", "warning");
+        return;
+      }
+      const compound = String(value).match(/\d\s*(?:['’´′]|ft|feet|foot)\s*(\d+(?:[.,]\d+)?)/i);
+      if (compound && Number(compound[1].replace(",", ".")) >= 12) {
+        toast("Check the inches entered. Height normalized to " + H.formatHeight(parsed) + ".", "warning");
+      }
+      if (el.classList.contains("decimal-height-input")) {
+        value = String(value).replace(",", ".");
+        if (!Number.isFinite(Number(value))) value = String(H.heightToDecimalFeet(value));
+      } else value = H.formatHeight(parsed);
+      el.value = value;
+      el.setAttribute("aria-invalid", "false");
     }
     recordUndoSnapshot();
 
@@ -814,7 +884,10 @@
     const view = S.getState().ui.activeView || "calculator";
     if (view === "poleClass") renderPoleClassResults();
     if (view === "plaExisting") plaExistingRenderer?.render();
-    if (view === "excelReview") renderExcelReviewResults();
+    if (view === "excelReview") {
+      refreshPendingReview();
+      renderExcelReviewResults();
+    }
     if (view === "fiber") {
       renderPoleLists();
       fiberPoleListShown = true;
@@ -859,45 +932,76 @@
     });
   }
 
-  async function handleExcelImport(file) {
-    if (!file) return;
+  function installJob(candidate, { fromJson = false, updateFile = "", previous } = {}) {
+    const undo = history.captureTransaction();
+    const dirty = persistence.captureDirtyState();
+    const review = global.ExcelReview.getReviewState();
+    let loadedText;
     try {
-      recordUndoSnapshot();
-      persistence?.resetSaveFileHandle();
-      await global.ExcelImport.importExcelFile(file);
-      global.Calculations.recalculateAll();
-      global.ExcelReview.runReview();
-      render({ recalculate: false });
-      markDirty();
-      toast("Raw Excel imported. Available sheets were loaded.", "success");
+      if (!fromJson) history.recordUndoSnapshot();
+      S.installJob(candidate, () => {
+        global.Calculations.recalculateAll();
+        if (updateFile) logExcelUpdateChanges(updateFile, previous, cloneCurrentState());
+        if (S.getState().excelReviewSource?.collection?.rows?.length) global.ExcelReview.runReview();
+        else global.ExcelReview.clearResults();
+        render({ recalculate: false });
+        if (fromJson) loadedText = persistence.serializedSavePayload({ recalculate: false });
+      });
     } catch (error) {
-      console.error(error);
-      toast(`Error importing Excel: ${error.message}`, "error");
-    } finally {
-      els.excelFileInput.value = "";
+      history.restoreTransaction(undo);
+      persistence.restoreDirtyState(dirty);
+      global.ExcelReview.restoreResults(review);
+      render({ recalculate: false });
+      throw error;
     }
+    clearTimeout(reviewTimer);
+    if (fromJson) {
+      history.startJob();
+      return loadedText;
+    }
+    if (!updateFile) persistence.resetSaveFileHandle();
+    markDirty();
   }
 
-  async function handleExcelUpdate(file) {
+  function jobIdentities(state) {
+    const rows = state.excelReviewSource?.collection?.rows;
+    const ids = rows?.length
+      ? rows.map(row => global.ExcelImport.pick(row, ["Id", "Pole ID", "PoleId", "PoleName", "Structure Number", "Pole"], { contains: false }))
+      : Object.keys(state.poles || {}).filter(id => !state.poles[id]?.isGenerated);
+    return ids.filter(id => String(id ?? "").trim() && !/^Unknown-/i.test(id)).map(id => S.canonicalPoleIdentity(id));
+  }
+
+  async function handleWorkbook(file, update) {
     if (!file) return;
     try {
-      recordUndoSnapshot();
-      const previous = cloneCurrentState();
-      await global.ExcelImport.importExcelFile(file);
-      const imported = cloneCurrentState();
-      const merged = mergeImportedUpdate(previous, imported);
-      S.setState(merged);
-      global.Calculations.recalculateAll();
-      logExcelUpdateChanges(file.name, previous, cloneCurrentState());
-      global.ExcelReview.runReview();
-      render({ recalculate: false });
-      markDirty();
-      toast("Excel data updated. Existing movements were reconciled and midspans recalculated.", "success");
+      await withFileOperation(async () => {
+        const revision = persistence.revision();
+        const imported = await global.ExcelImport.prepareExcelFile(file);
+        if (update) {
+          const previous = cloneCurrentState();
+          const existing = new Set(jobIdentities(previous));
+          for (const [alias, target] of Object.entries(previous.poleIdAliases || {})) {
+            if (previous.poles[target]) existing.add(S.canonicalPoleIdentity(alias));
+          }
+          if (existing.size && !jobIdentities(imported).some(id => existing.has(id))) {
+            const confirmed = await confirmInApp("No matching poles",
+              "This workbook shares no pole IDs with the current job. Updating will combine unrelated data unless this is a planned extension.", "Combine jobs");
+            if (!confirmed) return;
+          }
+          if (revision !== persistence.revision()) throw new Error("Work changed during import. Please try again.");
+          installJob(mergeImportedUpdate(previous, imported), { updateFile: file.name, previous });
+          toast("Excel data updated. Existing movements were reconciled and midspans recalculated.", "success");
+        } else {
+          if (revision !== persistence.revision()) throw new Error("Work changed during import. Please try again.");
+          installJob(imported);
+          toast("Raw data imported. Available sheets were loaded.", "success");
+        }
+      });
     } catch (error) {
       console.error(error);
-      toast(`Error updating Excel data: ${error.message}`, "error");
+      toast((update ? "Error updating Excel data: " : "Error importing Excel: ") + error.message, "error");
     } finally {
-      els.updateExcelFileInput.value = "";
+      (update ? els.updateExcelFileInput : els.excelFileInput).value = "";
     }
   }
 
@@ -939,32 +1043,39 @@
     } catch (error) {
       console.error(error);
       toast(`Error importing Midspans JSON: ${error.message}`, "error");
-    } finally {
-      els.midspansFileInput.value = "";
     }
   }
 
   function bindEvents() {
-    els.excelFileInput.addEventListener("change", event => handleExcelImport(event.target.files[0]));
-    els.updateExcelFileInput.addEventListener("change", event => handleExcelUpdate(event.target.files[0]));
+    qs("importExcelBtn").addEventListener("click", () => els.excelFileInput.click());
+    qs("updateExcelBtn").addEventListener("click", () => els.updateExcelFileInput.click());
+    els.excelFileInput.addEventListener("change", event => handleWorkbook(event.target.files[0], false));
+    els.updateExcelFileInput.addEventListener("change", event => handleWorkbook(event.target.files[0], true));
     els.importMidspansBtn.addEventListener("click", () => {
       if (els.importMidspansBtn.disabled) return;
       els.midspansFileInput.click();
     });
-    els.midspansFileInput.addEventListener("change", event => handleMidspansImport(event.target.files[0]));
+    els.midspansFileInput.addEventListener("change", event => {
+      const file = event.target.files[0];
+      event.target.value = "";
+      withFileOperation(() => handleMidspansImport(file));
+    });
     els.importFiberPlanBtn?.addEventListener("click", () => {
       els.fiberPlanFileInput?.click();
     });
     els.fiberPlanFileInput?.addEventListener("change", event => {
-      fiberTabRenderer?.importPlanFile?.(event.target.files[0]);
+      const file = event.target.files[0];
+      withFileOperation(() => fiberTabRenderer?.importPlanFile?.(file));
       event.target.value = "";
     });
     els.exportProposedJsonBtn.addEventListener("click", () => {
       if (els.exportProposedJsonBtn.disabled) return;
+      refreshPendingReview();
       global.ProjectExport.exportProposedJson();
     });
     els.exportAutoExistingBtn?.addEventListener("click", () => {
       if (els.exportAutoExistingBtn.disabled) return;
+      refreshPendingReview();
       const result = global.AutoExistingExport?.exportAutoExistingJson?.(S.getState());
       if (!result?.ok) {
         toast(result?.reason || "AutoExisting could not be exported.", "warning");
@@ -974,6 +1085,7 @@
     });
     els.exportAutoMRBtn?.addEventListener("click", () => {
       if (els.exportAutoMRBtn.disabled) return;
+      refreshPendingReview();
       const result = global.AutoMRExport?.exportAutoMRJson?.(S.getState());
       if (!result?.ok) {
         toast(result?.reason || "AutoMR could not be exported.", "warning");
@@ -993,13 +1105,14 @@
     });
     els.exportDebugJsonBtn.addEventListener("click", () => {
       if (els.exportDebugJsonBtn.disabled) return;
+      refreshPendingReview();
       global.ProjectExport.exportDebugJson(
         persistence?.getSaveDiagnostics?.() || null,
         persistence?.getLoadDiagnostics?.() || null
       );
     });
     els.autoCalculateBtn.addEventListener("click", async () => {
-      if (els.autoCalculateBtn.disabled || autoCalculateRunning) return;
+      if (els.autoCalculateBtn.disabled || autoCalculateRunning || fileOperation) return;
       const autoCalculateSnapshot = cloneCurrentState();
       const undoStateBefore = history.captureTransaction();
       const dirtyStateBefore = persistence.captureDirtyState();
@@ -1028,10 +1141,10 @@
             : "";
         toast(`Auto Calculate: ${result.applied} applied, ${result.manual} need review, ${result.skipped} unchanged${passText}.${stopText}`, result.applied ? "success" : "warning");
       } catch (error) {
+        history.restoreSnapshot(autoCalculateSnapshot);
+        history.restoreTransaction(undoStateBefore);
+        persistence.restoreDirtyState(dirtyStateBefore);
         if (error?.code === "AUTO_CALCULATE_CANCELLED") {
-          history.restoreSnapshot(autoCalculateSnapshot);
-          history.restoreTransaction(undoStateBefore);
-          persistence.restoreDirtyState(dirtyStateBefore);
           toast("Auto Proposed canceled. No changes were applied.", "info");
           return;
         }
@@ -1039,6 +1152,7 @@
         toast(`Auto Calculate failed: ${error.message}`, "error");
       } finally {
         autoCalculateRunning = false;
+        refreshPendingReview();
         autoCalculateCancelRequested = false;
         setAutoCalculateProgress(false);
         updateAutoCalculateButtonState();
@@ -1046,11 +1160,17 @@
     });
     els.rerunExcelReviewBtn.addEventListener("click", () => {
       if (els.rerunExcelReviewBtn.disabled) return;
-      global.Calculations.recalculateAll();
-      global.ExcelReview.clearResults();
-      global.ExcelReview.runReview();
-      renderExcelReviewResults();
-      toast("Excel Review completed.", "success");
+      try {
+        global.Calculations.recalculateAll();
+        global.ExcelReview.runReview();
+        renderExcelReviewResults();
+        toast("Excel Review completed.", "success");
+      } catch (error) {
+        console.error(error);
+        global.ExcelReview.getReviewState().pending = true;
+        renderExcelReviewResults();
+        toast("Excel Review could not refresh. Check the data and re-run Review.", "error");
+      }
     });
     els.ignoreHoaWarningsBtn.addEventListener("click", () => setAllExcelReviewWarningsIgnored("HOA"));
     els.ignoreFinalWarningsBtn.addEventListener("click", () => setAllExcelReviewWarningsIgnored("FINAL"));
@@ -1100,7 +1220,7 @@
       const nextName = String(event.target.value || "").trim()
         || S.jobNameFromFileName(S.getState().importedFileName);
       if (nextName === S.getState().jobName) return;
-      recordUndoSnapshot();
+      recordUndoSnapshot({ affectsReview: false });
       S.getState().jobName = nextName;
       event.target.value = nextName;
       markDirty();
@@ -1119,7 +1239,20 @@
         S.withRelations(showActiveView);
       });
     });
+    document.addEventListener("input", event => {
+      if (textEditor(event.target) && event.target.matches("[data-scope], #jobNameInput, [data-fiber-field]")) {
+        markDirty();
+        if (event.target.matches(".pole-mr-editor, .ug-span-mr-editor")) invalidateReview();
+      }
+    });
     document.addEventListener("keydown", event => {
+      if ((event.ctrlKey || event.metaKey) && ["z", "y"].includes(event.key.toLowerCase())) {
+        if (textEditor(event.target)) return;
+        if (fileOperation || autoCalculateRunning) {
+          event.preventDefault();
+          return;
+        }
+      }
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.code === "Space") {
         if (!poleNavigation?.isAvailable()) return;
         event.preventDefault();
@@ -1229,7 +1362,7 @@
       ExcelReview: global.ExcelReview,
       els,
       render,
-      recordUndoSnapshot,
+      installLoadedJob: candidate => installJob(candidate, { fromJson: true }),
       toast,
       confirmFallback: (title, description, confirmLabel) => openAppDialog({
         title,

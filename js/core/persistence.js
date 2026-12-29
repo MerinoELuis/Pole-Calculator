@@ -48,10 +48,11 @@
     };
   }
 
-  function create({ S, Calculations, ProjectExport, ExcelImport, ExcelReview, els, render, recordUndoSnapshot, toast, confirmFallback = async () => false }) {
+  function create({ S, Calculations, ProjectExport, ExcelImport, ExcelReview, els, render, installLoadedJob, toast, confirmFallback = async () => false }) {
     let saveFileHandle = null;
     let lastSavedSerialized = "";
     let hasUnsavedChanges = false;
+    let revision = 0;
     let lastSaveDiagnostics = emptySaveDiagnostics();
     let lastLoadDiagnostics = emptyLoadDiagnostics();
     let restoredFileHandle = null;
@@ -155,8 +156,8 @@
       }
     }
 
-    function savePayload() {
-      Calculations.recalculateAll();
+    function savePayload({ recalculate = true } = {}) {
+      if (recalculate) Calculations.recalculateAll();
       const state = JSON.parse(JSON.stringify(S.getState()));
       return {
         app: "pole-calculator",
@@ -167,8 +168,8 @@
       };
     }
 
-    function serializedSavePayload() {
-      return JSON.stringify(savePayload(), null, 2);
+    function serializedSavePayload(options) {
+      return JSON.stringify(savePayload(options), null, 2);
     }
 
     function updateSaveButtonState() {
@@ -180,6 +181,7 @@
     }
 
     function markDirty() {
+      revision++;
       hasUnsavedChanges = true;
       updateSaveButtonState();
     }
@@ -363,6 +365,7 @@
     }
 
     async function saveLocalFile() {
+      const savingRevision = revision;
       const attemptedAt = new Date().toISOString();
       let stage = "serialize";
       let suggestedName = "";
@@ -428,7 +431,7 @@
 
           if (!nativeSaveError) {
             saveFileHandle = handle;
-            markClean(text);
+            if (revision === savingRevision) markClean(text);
             lastSaveDiagnostics = {
               ...lastSaveDiagnostics,
               status: "saved",
@@ -449,7 +452,8 @@
               lastSaveDiagnostics.warning = warning;
               console.warn("Could not remember the JSON save location.", error);
             }
-            toast(`Saved ${saveFileHandle.name || suggestedName}.`, "success");
+            if (revision === savingRevision) toast(`Saved ${saveFileHandle.name || suggestedName}.`, "success");
+            else toast("Earlier revision saved. Newer edits still need saving.", "warning");
             return true;
           }
 
@@ -466,7 +470,7 @@
             reason: "The selected file could not be written; trying a browser download instead."
           };
           ProjectExport.downloadJson(suggestedName, JSON.parse(text));
-          markClean(text);
+          if (revision === savingRevision) markClean(text);
           lastSaveDiagnostics = {
             ...lastSaveDiagnostics,
             status: "download_started",
@@ -494,7 +498,7 @@
           reason: "Starting a browser download because the file picker is unavailable."
         };
         ProjectExport.downloadJson(suggestedName, JSON.parse(text));
-        markClean(text);
+        if (revision === savingRevision) markClean(text);
         lastSaveDiagnostics = {
           ...lastSaveDiagnostics,
           status: "download_started",
@@ -527,6 +531,8 @@
     async function loadLocalFile() {
       const attemptedAt = new Date().toISOString();
       let file = null;
+      let selectedHandle = null;
+      const openingRevision = revision;
       let stage = "choose_json_file";
       let method = "";
       let pickerError = null;
@@ -570,14 +576,8 @@
             }
             stage = "read_selected_file";
             file = await handle.getFile();
-            saveFileHandle = handle;
+            selectedHandle = handle;
             method = "file-system-access-api";
-            try {
-              await storeFileHandle(saveFileHandle);
-            } catch (error) {
-              lastLoadDiagnostics.warning = errorDetails(error, "remember_save_location");
-              console.warn("Could not remember the JSON file location after loading.", error);
-            }
           } catch (error) {
             if (error?.name !== "AbortError" && error?.name !== "SecurityError") throw error;
             pickerError = errorDetails(error, stage);
@@ -605,7 +605,6 @@
             }
             stage = "compatibility_file_input";
             method = "html-file-input";
-            saveFileHandle = null;
             file = await chooseJsonFileWithInput();
           }
         } else {
@@ -627,14 +626,37 @@
         }
 
         stage = "import_json";
-        recordUndoSnapshot();
-        await ExcelImport.importJsonFile(file);
-        if (method === "html-file-input") await forgetExportDirectory();
-        ExcelReview.clearResults();
-        if (S.getState().excelReviewSource?.collection?.rows?.length) ExcelReview.runReview();
-        render();
+        let loadedText;
+        if (installLoadedJob) {
+          const candidate = await ExcelImport.readJob(file);
+          if (openingRevision !== revision) throw new Error("Work changed while opening. Please try again.");
+          if (hasUnsavedChanges && !await confirmFallback(
+            "Open another job?", "Unsaved changes and the current undo history will be discarded.", "Open job"
+          )) {
+            lastLoadDiagnostics = { ...lastLoadDiagnostics, status: "cancelled", stage, reason: "Kept current work." };
+            return false;
+          }
+          if (openingRevision !== revision) throw new Error("Work changed while opening. Please try again.");
+          loadedText = installLoadedJob(candidate);
+        } else {
+          await ExcelImport.importJsonFile(file);
+          ExcelReview.clearResults();
+          if (S.getState().excelReviewSource?.collection?.rows?.length) ExcelReview.runReview();
+          render();
+          loadedText = serializedSavePayload();
+        }
+        saveFileHandle = selectedHandle;
         lastSaveDiagnostics = emptySaveDiagnostics();
-        markClean(serializedSavePayload());
+        markClean(loadedText);
+        if (!selectedHandle) await forgetExportDirectory();
+        else {
+          try {
+            await storeFileHandle(selectedHandle);
+          } catch (error) {
+            lastLoadDiagnostics.warning = errorDetails(error, "remember_save_location");
+            console.warn("Could not remember the JSON file location after loading.", error);
+          }
+        }
         lastLoadDiagnostics = {
           ...lastLoadDiagnostics,
           status: "loaded",
@@ -678,6 +700,7 @@
       markClean,
       updateSaveButtonState,
       hasUnsavedChanges: () => hasUnsavedChanges,
+      revision: () => revision,
       getSaveDiagnostics: () => JSON.parse(JSON.stringify(lastSaveDiagnostics)),
       getLoadDiagnostics: () => JSON.parse(JSON.stringify(lastLoadDiagnostics)),
       resetSaveFileHandle: () => {

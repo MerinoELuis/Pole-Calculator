@@ -13,6 +13,11 @@ const modulePath = path.join(__dirname, "..", "js", "core", "project-config.js")
 vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), sandbox, { filename: modulePath });
 
 const profiles = sandbox.window.ProjectProfiles;
+for (const [token, expected] of Object.entries({ UNITIL: "UNITIL", OPPD: "OLSSON_OPPD",
+  COMED: "COMED", MIDAM: "METRONET", CSU: "CSU" })) {
+  assert.equal(profiles.detectProfile({ fileName: "JOB_" + token + "_001.xlsx" }), expected);
+}
+assert.equal(profiles.detectProfile({ fileName: "JOB_NOTUNITIL_001.xlsx" }), "INTEC");
 const metronet = profiles.applyProfileSettings({}, "METRONET");
 const intec = profiles.applyProfileSettings({}, "INTEC");
 const csu = profiles.applyProfileSettings({}, "CSU");

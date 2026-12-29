@@ -62,7 +62,7 @@
   }
 
   function detectProfile({ fileName = "", owners = [], poleReferences = [] } = {}) {
-    const text = [fileName, ...owners].join(" ").toLowerCase();
+    const text = [String(fileName).replace(/_/g, " "), ...owners].join(" ").toLowerCase();
     if (/\bcsu\b|colorado\s*springs|\bcocs\d*/.test(text)) return "CSU";
     // OPPD ownership identifies the Olsson work instruction. This prevents
     // raw OPPD workbooks from being audited with INTEC-only rules.

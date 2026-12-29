@@ -62,7 +62,11 @@
       const sourcePoleId = text(poleRow?.Pole ?? poleRow?.pole);
       const sourceSpans = poleRow?.Spans ?? poleRow?.spans;
       if (Array.isArray(sourceSpans)) sourceSpanRecordCount += sourceSpans.length;
-      if (!sourcePoleId || !Array.isArray(sourceSpans)) return;
+      if (!Array.isArray(sourceSpans)) return;
+      if (!sourcePoleId) {
+        sourceSpans.forEach(span => invalid.push("(missing source pole) → " + (text(span?.To ?? span?.to) || "(missing endpoint)")));
+        return;
+      }
 
       sourceSpans.forEach(sourceSpan => {
         const toPoleId = text(sourceSpan?.To ?? sourceSpan?.to);

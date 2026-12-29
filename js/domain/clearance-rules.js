@@ -252,28 +252,44 @@
       || (mode === "NEW_OVERLASH" && side?.attachmentHeightSource === "OVERLASH");
   }
 
+  function attachmentOwnerMatch(row, settings) {
+    const proposed = settings.proposedOwner || "";
+    if (settings.projectProfile !== "INTEC" || normalizeOwnerForMatch(proposed) !== "catv") {
+      return ownersMatch(row, proposed) ? "MATCH" : "OTHER";
+    }
+    // A cable category is not evidence that the messenger belongs to a
+    // specific provider. Retain named providers in legacy CATV records.
+    if (!ownersMatch(row, proposed)) return "OTHER";
+    const provider = normalizeCommOwnerIdentity(proposed);
+    const names = new Set([ownerCanonicalOf(row), row.owner, row.ownerImported, row.rawOwner]
+      .map(name => normalizeCommOwnerIdentity(name || ""))
+      .filter(name => name && name !== "catv"));
+    if (provider === "catv" || names.size !== 1) return "AMBIGUOUS";
+    return names.has(provider) ? "MATCH" : "OTHER";
+  }
+
   function resolveAttachment(side) {
     const settings = S().getState().settings || {};
     const mode = attachmentMode(side);
     if (mode === "NEW") return { type: "NEW", row: null };
     const span = S().getSpan(side?.spanId || "");
     if (!span) return { type: mode === "OVERLASH" ? "REVIEW" : "NEW", row: null };
-    const rows = physicalCommCandidates(span).filter(row =>
-      row.poleId === side.poleId && !row.serviceDrop
-      && ownersMatch(row, settings.proposedOwner || "")
+    const wires = physicalCommCandidates(span).filter(row => !row.serviceDrop);
+    const rows = wires.filter(row => row.poleId === side.poleId
       && !/self.support|service drop/i.test(String(row.size || ""))
-    );
+      && attachmentOwnerMatch(row, settings) === "MATCH");
     const key = row => S().keyForSpanComm(row.spanId, row.poleId, row.owner, row.wireId || "");
     const candidates = side.attachmentWireKey ? rows.filter(row => key(row) === side.attachmentWireKey) : rows;
     if (!rows.length) {
-      const remote = physicalCommCandidates(span).some(row => row.poleId !== side.poleId
-        && !row.serviceDrop && ownersMatch(row, settings.proposedOwner || ""));
-      return { type: mode === "OVERLASH" || remote ? "REVIEW" : "NEW", row: null };
+      const possible = wires.some(row => row.poleId === side.poleId
+        ? !/self.support|service drop/i.test(String(row.size || "")) && attachmentOwnerMatch(row, settings) === "AMBIGUOUS"
+        : attachmentOwnerMatch(row, settings) !== "OTHER");
+      return { type: mode === "OVERLASH" || possible ? "REVIEW" : "NEW", row: null };
     }
     if (candidates.length !== 1) return { type: "REVIEW", row: null, candidates: rows.map(row => ({ key: key(row), hoa: getEffectiveCommHOA(row), owner: commOwnerLabel(row) })) };
     const row = candidates[0];
     const match = getRemoteCommMatchResult(row.spanId, row.poleId, row.owner, row.wireId || "", row);
-    if (!match.row) return { type: "REVIEW", row: null };
+    if (!match.row || attachmentOwnerMatch(match.row, settings) !== "MATCH") return { type: "REVIEW", row: null };
     return { type: "OVERLASH", row, remote: match.row, key: key(row),
       candidates: rows.length > 1 ? rows.map(item => ({ key: key(item), hoa: getEffectiveCommHOA(item), owner: commOwnerLabel(item) })) : [] };
   }

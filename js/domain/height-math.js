@@ -13,6 +13,8 @@
       .replace(/(?:['´′]){2}/g, '"')
       .replace(/[´′]/g, "'")
       .replace(/feet|foot/gi, "ft")
+      .replace(/(\d),(?=\d)/g, "$1.")
+      .replace(/(\d)\s*ft\s*(?=\d)/i, "$1'")
       .replace(/inches|inch/gi, "in")
       .replace(/\s+/g, " ");
   }

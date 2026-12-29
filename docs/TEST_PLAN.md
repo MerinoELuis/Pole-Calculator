@@ -2,6 +2,10 @@
 
 This document defines regression coverage for the current behavior. Dependency-free Node tests cover domain rules, the best-available Auto Calculate solver, compact export, fixtures, schema contracts, UI helper modules, runtime ordering, the floating calculator, Excel Review, Update Data merging, canonical pole identities, and equipment actions. Playwright covers browser startup, view navigation, theme state, synthetic saved-job Load, and browser-download Save fallback. Real Excel import/update and plugin application still require representative workbook/plugin validation.
 
+Use Node 18 or later for dependency-free tests and Node 20 or later for the locked Playwright browser suite. The browser regressions cover transactional Load and Update Data, focused inputs, delayed Save, per-job undo, quoted CSV, solver failure and Excel Review refresh and counters.
+
+The 200-pole Excel Review regression limits Collection reads per pole instead of using machine-specific timing thresholds. For local benchmarks compare three review runs with identical state, checking per-pole results and workbook issues separately from timestamps and summary metadata.
+
 ## Run the complete suite
 
 ```powershell
@@ -244,7 +248,7 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 3. Applying a fiber type to selected poles preserves existing different fiber types and creates one route per actual physical span; it never assumes an unmodeled connection.
 4. Messenger choice is stored per pole, while global diameter inputs appear only for messenger and fiber types currently used.
 5. Same-type W/E rows preview and export as `6.6M 144CT Fiber (W/E)`; different types export as separate components, for example `6.6M 144CT Fiber (W) / 6.6M 24CT Fiber (E)`.
-6. AutoMR version 3 includes per-pole messenger and fiber attachment text plus positive global used-type diameters; incomplete routes or diameters block export. No separate HOA, length, or Midspan fields are added.
+6. AutoMR version 3 includes per-pole messenger and fiber attachment text plus positive global used-type diameters; incomplete routes or diameters block export. Check optional aerial HOA and Midspan in inches and verify their absence for PCO and full UG.
 7. Invert Selection toggles eligible poles only and never selects full-pole UG poles.
 8. The global New/Overlash action updates current Collection routes, saves a default for new routes, preserves individual editing, and keeps messenger-only routes New.
 9. Diameter edits are not saved until Apply Global Diameters; applying multiple diameters is one undoable change.

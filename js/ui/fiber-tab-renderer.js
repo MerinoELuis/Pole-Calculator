@@ -1576,9 +1576,17 @@
           <ul>${mismatches.map(row => `<li>${escapeHtml(spanLabel(state, row.poleId, state.spans?.[row.spanId] || row))}</li>`).join("")}</ul>
         </section>` : "";
 
+      const autoMR = els.exportAutoMRBtn && global.AutoMRExport?.inspect?.(state);
+      const canExport = autoMR?.canExport === true;
+      const plan = autoMR?.readiness;
+      const readinessNotice = canExport && plan?.incomplete.length
+        ? `<details class="fiber-notice"><summary>AsisMR can process ${plan.ready} of ${plan.total} poles. Check ${plan.incomplete.length} before using the batch.</summary>
+            <p>The JSON keeps these notes. AsisMR skips incomplete records.</p>
+            <ul>${plan.incomplete.map(item => `<li>${escapeHtml(item.id)} · Missing ${escapeHtml(item.missing.join(", "))}</li>`).join("")}</ul></details>` : "";
+
       container.innerHTML = `<div class="fiber-plan-content">
         <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Import a fiber plan and review each route. Each real connected span gets its own route; the MR attachment preview is grouped by pole and direction.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
-        ${skippedNotice}${mismatchNotice}
+        ${skippedNotice}${mismatchNotice}${readinessNotice}
         ${defaultsPanel}
         <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Only job poles appear here. Each real span has its own direction-specific fiber route.</span></div>${poleSelection}${table}</section>
       </div>`;
@@ -1587,8 +1595,6 @@
       if (exportAction && els.exportProposedJsonBtn) exportAction.append(els.exportProposedJsonBtn);
       if (exportAction && els.exportAutoMRBtn) exportAction.append(els.exportAutoMRBtn);
       if (els.exportAutoMRBtn) {
-        const autoMR = global.AutoMRExport?.inspect?.(state);
-        const canExport = autoMR?.canExport === true;
         els.exportAutoMRBtn.disabled = !canExport;
         els.exportAutoMRBtn.classList?.toggle("btn-disabled", !canExport);
         els.exportAutoMRBtn.classList?.toggle("btn-success", canExport);
