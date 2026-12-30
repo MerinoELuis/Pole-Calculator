@@ -134,6 +134,16 @@
         }
       }
     },
+    "dgTransfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner", "hoa", "anc"],
+      "properties": {
+        "owner": { "type": "string", "minLength": 1 },
+        "hoa": { "$ref": "#/$defs/integerInches" },
+        "anc": { "type": "integer", "minimum": 1 }
+      }
+    },
     "additionalAnc": {
       "type": "object",
       "additionalProperties": false,
@@ -255,6 +265,12 @@
           "minItems": 1,
           "items": { "$ref": "#/$defs/additionalAnc" }
         },
+        "dgTransfers": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/dgTransfer" },
+          "description": "Existing down guys the operator moved to a new ANC. Each entry names the guy by owner and attachment HOA, and anc by its position: 1 is anc, 2 is additionalAncs[0], and so on."
+        },
         "riser": {
           "$ref": "#/$defs/riser"
         }
@@ -273,6 +289,7 @@
                 { "required": ["anc"] },
                 { "required": ["dgHoa"] },
                 { "required": ["additionalAncs"] },
+                { "required": ["dgTransfers"] },
                 { "required": ["riser"] }
               ]
             }

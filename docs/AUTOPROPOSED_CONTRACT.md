@@ -28,6 +28,7 @@ The formal structural contract is `schemas/autoproposed.schema.json`. This docum
 
 - Normal pole: may contain `terminalHoa`, `spans`, `moves`, an actionable `riser`, `anc`, `dgHoa` and `additionalAncs`.
 - `anc.distance` and `dgHoa` use the effective Make Ready values, including defaults; `anc.direction` is omitted if the operator has not selected a direction.
+- `dgTransfers` (optional) lists existing DGs the operator moved to a new ANC: `owner`, `hoa` (current attachment HOA) and `anc` (1 for the first ANC, 2 for `additionalAncs[0]`, and so on). The plugin moves the DG at that owner and HOA to the named ANC. It is omitted when there are none, and dropped on PCO and UG poles.
 - `additionalAncs` lists the ANCs after the first, each with `distance`, optional `direction` and its own `dgHoa`, using the same effective values as their Make Ready lines. It is omitted when there are none. The plugin must support this field; an older one places only `anc`.
 - A Slack-marked physical span exports `slack: true` from either endpoint, even if its own proposed HOA or fiber is not yet populated.
 - PCO pole: remove local `moves`, `terminalHoa`, `riser`, `anc`, `dgHoa` and `additionalAncs`; retain geometry-only local spans without `ug`.

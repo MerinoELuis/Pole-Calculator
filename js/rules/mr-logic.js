@@ -335,15 +335,34 @@
     if (!isANCEnabled(pole?.poleId)) return null;
     const bearing = directionDegrees(anchor?.bearing);
     if (bearing === null) return null;
+    // number is the ANC's position in the export: 1 is the first ANC, then 2, 3...
     return [
-      { direction: getEffectiveAnchorDirection(pole), distance: getEffectiveAnchorDistance(pole) },
-      ...getEffectiveAdditionalANCs(pole)
-    ].map(({ direction, distance }) => {
+      { direction: getEffectiveAnchorDirection(pole), distance: getEffectiveAnchorDistance(pole), number: 1 },
+      ...getEffectiveAdditionalANCs(pole).map((item, index) => ({ ...item, number: index + 2 }))
+    ].map(({ direction, distance, number }) => {
       const degrees = directionDegrees(direction);
       const apart = degrees === null ? Infinity : Math.abs(((degrees - bearing + 540) % 360) - 180);
-      return { direction, distance, apart };
+      return { direction, distance, number, apart };
     }).filter(item => item.distance && item.apart <= 67.5)
       .sort((a, b) => a.apart - b.apart)[0] || null;
+  }
+
+  // The DGs the operator moved to a new ANC, for AutoProposed. Each entry names
+  // the owner and the attachment HOA of the existing DG, and the ANC number.
+  function guyTransfersForPole(pole) {
+    const transfers = [];
+    (Array.isArray(pole?.metadata?.anchors) ? pole.metadata.anchors : []).forEach(anchor => {
+      const target = (Array.isArray(anchor?.guys) ? anchor.guys : []).some(guy => guy?.transferToNewAnc === true)
+        ? getGuyTransferANC(pole, anchor)
+        : null;
+      if (!target) return;
+      (anchor.guys || []).filter(guy => guy?.transferToNewAnc === true).forEach(guy => {
+        const hoa = H().parseHeight(guy.attachmentHeight || "");
+        if (hoa === null) return;
+        transfers.push({ owner: String(guy.owner || "").trim(), hoa, anc: target.number });
+      });
+    });
+    return transfers;
   }
 
   // One line per new ANC that receives existing DGs. Communication owners come
@@ -1449,6 +1468,7 @@
     isRiserEnabled,
     isANCEnabled,
     getGuyTransferANC,
+    guyTransfersForPole,
     getEffectiveANCDistance: poleId => getEffectiveAnchorDistance(S().getPole(poleId)),
     getEffectiveANCDirection: poleId => getEffectiveAnchorDirection(S().getPole(poleId)),
     getEffectiveANCDGHOA: poleId => getEffectiveAnchorDGHOA(S().getPole(poleId)),

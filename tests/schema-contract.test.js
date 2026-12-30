@@ -44,7 +44,7 @@ function validatePayload(payload, filename) {
 
   payload.poles.forEach((pole, poleIndex) => {
     const context = `${filename}.poles[${poleIndex}]`;
-    exactKeys(pole, ["id", "pco", "terminalHoa", "spans", "moves", "anc", "dgHoa", "additionalAncs", "riser"], context);
+    exactKeys(pole, ["id", "pco", "terminalHoa", "spans", "moves", "anc", "dgHoa", "additionalAncs", "dgTransfers", "riser"], context);
     assert.equal(typeof pole.id, "string");
     assert.ok(pole.id.trim());
     if ("terminalHoa" in pole) assert.equal(Number.isInteger(pole.terminalHoa), true);
@@ -55,6 +55,7 @@ function validatePayload(payload, filename) {
       assert.equal("anc" in pole, false, `${context}: PCO cannot contain ANC`);
       assert.equal("dgHoa" in pole, false, `${context}: PCO cannot contain DG HOA`);
       assert.equal("additionalAncs" in pole, false, `${context}: PCO cannot contain additional ANCs`);
+      assert.equal("dgTransfers" in pole, false, `${context}: PCO cannot contain DG transfers`);
       assert.equal("riser" in pole, false, `${context}: PCO cannot contain riser`);
     }
 

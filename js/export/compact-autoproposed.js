@@ -1096,7 +1096,8 @@
     return {
       anc: compactAnchor(distanceValue, directionValue),
       dgHoa: dgHoa !== null ? dgHoa : null,
-      additionalAncs: compactAdditionalAnchors(poleId, pole)
+      additionalAncs: compactAdditionalAnchors(poleId, pole),
+      dgTransfers: typeof mrLogic?.guyTransfersForPole === "function" ? mrLogic.guyTransfersForPole(pole) : []
     };
   }
 
@@ -1117,7 +1118,7 @@
         const riser = compactRiserForPole(state, poleId);
         const anchor = compactAnchorForPole(state, poleId);
         const hasAnchor = Boolean(anchor?.anc) || anchor?.dgHoa !== null && anchor?.dgHoa !== undefined
-          || Boolean(anchor?.additionalAncs?.length);
+          || Boolean(anchor?.additionalAncs?.length) || Boolean(anchor?.dgTransfers?.length);
         if (!spans.length && !moves.length && terminalHoa === null && !riser && !hasAnchor) return;
 
         const pole = { id: poleId };
@@ -1133,6 +1134,7 @@
         if (anchor?.anc) pole.anc = anchor.anc;
         if (anchor?.dgHoa !== null && anchor?.dgHoa !== undefined) pole.dgHoa = anchor.dgHoa;
         if (anchor?.additionalAncs?.length) pole.additionalAncs = anchor.additionalAncs;
+        if (anchor?.dgTransfers?.length) pole.dgTransfers = anchor.dgTransfers;
         poles.push(pole);
       });
 
