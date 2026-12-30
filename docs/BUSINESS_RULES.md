@@ -6,6 +6,8 @@ Start with the [project matrix](PROJECT_CONTEXT.md) for scope. Shared calculatio
 
 All heights are parsed to integer inches before calculations. Decimal feet are rounded to the nearest inch. Final half-movement results are also rounded with `Math.round()` before display.
 
+A typed height that is negative or above 150' is rejected with a warning and the previous value stays. Stored and imported values are not changed.
+
 ## Derived Pole Limits
 
 ```text

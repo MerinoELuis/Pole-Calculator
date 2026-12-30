@@ -6,7 +6,7 @@
     const ownerCanonicalOf = context.ownerCanonicalOf;
     const safeJobFilePart = context.safeJobFilePart;
   function spanSideHasUserWork(side) {
-    return Boolean(side?.proposedHOA || side?.proposedHOAChange || side?.proposedMidspan || side?.ocalcMS || side?.notes || side?.isManualProposed || side?.isSlack);
+    return Boolean(side?.proposedHOA || side?.proposedHOAChange || side?.proposedMidspan || side?.ocalcMS || side?.notes || side?.isManualProposed || side?.isSlack || side?.isProposedExcluded);
   }
 
   function spanCommHasUserWork(row) {
@@ -20,6 +20,7 @@
       row?.downGuy ||
       row?.transferToNewPole ||
       row?.resagServiceDrop ||
+      row?.pofActive ||
       row?.manualRemoteMatch ||
       String(row?.wireId || "").startsWith("manual-")
     );
@@ -140,6 +141,7 @@
       downGuy: Boolean(oldRow.downGuy || importedRow.downGuy),
       transferToNewPole: Boolean(oldRow.transferToNewPole),
       resagServiceDrop: Boolean(oldRow.resagServiceDrop),
+      pofActive: Boolean(oldRow.pofActive || importedRow.pofActive),
       manualRemoteMatch: oldRow.manualRemoteMatch || importedRow.manualRemoteMatch || null,
       notes: oldRow.notes || importedRow.notes || "",
       mr: oldRow.mr || importedRow.mr || "",
@@ -183,6 +185,27 @@
       reconciliation.blankValuesPreserved += 1;
     });
     return next;
+  }
+
+  // The import writes NONE when the workbook has no Environment, so that value
+  // is not a change. A workbook with a different Environment still wins.
+  function preserveSpanEnvironment(span, oldSpan) {
+    const known = value => {
+      const environment = String(value || "").trim().toUpperCase();
+      return environment === "NONE" ? "" : environment;
+    };
+    const imported = known(span.environment);
+    if (imported && imported !== known(oldSpan.environment)) return span;
+    return {
+      ...span,
+      environment: oldSpan.environment || span.environment,
+      environmentClearance: oldSpan.environmentClearance || span.environmentClearance
+    };
+  }
+
+  function savedUGSpan(pole) {
+    const spanId = String(pole?.ugSpanId || "").trim();
+    return spanId.toUpperCase() === "ALL" ? "" : spanId;
   }
 
   function normalizeReviewHeader(value) {
@@ -679,7 +702,10 @@
     Object.entries(previous.spans || {}).forEach(([spanId, oldSpan]) => {
       const mappedOldSpan = remapSpanEndpoints(oldSpan, poleAliases);
       if (merged.spans?.[spanId]) {
-        merged.spans[spanId] = preserveValuesMissingFromUpdate(merged.spans[spanId], mappedOldSpan, reconciliation);
+        merged.spans[spanId] = preserveSpanEnvironment(
+          preserveValuesMissingFromUpdate(merged.spans[spanId], mappedOldSpan, reconciliation),
+          mappedOldSpan
+        );
       }
     });
 
@@ -697,6 +723,8 @@
           proposedMidspan: oldSide.proposedMidspan || preservedSide.proposedMidspan || "",
           ocalcMS: oldSide.ocalcMS || preservedSide.ocalcMS || "",
           notes: oldSide.notes || preservedSide.notes || "",
+          proposedHOAManual: Boolean(oldSide.proposedHOAManual || preservedSide.proposedHOAManual),
+          isProposedExcluded: Boolean(oldSide.isProposedExcluded || preservedSide.isProposedExcluded),
           isSlack: Boolean(oldSide.isSlack || preservedSide.isSlack),
           isManualProposed: Boolean(oldSide.isManualProposed || preservedSide.isManualProposed),
           isAdditionalProposed: Boolean(oldSide.isAdditionalProposed || preservedSide.isAdditionalProposed)
@@ -878,6 +906,10 @@
       const anchors = hasImportedAnchors
         ? mergeAnchors(importedMetadata.anchors, oldMetadata.anchors || [], reconciliation)
         : (oldMetadata.anchors || importedMetadata.anchors);
+      const ugSpanId = savedUGSpan(mappedOldPole);
+      if (ugSpanId && !merged.spans[ugSpanId] && previous.spans?.[ugSpanId]) {
+        merged.spans[ugSpanId] = remapSpanEndpoints(previous.spans[ugSpanId], poleAliases);
+      }
       const lowPowerBaseline = importedPole.lowPower
         || mappedOldPole.metadata?.lowPowerBaseline
         || preservedPole.lowPower
@@ -886,6 +918,10 @@
         ...preservedPole,
         poleId: targetPoleId,
         ugActive: Boolean(mappedOldPole.ugActive || preservedPole.ugActive),
+        // The import has no one-span UG choice and defaults to every span.
+        ugSpanId: savedUGSpan(mappedOldPole) || preservedPole.ugSpanId || "ALL",
+        ohgActive: Boolean(mappedOldPole.ohgActive || preservedPole.ohgActive),
+        commMovementsActive: mappedOldPole.commMovementsActive !== false && preservedPole.commMovementsActive !== false,
         pcoActive: Boolean(mappedOldPole.pcoActive || preservedPole.pcoActive),
         poleInsetActive: Boolean(mappedOldPole.poleInsetActive || preservedPole.poleInsetActive),
         poleInsetReason: mappedOldPole.poleInsetReason || preservedPole.poleInsetReason || "FAILING_CLEARANCES",

@@ -178,3 +178,22 @@ test("review uses the latest edits and shows warnings even for a pole with error
   await page.click("#ignoreHoaWarningsBtn");
   await expect(badge).toHaveText(String(counts.all));
 });
+
+test("an impossible height is not saved and keeps the typed text", async ({ page }) => {
+  await load(page, "A");
+  const hoa = page.locator('[data-field="proposedHOA"][data-pole="P1"]:visible').first();
+  const saved = () => page.evaluate(() => Object.values(AppStore.getState().spanSides).find(side => side.poleId === "P1").proposedHOA);
+  const before = await saved();
+  for (const [typed, message] of [["240", "240' is too high. Check the height."], ["-5'", "Height cannot be negative."]]) {
+    await hoa.fill(typed);
+    await hoa.press("Enter");
+    await expect(page.getByText(message).first()).toBeVisible();
+    await expect(hoa).toHaveClass(/invalid/);
+    await expect(hoa).toHaveValue(typed);
+    expect(await saved()).toBe(before);
+  }
+  await hoa.fill("24");
+  await hoa.press("Enter");
+  await expect(hoa).not.toHaveClass(/invalid/);
+  expect(await saved()).toBe("24'");
+});

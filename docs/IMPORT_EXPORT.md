@@ -194,7 +194,9 @@ Preserved user work includes matching:
 - Transfer to New Pole and INTEC/Olsson OPPD Re-sag Service Drop edits
 - Manual/additional Proposed rows
 - Fiber-tab assignments and their New/Overlash, span, fiber-type, and MST-port edits, plus the messenger size of each pole
-- UG/PCO pole state
+- UG/PCO pole state, including one-span UG
+- OHG, Comm Moves turned off, POF, deleted Proposed spans and the manual Proposed mark
+- The chosen Environment and its clearance when the workbook has no Environment or the same one; a different workbook Environment replaces both
 - attachment diameter settings
 - ignored Excel Review findings
 

@@ -305,6 +305,8 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 8. Ctrl+Z restores the previous state-changing action.
 9. Unsaved changes activate the browser leave warning.
 10. AUTO source metadata survives normal state serialization and is replaced by later solver runs; user edits clear source markers.
+11. Update Data keeps Environment (unless the workbook has a different one), one-span UG, OHG, Comm Moves off, POF, deleted Proposed spans and the manual Proposed mark.
+12. A typed height that is negative or above 150' is not saved and stays marked as invalid.
 
 ## Excel Review Cases
 

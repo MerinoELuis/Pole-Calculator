@@ -17,4 +17,11 @@ assert.equal(parseHeight("6´´"), 6, "inch-only acute-accent input must parse")
 for (const value of ["15,5", "15 ft 6 in", "15ft6in", "15.5", "15′6″"]) assert.equal(parseHeight(value), 186);
 assert.equal(parseHeight("15,6,5"), null);
 assert.equal(parseHeight('40"'), 40);
+
+const heightError = value => sandbox.window.HeightUtils.heightError(value);
+for (const value of ["24'", "0", "150'", '240"', "15,5"]) assert.equal(heightError(value), "", `${value} is a usable height`);
+assert.equal(heightError("240"), "240' is too high. Check the height.");
+assert.match(heightError("150'1\""), /too high/, "the limit is 150 feet");
+assert.equal(heightError("-5'"), "Height cannot be negative.");
+assert.match(heightError("abc"), /^Invalid height\./);
 console.log("Height input tests passed.");

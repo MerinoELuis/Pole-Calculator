@@ -1,5 +1,11 @@
 # Change history
 
+## 1.8.328 — Height limits and Update Data choices
+
+- A typed height that is negative or above 150' shows a warning, stays marked in red and keeps the previous value.
+- Update Data keeps the chosen Environment when the workbook has none, one-span UG, OHG, Comm Moves turned off, POF, deleted Proposed spans and the manual Proposed mark.
+- Every application script in index.html carries the release version, so browsers do not mix old and new files.
+
 ## 1.8.327 — APS anchor note only in INTEC
 
 The `APS replacing the anchor due to it being set improperly.` note no longer appears in Olsson OPPD or MetroNet projects. INTEC is unchanged. Covered by tests/mr-logic.test.js.

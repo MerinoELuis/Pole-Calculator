@@ -189,7 +189,7 @@
         input.addEventListener("input", () => {
           // Do not strip letters or commas into a different, valid number.
           if (decimal && input.value.includes(",")) input.value = input.value.replace(",", ".");
-          const invalid = Boolean(input.value.trim()) && H.parseHeight(input.value) === null;
+          const invalid = Boolean(input.value.trim()) && Boolean(H.heightError(input.value));
           input.classList.toggle("invalid", invalid);
           input.setAttribute("aria-invalid", String(invalid));
         });
@@ -348,6 +348,8 @@
     if (!values) return;
     const newHeightInches = H.parseHeight(values.existingHOA || "");
     if (newHeightInches === null) return toast("Enter a valid new comm height.", "warning");
+    const heightError = H.heightError(values.existingHOA);
+    if (heightError) return toast(heightError, "warning");
     const sameOwnerAtHeight = groupedCommsForPole(poleId).some(candidate => (
       candidate.owner.toLowerCase() === group.owner.toLowerCase()
       && H.parseHeight(candidate.existingHOA || "") === newHeightInches
@@ -576,8 +578,7 @@
         el.classList.remove("invalid");
         return;
       }
-      const parsedDecimal = H.parseHeight(el.value);
-      if (parsedDecimal === null) {
+      if (H.heightError(el.value)) {
         el.classList.add("invalid");
         return;
       }
@@ -590,8 +591,7 @@
       el.classList.remove("invalid");
       return;
     }
-    const parsed = H.parseHeight(el.value);
-    if (parsed === null) {
+    if (H.heightError(el.value)) {
       el.classList.add("invalid");
       return;
     }
@@ -640,10 +640,11 @@
     }
     if (el.matches(".height-input, .decimal-height-input") && value) {
       const parsed = H.parseHeight(value);
-      if (parsed === null) {
+      const heightError = H.heightError(value);
+      if (heightError) {
         el.classList.add("invalid");
         el.setAttribute("aria-invalid", "true");
-        toast("Invalid height. Use feet and inches or decimal feet.", "warning");
+        toast(heightError, "warning");
         return;
       }
       const compound = String(value).match(/\d\s*(?:['’´′]|ft|feet|foot)\s*(\d+(?:[.,]\d+)?)/i);

@@ -272,6 +272,11 @@
         renderAffectedPoles([poleId]);
         return;
       }
+      if (field === "existingHOA" && H.heightError(value)) {
+        toast(H.heightError(value), "warning");
+        renderAffectedPoles([poleId]);
+        return;
+      }
       recordUndoSnapshot();
       const affected = new Set([poleId]);
       if (field === "owner") {
@@ -317,6 +322,11 @@
       const value = input.value.trim();
       if (!value || (field === "attachmentHeight" && H.parseHeight(value) === null)) {
         if (field === "attachmentHeight") toast("Attachment Height must be a valid height such as 18' 6\\\".", "warning");
+        renderAffectedPoles([poleId]);
+        return;
+      }
+      if (field === "attachmentHeight" && H.heightError(value)) {
+        toast(H.heightError(value), "warning");
         renderAffectedPoles([poleId]);
         return;
       }

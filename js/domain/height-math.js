@@ -61,6 +61,22 @@
     return null;
   }
 
+  // No pole in the field reaches 150', so a larger value is a typing mistake.
+  const MAX_HEIGHT_INCHES = 150 * 12;
+
+  /**
+   * Explains why typed text cannot be used as a height.
+   * @param {string|number} value
+   * @returns {string} Message for the user, or an empty string when it is usable.
+   */
+  function heightError(value) {
+    const inches = parseHeight(value);
+    if (inches === null) return "Invalid height. Use feet and inches or decimal feet.";
+    if (inches < 0) return "Height cannot be negative.";
+    if (inches > MAX_HEIGHT_INCHES) return `${formatHeight(inches)} is too high. Check the height.`;
+    return "";
+  }
+
   /**
    * Formats a numeric inch value as compact feet and inches.
    * @param {number} inches
@@ -136,6 +152,7 @@
   /** @namespace HeightUtils */
   global.HeightUtils = {
     parseHeight,
+    heightError,
     formatHeight,
     addHeights,
     subtractHeights,

@@ -513,4 +513,41 @@ assert.equal(deletedResult.spans.RESTORED, undefined, "spans connected to a dele
 assert.equal(Object.keys(deletedResult.spanComms).length, 0, "dependent comm rows must be suppressed with the deleted span");
 assert.equal(deletedResult.updateDiagnostics.deletedPolesSuppressed, 1);
 
+// Operator choices that the workbook cannot carry survive an import of defaults.
+const choicesPrevious = {
+  poles: {
+    P1: { poleId: "P1", ugActive: true, ugSpanId: "S1", ohgActive: true, commMovementsActive: false },
+    P2: { poleId: "P2" }
+  },
+  spans: { S1: { spanId: "S1", fromPole: "P1", toPole: "P2", environment: "PEDESTRIAN", environmentClearance: "9'6\"" } },
+  spanSides: { S1__P1: { spanId: "S1", poleId: "P1", proposedHOAManual: true, isProposedExcluded: true } },
+  spanComms: { S1__P1__CATV__W1: { spanId: "S1", poleId: "P1", owner: "CATV", wireId: "W1", existingHOA: "20'", pofActive: true } },
+  spanPower: {}, makeReadyReferences: [], poleClassChecks: [], settings: {}, ui: {}
+};
+const choicesImported = (environment, environmentClearance) => ({
+  poles: {
+    P1: { poleId: "P1", ugActive: false, ugSpanId: "ALL", ohgActive: false, commMovementsActive: true },
+    P2: { poleId: "P2", ugSpanId: "ALL", ohgActive: false, commMovementsActive: true }
+  },
+  spans: { S1: { spanId: "S1", fromPole: "P1", toPole: "P2", environment, environmentClearance } },
+  spanSides: { S1__P1: { spanId: "S1", poleId: "P1", proposedHOAManual: false, isProposedExcluded: false } },
+  spanComms: { S1__P1__CATV__W1: { spanId: "S1", poleId: "P1", owner: "CATV", wireId: "W1", existingHOA: "20'", pofActive: false } },
+  spanPower: {}, makeReadyReferences: [], poleClassChecks: [], settings: {}, ui: {}, excelReviewSource: {}
+});
+const choices = merge(choicesPrevious, choicesImported("NONE", "15'6\""));
+assert.equal(choices.spans.S1.environment, "PEDESTRIAN", "an import without Environment keeps the chosen one");
+assert.equal(choices.spans.S1.environmentClearance, "9'6\"", "the clearance follows the kept Environment");
+assert.equal(choices.poles.P1.ugActive, true);
+assert.equal(choices.poles.P1.ugSpanId, "S1", "a one-span UG must not become UG for every span");
+assert.equal(choices.poles.P1.ohgActive, true, "OHG must survive");
+assert.equal(choices.poles.P1.commMovementsActive, false, "Comm Moves must stay off");
+assert.equal(choices.spanSides.S1__P1.proposedHOAManual, true, "the manual Proposed mark must survive");
+assert.equal(choices.spanSides.S1__P1.isProposedExcluded, true, "a deleted Proposed span must stay deleted");
+assert.equal(choices.spanComms.S1__P1__CATV__W1.pofActive, true, "POF must survive");
+assert.equal(choices.poles.P2.ugSpanId, "ALL", "an untouched pole keeps the default UG scope");
+assert.equal(choices.poles.P2.commMovementsActive, true, "an untouched pole keeps Comm Moves on");
+const streetUpdate = merge(choicesPrevious, choicesImported("STREET", "15'6\""));
+assert.equal(streetUpdate.spans.S1.environment, "STREET", "a different Environment in the workbook wins");
+assert.equal(streetUpdate.spans.S1.environmentClearance, "15'6\"");
+
 console.log("Update Data non-destructive merge tests passed.");
