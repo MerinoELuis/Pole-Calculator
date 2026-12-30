@@ -39,7 +39,9 @@
   }
 
   function generateAnchorGroundlineViolationMR(pole) {
-    if (isUnitilMR()) return "";
+    // APS is the INTEC utility. Check the profile itself: isIntecMR() also
+    // covers projects that share the INTEC wording, such as Unitil.
+    if (String(S().getState().settings?.projectProfile || "").toUpperCase() !== "INTEC") return "";
     if (["UG", "PCO"].includes(poleResolutionOf(pole))) return "";
     return hasAnchorGroundlineViolation(pole)
       ? "APS replacing the anchor due to it being set improperly."

@@ -739,10 +739,13 @@ assert.doesNotMatch(midAmTransferText, /Transfer CATV|Transfer CTL/i, "MidAm tra
 
 // One violated power anchor is enough to add one pole-level MR,
 // regardless of how many Anchor rows exist; it must remain first in the block.
-state.settings = { projectProfile: "OLSSON_OPPD", mrTemplate: "OLSSON_OPPD", proposedOwner: "Wecom", mrCase: "LOWER" };
+state.settings = { projectProfile: "INTEC", mrTemplate: "INTEC", proposedOwner: "Wecom", mrCase: "LOWER" };
 state.poles.P4 = {
   poleId: "P4",
   redTagActive: true,
+  ohgActive: true,
+  ohgDirection: "W",
+  ohgHoa: "24'",
   metadata: {
     anchors: [
       { owner: "UTILITY > APS", groundlineViolation: false },
@@ -757,7 +760,18 @@ sandbox.window.MRLogic.generateMRForPole("P4");
 const anchorViolationText = state.mr.find(item => item.poleId === "P4").text;
 assert.equal(anchorViolationText.split("\n")[0], "APS replacing the anchor due to it being set improperly.", "a Yes on a power anchor must put the exact APS instruction first");
 assert.equal(anchorViolationText.split("\n").filter(line => /APS replacing the anchor/i.test(line)).length, 1, "multiple violated anchors must still produce only one pole-level instruction");
-assert.match(anchorViolationText.split("\n")[1], /^RED TAG PRESENT/, "the groundline anchor instruction must precede other pole MR");
+assert.match(anchorViolationText.split("\n")[1], /OHG/i, "the groundline anchor instruction must precede other pole MR");
+
+// The note names the INTEC utility, so no other project may receive it.
+const intecSettings = state.settings;
+for (const [projectProfile, metronetWI] of [["OLSSON_OPPD", ""], ["METRONET", "MIDAM"], ["METRONET", "CSU"], ["METRONET", "COMED"], ["UNITIL", ""]]) {
+  state.settings = { ...intecSettings, projectProfile, metronetWI, mrTemplate: projectProfile };
+  sandbox.window.MRLogic.generateMRForPole("P4");
+  const text = state.mr.find(item => item.poleId === "P4")?.text || "";
+  assert.doesNotMatch(text, /APS replacing the anchor/i, `${projectProfile} ${metronetWI} must not receive the APS anchor note`);
+  if (projectProfile === "OLSSON_OPPD") assert.match(text, /^RED TAG PRESENT/, "Olsson keeps its other pole MR");
+}
+state.settings = intecSettings;
 
 state.poles.P4.metadata.anchors.splice(1, 2);
 sandbox.window.MRLogic.generateMRForPole("P4");

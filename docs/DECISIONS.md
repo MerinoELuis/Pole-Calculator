@@ -1,5 +1,7 @@
 # Implementation decisions
 
+- The `APS replacing the anchor…` MR note is generated only in INTEC. Other projects have no replacement wording.
+
 - INTEC Re-sag Service Drop targets the span's Environment Clearance instead of a fixed 15'6". Olsson OPPD keeps 15'6".
 
 - A successful JSON Load starts a new undo history and owns the selected file. Preserve work, results and destination on failed loads. Update Data keeps the current destination. Require explicit confirmation for a workbook with no common pole identities.

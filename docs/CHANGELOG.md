@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.327 — APS anchor note only in INTEC
+
+The `APS replacing the anchor due to it being set improperly.` note no longer appears in Olsson OPPD or MetroNet projects. INTEC is unchanged. Covered by tests/mr-logic.test.js.
+
 ## 1.8.326 — Several ANCs in AutoProposed
 
 The AutoProposed export includes every additional ANC in `additionalAncs`, with its own distance, direction and DG HOA. Previously only the first ANC was exported. Requires the AutoProposed plugin that reads this field.

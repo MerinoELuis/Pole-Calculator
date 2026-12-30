@@ -13,7 +13,7 @@ Start with the active `projectProfile`, work instruction (WI), proposed owner an
 | AutoMR Collection Make Ready plus per-pole fiber/install export | Yes | No | No | No | auto-mr-export.test.js |
 | AutoProposed export eligibility by profile | Yes | No | Yes, separate Overlash exception | No | ui-proposed-export-gating.test.js, compact-autoproposed.test.js |
 | Re-sag Service Drop MR | Conditional | Suppressed for MetroNet | Conditional | No | mr-logic.test.js |
-| APS anchor replacement MR | Power violation only, not UG All or PCO | Scope unconfirmed | Scope unconfirmed | No | [Open question](KNOWN_ISSUES.md) |
+| APS anchor replacement MR | Power violation only, not UG All or PCO | No | No | No | mr-logic.test.js |
 | Birthmark with valid Tip | OK | OK | OK | OK | birthmark-pole-class.test.js |
 
 Profile eligibility is not sufficient for export. Inspect the actual job and payload validator. For exports use [AutoExisting](integrations/AutoExisting.md), [AutoProposed](integrations/AutoProposed.md), [AutoMR](integrations/AutoMR.md) or [Midspans](integrations/Midspans.md).
