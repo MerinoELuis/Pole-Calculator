@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.333 — Bolt spacing on reciprocal rows
+
+- A pole's own checks (bolt-bolt, comm-comm and max comm height) now also report on a reciprocal comm row. Before, a moved bolt 2 inches from another existing bolt could show OK when its midspan came from the other end's measurement. Midspan violations still report once, on the measured row.
+
 ## 1.8.332 — Fiber Assignment
 
 - Fiber Assignment displays pole IDs on one line and hides the MR Attachment preview.

@@ -778,4 +778,33 @@ assert.equal(
   "Olsson Re-sag must preserve the imported midspan baseline"
 );
 
+// A moved bolt that lands 2" from another bolt already at the same pole is
+// flagged on its own measured row.
+seedSpan("INTEC", "BOLT-SPACING", "100'", "22'");
+S.upsertSpanComm(S.createSpanComm({ spanId: "BOLT-SPACING", poleId: "P1", owner: "Cablevision", existingHOA: "19'4\"", existingHOAChange: "18'10\"", wireId: "bolt-a" }));
+S.upsertSpanComm(S.createSpanComm({ spanId: "BOLT-SPACING", poleId: "P1", owner: "Cablevision", existingHOA: "19'8\"", existingHOAChange: "19'2\"", wireId: "bolt-b" }));
+C.recalculateAll();
+const boltSpacingRow = Object.values(S.getState().spanComms).find(row => row.wireId === "bolt-b");
+assert.match(boltSpacingRow.flaggingMessage, /Pole bolt-bolt: 2" against Existing HOA 19'4"/, "a moved bolt 2 inches from another existing bolt at the pole must flag as PROBLEM");
+assert.equal(boltSpacingRow.flaggingStatus, "PROBLEM");
+
+// The same pole on a row whose midspan comes from the other endpoint's
+// measurement: the bolt check is reported there, and the midspan violation
+// stays only on the measured row.
+seedSpan("INTEC", "BOLT-RECIPROCAL", "100'", "22'");
+S.upsertSpan({ ...S.getSpan("BOLT-RECIPROCAL"), environmentClearance: "15'6\"" });
+S.upsertSpanComm(S.createSpanComm({ spanId: "BOLT-RECIPROCAL", poleId: "P1", owner: "Cablevision", existingHOA: "19'8\"", midspan: "14'", wireId: "measured" }));
+S.upsertSpanComm(S.createSpanComm({ spanId: "BOLT-RECIPROCAL", poleId: "P2", owner: "Cablevision", existingHOA: "19'8\"", existingHOAChange: "19'2\"", wireId: "measured" }));
+S.upsertSpan(S.createSpan("BOLT-OTHER", "P2", "P3", "E", "", { type: "Fore Span", rawType: "Fore Span", lengthDisplay: "100'" }));
+S.upsertSpanComm(S.createSpanComm({ spanId: "BOLT-OTHER", poleId: "P2", owner: "Cablevision", existingHOA: "19'4\"", existingHOAChange: "18'10\"", wireId: "other-bolt" }));
+C.recalculateAll();
+const reciprocalRow = S.getSpanComm("BOLT-RECIPROCAL", "P2", "Cablevision", "measured");
+const measuredRow = S.getSpanComm("BOLT-RECIPROCAL", "P1", "Cablevision", "measured");
+if (process.env.SHOW) console.log(reciprocalRow, measuredRow);
+assert.notEqual(reciprocalRow.calculatedMidspan, "", "the reciprocal row still shows its calculated midspan");
+assert.match(reciprocalRow.flaggingMessage, /Pole bolt-bolt: 2" against Existing HOA 19'4"/, "a reciprocal row must report its own pole's bolt spacing");
+assert.equal(reciprocalRow.flaggingStatus, "PROBLEM");
+assert.match(measuredRow.flaggingMessage, /Environment:/, "the measured row keeps the midspan violation");
+assert.doesNotMatch(reciprocalRow.flaggingMessage, /Environment:/, "the reciprocal row must not duplicate the midspan violation");
+
 console.log("Proposed midspan fallback tests passed.");

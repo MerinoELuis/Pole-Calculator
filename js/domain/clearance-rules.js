@@ -943,7 +943,7 @@
    * @param {string} calculatedMidspan Fresh calculated value when available.
    * @returns {{flaggingStatus:string, flaggingMessage:string}}
    */
-  function evaluateCommFlagging(sc, calculatedMidspan) {
+  function evaluateCommFlagging(sc, calculatedMidspan, options = {}) {
     const span = S().getSpan(sc.spanId);
     const pole = S().getPole(sc.poleId);
     const midspanDetails = commMidspanValueDetails(sc, calculatedMidspan);
@@ -953,18 +953,21 @@
     const issues = [];
     const currentCommMoved = hasCommMovement(sc);
 
+    // A reciprocal row carries only the pole's bolt checks: its midspan issues
+    // belong to the measured row, which reports them once.
+    const midspanIssues = options.poleOnly !== true;
     const envMin = getEnvironmentMinimum(span);
-    if (midspan !== null && envMin !== null && midspan < envMin) {
+    if (midspanIssues && midspan !== null && envMin !== null && midspan < envMin) {
       issues.push(`Environment: ${format(midspan)} < ${format(envMin)}.`);
     }
 
     const maxMS = H().parseHeight(span?.midspanMaxCommHeight || "");
-    if (midspan !== null && maxMS !== null && midspan > maxMS) {
+    if (midspanIssues && midspan !== null && maxMS !== null && midspan > maxMS) {
       issues.push(`Power MS: ${format(midspan)} > max ${format(maxMS)}.`);
     }
 
     const midspanClearance = getMidspanCommCommClearance();
-    if (midspan !== null) {
+    if (midspanIssues && midspan !== null) {
       S().getSpanCommsForSpan(sc.spanId).forEach(other => {
         if (spanCommKey(other) === spanCommKey(sc)) return;
         // Both endpoints can contain a row for the same physical cable. A
@@ -991,7 +994,7 @@
       });
     }
 
-    if (midspan !== null && poleHeight !== null) {
+    if (midspanIssues && midspan !== null && poleHeight !== null) {
       const ordered = getOrderedReferenceMidspans(sc.spanId);
       ordered.forEach(other => {
         if (!other.owner || other.owner === owner) return;
@@ -1009,7 +1012,7 @@
     }
 
     const overlashSpan = getSettingPosition() === "OVERLASH" || hasOverlashMakeReadyReference(span);
-    if (midspan !== null && maxMS !== null && getSettingPosition() === "TOP_COMM" && !overlashSpan && span?.fromPole === sc.poleId) {
+    if (midspanIssues && midspan !== null && maxMS !== null && getSettingPosition() === "TOP_COMM" && !overlashSpan && span?.fromPole === sc.poleId) {
       const spanMidspans = S().getSpanCommsForSpan(sc.spanId)
         .filter(countsAsTopCommReference)
         .map(getMidspanInchesForComm)
@@ -1634,10 +1637,8 @@
     const clearance = evaluateCommMidspanClearance(spanComm, calculated);
     // The reciprocal row is a calculated view of the same physical cable.
     // Keep its MS value available, but emit violations only from the measured
-    // Fore/physical source so EVs are not duplicated.
-    const flagging = reciprocalSource
-      ? { flaggingStatus: "OK", flaggingMessage: "OK" }
-      : evaluateCommFlagging(spanComm, calculated);
+    // Fore/physical source so EVs are not duplicated. Pole checks still apply.
+    const flagging = evaluateCommFlagging(spanComm, calculated, { poleOnly: Boolean(reciprocalSource) });
     S().upsertSpanComm({
       ...spanComm,
       remotePoleId: remote ? remote.poleId : S().getOtherPoleId(span, spanComm.poleId),
