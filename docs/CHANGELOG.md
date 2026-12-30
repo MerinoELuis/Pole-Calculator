@@ -1,5 +1,15 @@
 # Change history
 
+## 1.8.334 — Insulator Sides by line
+
+- A shared Inline or Keep choice for an insulator type can be changed again from the line selector.
+
+- Insulator Sides includes connected Deadend and Single Bolt poles in the line display. Group side edits preserve individual Inline and Keep selections.
+
+- Insulator Sides groups connected poles along each physical line and lists junctions once. A side selection applies only to the matching insulators in that group.
+
+- Insulator Sides places the set controls below the table, separate from the side selectors.
+
 ## 1.8.333 — Bolt spacing on reciprocal rows
 
 - A pole's own checks (bolt-bolt, comm-comm and max comm height) now also report on a reciprocal comm row. Before, a moved bolt 2 inches from another existing bolt could show OK when its midspan came from the other end's measurement. Midspan violations still report once, on the measured row.

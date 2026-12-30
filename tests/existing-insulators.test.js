@@ -63,10 +63,10 @@ const choose = (poleIds, name, choice) => apply(api.changesForSide(state, find(p
 const edit = (poleIds, action, value) => apply(api.changesForSet(state, find(poleIds).id, action, value));
 const stopId = (poleIds, poleId) => find(poleIds).stops.find(stop => stop.poleId === poleId).id;
 
-assert.deepEqual(plain(api.inspect(state).sets.map(names)), ["P1,P2 STEEL,P3", "P2 STEEL,P4"], "connected poles on one line form a set and a crossing line is separate");
+assert.deepEqual(plain(api.inspect(state).sets.map(names)), ["P1,P2 STEEL,P3", "P4"], "the junction belongs to the through line only");
 let main = find("P1,P2 STEEL,P3");
 assert.deepEqual(plain(main.layers.map(item => item.layer)), ["PIN", "SUSPENSION", "THREE_BOLT"], "one set holds each insulator type of the line");
-assert.deepEqual(plain(find("P2 STEEL,P4").layers.map(item => item.layer)), ["SUSPENSION"], "Deadend, J-Hook and crossarms without a center pin are not listed");
+assert.deepEqual(plain(find("P4").layers.map(item => item.layer)), ["SUSPENSION"], "Deadend, J-Hook and crossarms without a center pin are not listed");
 assert.deepEqual(plain(main.sides.map(api.compassLabel)), ["North", "South"], "an east-west line offers its two physical sides");
 assert.equal(api.inspect(state).pendingCount, 2);
 let payload = window.AutoExistingExport.inspect(state).payload;
@@ -101,7 +101,7 @@ assert.equal(layer(find("P2 STEEL"), "SUSPENSION").choice, south, "editing a set
 choose("P2 STEEL", "SUSPENSION", north);
 assert.deepEqual(plain(find("P2 STEEL").differs), ["P2 STEEL"], "a pole opposite to both neighbors is reported");
 assert.equal(layer(find("P1,P3"), "SUSPENSION").choice, south, "neighbors are not corrected");
-assert.ok(find("P2 STEEL,P4"), "the crossing line at the same pole keeps its poles");
+assert.ok(find("P4"), "editing the through line leaves the branch independent");
 edit("P1,P3", "add", stopId("P2 STEEL", "P2 STEEL"));
 main = find("P1,P2 STEEL,P3");
 assert.equal(layer(main, "SUSPENSION").choice, "MIXED", "a set with both sides asks for one");
@@ -115,6 +115,38 @@ edit("P2 STEEL,P3", "join", find("P1").id);
 assert.ok(find("P1,P2 STEEL,P3"), "two sets can be joined");
 apply(api.clearSets(state));
 assert.equal(find("P1,P2 STEEL,P3").edited, false, "Reset returns to the automatic sets");
+
+// A branch with different hardware at its two ends still forms one line.
+connect("P4", "P5", 1, [bolt("Example Cable")]);
+poles.P5 = { poleId: "P5", sequence: "P5", metadata: { plaExisting: { yearInstalled: "2000" } } };
+state.excelReviewSource.collection.rows.push({ Id: "P5" });
+assert.ok(find("P4,P5"));
+choose("P4,P5", "SUSPENSION", String(find("P4,P5").sides[0]));
+assert.equal(layer(find("P1,P2 STEEL,P3"), "SUSPENSION").choice, "MIXED");
+assert.equal(api.payloadByPole(state)["P2 STEEL"].filter(item => item.layer === "SUSPENSION").length, 1);
+assert.equal(api.payloadByPole(state).P5.some(item => item.layer === "SUSPENSION"), false);
+
+// A terminal Deadend stays visible on the branch, with no per-pole adjustment.
+connect("P5", "P6", 0, [deadend]);
+poles.P6 = { poleId: "P6", sequence: "P6", metadata: {} };
+state.excelReviewSource.collection.rows.push({ Id: "P6" });
+const branch = find("P4,P5,P6");
+assert.ok(branch.stops.find(stop => stop.poleId === "P6").inline);
+assert.ok(!api.changesForSide(state, branch.id, "THREE_BOLT", String(branch.sides[0])).P6);
+assert.equal(api.payloadByPole(state).P6, undefined);
+// Inline on one layer stays in place while the same layer is edited elsewhere.
+const protectedEntry = { layer: "SUSPENSION", owner: "", axisDegrees: 90, action: "INLINE" };
+poles.P1.metadata.plaExisting.insulatorSides = [protectedEntry];
+const beforeSideEdit = plain(api.payloadByPole(state).P1);
+choose("P1,P2 STEEL,P3", "SUSPENSION", south);
+assert.deepEqual(plain(api.payloadByPole(state).P1), beforeSideEdit);
+assert.equal(api.payloadByPole(state)["P2 STEEL"].find(entry => entry.layer === "SUSPENSION").sideDegrees, 180);
+
+// Once all members share the choice it is a group setting again.
+choose("P1,P2 STEEL,P3", "SUSPENSION", "INLINE");
+assert.equal(layer(find("P1,P2 STEEL,P3"), "SUSPENSION").choice, "INLINE");
+choose("P1,P2 STEEL,P3", "SUSPENSION", north);
+assert.equal(layer(find("P1,P2 STEEL,P3"), "SUSPENSION").choice, north, "a uniform Inline group can be edited again");
 
 // The map follows the measured bearings: north is up.
 const map = api.layout(state);

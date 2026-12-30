@@ -87,7 +87,7 @@
     return match ? normalizeDegrees(match[0]) : null;
   }
 
-  function collectElements(state) {
+  function collectElements(state, fixedStops) {
     const pick = global.ExcelImport?.pick;
     const source = state?.excelReviewSource || {};
     const wires = source.spanWires?.rows || [];
@@ -108,7 +108,15 @@
       const key = poleKey(pick(row, ["Id"], { contains: false }));
       const span = spans.get(text(pick(row, ["Span Id"], { contains: false })));
       const bearing = span ? bearingOf(span, pick) : null;
-      if (!layer || !poles.has(key) || bearing === null) return;
+      if (!poles.has(key) || bearing === null) return;
+      if (!layer) {
+        const hardware = text(pick(row, ["Insulator"], { contains: false }));
+        if (/^(?:deadend|single[ -]bolt)\b/i.test(hardware)) {
+          fixedStops.push({ poleId: poles.get(key).poleId, poleKey: key, axisDegrees: bearing % 180,
+            hardware, inline: /^deadend/i.test(hardware) || singleBoltInline(state) });
+        }
+        return;
+      }
       const owner = layer === "THREE_BOLT" ? ownerName(pick(row, ["Owner"], { contains: false })) : "";
       const connectionKey = [key, layer, owner.toLowerCase()].join("|");
       if (!connections.has(connectionKey)) connections.set(connectionKey, { key, layer, owner, spans: [] });
@@ -209,7 +217,7 @@
 
   // Poles on one connected line form a set. A set the operator edited keeps its
   // saved poles; the automatic grouping only joins the poles left over.
-  function groupStops(stops) {
+  function groupStops(stops, links, resolveJunctions = true) {
     const sets = new Map();
     const owner = new Map();
     stops.forEach(stop => {
@@ -218,14 +226,44 @@
       sets.get(key).push(stop);
       owner.set(stop, key);
     });
-    stops.forEach(stop => stop.elements.forEach(element => element.linked.forEach(neighbor => {
-      const from = owner.get(neighbor.stop);
+    const byPole = new Map();
+    stops.forEach(stop => {
+      if (!byPole.has(stop.poleKey)) byPole.set(stop.poleKey, []);
+      byPole.get(stop.poleKey).push(stop);
+    });
+    stops.forEach(stop => (links.get(stop.poleKey) || new Map()).forEach(({ bearing }, key) => {
+      if (axisDelta(stop.axisDegrees, bearing) > AXIS_TOLERANCE_DEGREES) return;
+      const neighbor = (byPole.get(key) || []).find(item => axisDelta(item.axisDegrees, bearing) <= AXIS_TOLERANCE_DEGREES);
+      if (!neighbor) return;
+      const from = owner.get(neighbor);
       const to = owner.get(stop);
-      if (from === to || stop.savedSet || neighbor.stop.savedSet || !compatible(sets.get(from), sets.get(to))) return;
+      if (from === to || stop.savedSet || neighbor.savedSet || !compatible(sets.get(from), sets.get(to))) return;
       sets.get(from).forEach(item => { owner.set(item, to); sets.get(to).push(item); });
       sets.delete(from);
-    })));
-    return Array.from(sets.values());
+    }));
+    // At a junction the pole belongs to one line. Keep explicit edits first,
+    // then the through direction, including spans outside the current job.
+    const groups = Array.from(sets.values());
+    if (!resolveJunctions) return groups;
+    const best = new Map();
+    const rank = (stop, group) => {
+      const bearings = stop.elements.flatMap(element => element.spans.map(span => span.bearing));
+      const through = bearings.some(a => bearings.some(b => angleDelta(a, b) >= 180 - AXIS_TOLERANCE_DEGREES));
+      return [Number(Boolean(stop.savedSet)), Number(stop.elements.some(element => element.saved)),
+        Number(through), group.length, stop.elements.length];
+    };
+    groups.forEach(group => group.forEach(stop => {
+      const previous = best.get(stop.poleKey);
+      const score = rank(stop, group);
+      const difference = previous && score.findIndex((value, i) => value !== previous.score[i]);
+      if (!previous || (difference >= 0 && score[difference] > previous.score[difference])) {
+        best.set(stop.poleKey, { stop, score });
+      }
+    }));
+    // Rebuild connectivity after removing junctions so the two branches
+    // on opposite sides of a removed pole cannot remain joined through it.
+    const selected = stops.filter(stop => best.get(stop.poleKey).stop === stop);
+    return selected.length === stops.length ? groups : groupStops(selected, links, false);
   }
 
   function optionFor(sides, sideDegrees) {
@@ -240,8 +278,20 @@
     const poleOrder = new Map((global.AutoExistingExport?.sortedExistingPoles(state) || [])
       .map((pole, index) => [pole.poleId, index]));
     const order = stop => poleOrder.get(stop.poleId) ?? 0;
-    const elements = collectElements(state);
+    const fixed = [];
+    const elements = collectElements(state, fixed);
     const stops = collectStops(elements);
+    const editablePoles = new Set(stops.map(stop => stop.poleKey));
+    for (const item of fixed) {
+      if (editablePoles.has(item.poleKey)) continue;
+      let stop = stops.find(stop => stop.poleKey === item.poleKey &&
+        axisDelta(stop.axisDegrees, item.axisDegrees) <= AXIS_TOLERANCE_DEGREES);
+      if (!stop) {
+        stop = { ...item, id: [item.poleKey, item.axisDegrees].join("|"), elements: [] };
+        stops.push(stop);
+      }
+      stop.inline &&= item.inline;
+    }
     linkedElements(elements);
     stops.forEach(stop => { stop.savedSet = text(nearestEntry(savedList(state, stop.poleId, "insulatorSets"), stop.axisDegrees)?.set); });
     elements.forEach(element => {
@@ -251,7 +301,8 @@
       element.sideDegrees = saved?.action === "SIDE" ? Number(saved.sideDegrees) : null;
     });
 
-    const sets = groupStops(stops).map(members => {
+    const sets = groupStops(stops, spanLinks(state).links)
+      .filter(members => members.some(stop => stop.elements.length || stop.savedSet)).map(members => {
       members.sort((left, right) => order(left) - order(right));
       const axisDegrees = meanAxis(members.map(stop => stop.axisDegrees));
       const sides = sidesForAxis(axisDegrees);
@@ -269,11 +320,18 @@
       }
       const layers = Object.keys(LAYERS).map(layer => {
         const items = all.filter(element => element.layer === layer);
-        const choices = new Set(items.map(element => choiceOf(element, sides)));
+        // Preserve individual Inline/Keep decisions when setting a side on
+        // the other poles in a group. A separated pole can be edited normally.
+        const remaining = items.filter(element => !["INLINE", "KEEP"].includes(element.saved?.action));
+        const sharedFixedChoice = items.length && !remaining.length
+          && items.every(element => element.saved.action === items[0].saved.action);
+        const editable = members.length === 1 || sharedFixedChoice ? items : remaining;
+        const choices = new Set((editable.length ? editable : items).map(element => choiceOf(element, sides)));
         return {
           layer,
           label: LAYERS[layer].label,
           elements: items,
+          editable,
           choice: choices.size === 1 ? Array.from(choices)[0] : choices.size ? "MIXED" : "",
           pending: items.some(element => !element.action),
           fromPower: items.length > 0 && items.every(element => element.fromPower === true)
@@ -291,7 +349,7 @@
         && angleDelta(neighbors[0].sideDegrees, element.sideDegrees) > 90;
     });
     sets.forEach(set => {
-      set.pending = set.layers.some(item => item.pending || item.choice === "MIXED");
+      set.pending = set.layers.some(item => item.pending || (item.editable.length && item.choice === "MIXED"));
       set.differs = set.stops.filter(stop => stop.elements.some(element => element.differs)).map(stop => stop.poleId);
     });
     sets.sort((left, right) => Number(left.stops.length === 1) - Number(right.stops.length === 1) || order(left.stops[0]) - order(right.stops[0]));
@@ -307,7 +365,7 @@
     if (!target) return {};
     if (!["", "KEEP", ...set.sides.map(String), ...(layer === "PIN" ? [] : ["INLINE"])].includes(choice)) return {};
     const changes = {};
-    target.elements.forEach(element => {
+    target.editable.forEach(element => {
       const current = changes[element.poleId]?.insulatorSides || savedList(state, element.poleId, "insulatorSides");
       const next = current.filter(entry => !matchesElement(entry, element));
       if (choice) {
@@ -392,13 +450,11 @@
       .map(pole => [pole.poleId, { insulatorSets: [] }]));
   }
 
-  // Relative pole positions for the map, from the measured bearings and lengths.
-  function layout(state) {
+  function spanLinks(state) {
     const pick = global.ExcelImport?.pick;
     const rows = state?.excelReviewSource?.spans?.rows || [];
-    const positions = new Map();
     const links = new Map();
-    if (typeof pick !== "function") return { positions, links };
+    if (typeof pick !== "function") return { poles: new Map(), links };
     const poles = new Map((global.AutoExistingExport?.sortedExistingPoles(state) || [])
       .map(pole => [canonicalPoleId(pole.poleId), pole]));
     const aliases = state?.poleIdAliases || {};
@@ -419,6 +475,13 @@
       connect(from, to, bearing, length > 0 ? length : 100);
       connect(to, from, normalizeDegrees(bearing + 180), length > 0 ? length : 100);
     });
+    return { poles, links };
+  }
+
+  // Relative pole positions for the map, from the measured bearings and lengths.
+  function layout(state) {
+    const { poles, links } = spanLinks(state);
+    const positions = new Map();
     let offset = 0;
     poles.forEach((_, start) => {
       if (positions.has(start)) return;

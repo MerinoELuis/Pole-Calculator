@@ -933,6 +933,20 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 .pla-existing-insulator-row:last-child { border-bottom: 0; }
 .pla-existing-insulator-row small { display: block; font-weight: 400; }
 .pla-existing-insulator-row .input { width: 100%; }
+.pla-existing-set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.pla-existing-set-actions .pla-existing-insulator-row {
+  flex: 1 1 260px;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 0;
+  border: 0;
+}
+.pla-existing-set-actions .input { min-width: 0; }
 .pla-existing-insulator-map { display: block; width: 100%; height: auto; }
 .pla-existing-insulator-map line { stroke: var(--line); stroke-width: 2; }
 .pla-existing-insulator-map line.is-set { stroke: var(--muted); stroke-width: 3; }

@@ -1,5 +1,9 @@
 # Implementation decisions
 
+- Include connected poles with only Deadend or Single Bolt hardware in the line display without generating a per-pole side adjustment. Preserve the global Single Bolt setting. Group side changes preserve individual Inline and Keep exceptions. When all elements of a type share one such choice, the line selector can replace it.
+
+- INTEC Insulator Sides groups poles by connected span geometry, even when hardware types differ. A junction belongs to one line. Prefer a manual set, then saved sides, then the through axis. Apply a side only to the matching hardware on the selected line.
+
 - In INTEC a communication DG should not stay on a power Anchor, where it also crosses the new DG. `Transfer` moves a chosen DG only to a new ANC in the same direction (the closest one, never on another side of the pole). A utility DG is written `UTILITY`, after the communication owners. The comm movement keeps `with DG`. The app shows no 3' ANC spacing warning.
 
 - The `APS replacing the anchor…` MR note is generated only in INTEC. Other projects have no replacement wording.

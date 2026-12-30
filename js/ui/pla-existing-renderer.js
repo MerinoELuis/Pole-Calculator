@@ -46,7 +46,7 @@
       if (layer.layer !== "PIN") options.push(["INLINE", "Inline"]);
       options.push(["KEEP", "Keep as is"]);
       if (layer.choice === "MIXED") options.unshift(["MIXED", "Mixed"]);
-      return `<select class="input" data-scope="plaExistingInsulator" data-field="side" data-set="${escapeHtml(set.id)}" data-layer="${layer.layer}" aria-label="${escapeHtml(`${layer.label} side for ${poleNames(set.stops)}`)}">${optionList(options, layer.choice)}</select>`;
+      return `<select class="input" ${layer.editable.length ? "" : "disabled"} data-scope="plaExistingInsulator" data-field="side" data-set="${escapeHtml(set.id)}" data-layer="${layer.layer}" aria-label="${escapeHtml(`${layer.label} side for ${poleNames(set.stops)}`)}">${optionList(options, layer.choice)}</select>`;
     }
 
     function setStatus(set) {
@@ -98,7 +98,14 @@
         bySide.set(label, [...(bySide.get(label) || []), layer.label]);
       });
       const caption = Array.from(bySide, ([side, labels]) => `<strong>${escapeHtml(side)}:</strong> ${escapeHtml(labels.join(", "))}`).join(" · ");
-      return `<svg class="pla-existing-insulator-map" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${escapeHtml(`Map of ${set.name}: ${poleNames(set.stops)}`)}"><text x="16" y="20">N ↑</text>${lines}${nodes}</svg><p class="muted">${caption || "Choose a side to see the arrows."}</p>`;
+      const fixed = set.stops.filter(stop => !stop.elements.length)
+        .map(stop => `${shortId(stop.poleId)} · ${stop.inline ? "Inline" : "Keep as is"}`);
+      for (const layer of set.layers) {
+        for (const element of layer.elements.filter(item => !layer.editable.includes(item))) {
+          fixed.push(`${shortId(element.poleId)} · ${layer.label} · ${element.action === "INLINE" ? "Inline" : "Keep as is"}`);
+        }
+      }
+      return `<svg class="pla-existing-insulator-map" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${escapeHtml(`Map of ${set.name}: ${poleNames(set.stops)}`)}"><text x="16" y="20">N ↑</text>${lines}${nodes}</svg><p class="muted">${caption || "Choose a side to see the arrows."}</p>${fixed.length ? `<p class="muted">${escapeHtml([...new Set(fixed)].join(" · "))}</p>` : ""}`;
     }
 
     function renderInsulators(state, inspection) {
@@ -117,18 +124,22 @@
       const byPole = stops => stops.map(stop => [stop.id, shortId(stop.poleId)])
         .sort((left, right) => left[1].localeCompare(right[1], undefined, { numeric: true }));
       const edited = inspection.sets.some(item => item.edited);
+      const actions = [
+        edit("Add pole", "add", "Choose pole", byPole(options.poles)),
+        edit("Remove pole", "remove", "Choose pole", set.stops.length > 1 ? byPole(set.stops) : []),
+        edit("Join with", "join", "Choose set", options.sets.map(item => [item.id, `${item.name} (${poleNames(item.stops)})`])),
+        edited ? row("Edited sets", '<button class="btn" type="button" data-insulator-reset>Reset sets</button>') : ""
+      ].join("");
       return `<section class="pla-existing-insulators" aria-label="Insulator Sides">${header}
         <div class="table-wrap pla-existing-table-wrap"><table class="pla-existing-insulator-table">
           <thead><tr><th>SETS OF POLES</th><th>MAP · ${escapeHtml(set.name)}</th><th>SIDE</th></tr></thead>
           <tbody><tr>
             <td><div class="pla-existing-insulator-sets">${list}</div></td>
             <td>${renderMap(state, set)}</td>
-            <td>${set.layers.map(layer => row(layer.label, sideSelect(set, layer), layer.fromPower ? "Same as power" : "")).join("")}
-              ${edit("Add pole", "add", "Choose pole", byPole(options.poles))}
-              ${edit("Remove pole", "remove", "Choose pole", set.stops.length > 1 ? byPole(set.stops) : [])}
-              ${edit("Join with", "join", "Choose set", options.sets.map(item => [item.id, `${item.name} (${poleNames(item.stops)})`]))}
-              ${edited ? row("Edited sets", '<button class="btn" type="button" data-insulator-reset>Reset sets</button>') : ""}</td>
-          </tr></tbody></table></div></section>`;
+            <td>${set.layers.map(layer => row(layer.label, sideSelect(set, layer), layer.fromPower ? "Same as power" : "")).join("")}</td>
+          </tr></tbody></table></div>
+        ${actions ? `<div class="pla-existing-set-actions" role="group" aria-label="Edit ${escapeHtml(set.name)}">${actions}</div>` : ""}
+      </section>`;
     }
 
     function render() {
