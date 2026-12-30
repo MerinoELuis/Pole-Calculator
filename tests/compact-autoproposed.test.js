@@ -262,6 +262,22 @@ assert.equal(anchorOnlyPole.dgHoa, 204);
 state.poles.P25.effectiveANCDirection = "";
 const anchorWithoutDirection = api.buildCompactPayload(state).poles.find(pole => pole.id === "P25");
 assert.deepEqual(JSON.parse(JSON.stringify(anchorWithoutDirection.anc)), { distance: 72 }, "an unselected ANC direction must stay blank rather than use stale input");
+assert.equal("additionalAncs" in anchorWithoutDirection, false, "poles with one ANC keep the original format");
+state.poles.P25.metadata = { proposedANCs: [
+  { ancDistance: "18'", ancDirection: "w", dgHoa: "21'" },
+  { ancDistance: "10'", ancDirection: "", dgHoa: "" }
+] };
+const poleWithSeveralAnchors = api.buildCompactPayload(state).poles.find(pole => pole.id === "P25");
+assert.deepEqual(JSON.parse(JSON.stringify(poleWithSeveralAnchors.additionalAncs)), [
+  { distance: 216, direction: "W", dgHoa: 252 },
+  { distance: 120 }
+], "every additional ANC must be exported with its own distance, direction and DG HOA");
+assert.equal(poleWithSeveralAnchors.dgHoa, 204, "the first ANC keeps its own DG HOA");
+state.poles.P25.ancActive = false;
+assert.equal(api.buildCompactPayload(state).poles.some(pole => pole.id === "P25"), false, "a disabled ANC action must not export additional ANCs");
+state.poles.P25.ancActive = true;
+state.poles.P25.pcoActive = true;
+assert.equal(api.buildCompactPayload(state).poles.some(pole => pole.id === "P25" && pole.additionalAncs), false, "PCO poles must not export additional ANCs");
 delete state.poles.P25;
 const stateBeforeAnchorNotes = state;
 state = JSON.parse(JSON.stringify(state));

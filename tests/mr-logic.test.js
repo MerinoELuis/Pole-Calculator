@@ -106,6 +106,10 @@ assert.equal(configuredANCInstructions.length, 3, "the original ANC and each com
 assert.match(multipleANCText, /Pl new ANC 18' E and pl new DG at HOA 21'\./i, "additional ANC values should be independent from the original ANC");
 assert.match(multipleANCText, /Pl new ANC 7' S and pl new DG at HOA 19'\./i, "blank additional ANC distance and DG HOA should use the same defaults as the original action");
 assert.doesNotMatch(multipleANCText, /Pl new ANC .*\s\s+and pl new DG/i, "an additional ANC without a direction should not create an incomplete MR line");
+assert.deepEqual(JSON.parse(JSON.stringify(sandbox.window.MRLogic.getEffectiveAdditionalANCs("P1"))).slice(0, 2), [
+  { direction: "E", distance: "18'", dgHoa: "21'" },
+  { direction: "S", distance: "7'", dgHoa: "19'" }
+], "AutoProposed must receive the additional ANC values shown in Make Ready");
 state.poles.P1.metadata = {};
 state.poles.P1.ancActive = null;
 state.poles.P1.ancDirection = "";
