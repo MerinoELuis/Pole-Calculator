@@ -825,4 +825,62 @@ delete window.Calculations;
 assert.doesNotMatch(renderFiberView(strandState), /MR only|does not include a strand/, "a strand row is Ready like any exported route");
 assert.match(renderFiberView(strandState), /class="fiber-pole-selection hidden"/, "Choose poles stays hidden for now");
 
+// The Span selector offers every aerial span of the pole, also on a route that
+// the plan sends outside the job, and the direction follows the chosen span.
+const spanChoiceState = {
+  settings: { projectProfile: "INTEC", fiberSizes: { "24CT Fiber": "0.44" }, fiberPlanDefaults: {} },
+  poles: { P1: {}, P2: {}, P3: { ugActive: true, ugSpanId: "ALL" }, "Unknown-S9": { poleId: "Unknown-S9", isGenerated: true } },
+  poleClassChecks: [{ poleId: "P1" }, { poleId: "P2" }, { poleId: "P3" }],
+  spans: {
+    p1p2: { spanId: "p1p2", fromPole: "P1", toPole: "P2", bearingDegrees: 90, type: "Fore Span" },
+    p1p3: { spanId: "p1p3", fromPole: "P1", toPole: "P3", bearingDegrees: 0, type: "Other" },
+    p1Unknown: { spanId: "p1Unknown", fromPole: "P1", toPole: "Unknown-S9", bearingDegrees: 225, type: "Fore Span" }
+  },
+  makeReadyReferences: [],
+  fiberAssignments: [
+    { id: "to-p2", manual: true, poleId: "P1", spanId: "p1p2", fiberType: "24CT Fiber", installType: "NEW" },
+    { id: "to-p12", manual: true, poleId: "P1", externalTo: "P12", direction: "S", fiberType: "24CT Fiber", installType: "NEW" }
+  ]
+};
+const spanChoiceHandlers = {};
+const spanChoiceToasts = [];
+const spanChoiceContainer = { innerHTML: "", addEventListener: (type, handler) => { spanChoiceHandlers[type] = handler; } };
+FiberTabRenderer.create({
+  els: { fiberPlanResults: spanChoiceContainer }, S: { getState: () => spanChoiceState },
+  recordUndoSnapshot() {}, markDirty() {}, toast: message => spanChoiceToasts.push(message)
+}).render();
+const chooseSpan = (id, value) => spanChoiceHandlers.change({ target: { dataset: { fiberAssignment: id, fiberField: "spanId" }, value } });
+const spanChoiceRow = id => FiberTabRenderer.buildRows(spanChoiceState).find(row => row.id === id);
+const spanCell = id => spanChoiceContainer.innerHTML.split(`data-fiber-plan-row="${id}"`)[1].split("fiber-span-cell")[1].split("</td>")[0];
+for (const id of ["to-p2", "to-p12"]) {
+  assert.match(spanCell(id), /value="p1p2"/, `${id} offers the span to a job pole`);
+  assert.match(spanCell(id), /value="p1Unknown"/, `${id} offers the span that ends at an Unknown point`);
+  assert.doesNotMatch(spanCell(id), /value="p1p3"/, "a span to a full UG pole takes no aerial fiber");
+}
+assert.match(spanCell("to-p12"), /data-fiber-field="externalTo" value="P12"/, "the outside destination stays editable");
+chooseSpan("to-p12", "p1Unknown");
+assert.equal(spanChoiceRow("to-p12").spanId, "p1Unknown");
+assert.equal(spanChoiceRow("to-p12").externalTo, "");
+assert.equal(spanChoiceRow("to-p12").spanDirection, "SW", "the direction changes to the one of the chosen span");
+assert.equal(spanChoiceRow("to-p12").plannedTo, "P12", "the planned destination is remembered");
+assert.equal(FiberTabRenderer.applyFiberPlan(spanChoiceState, {
+  format: "pole-calculator-fiber-plan", version: 1,
+  rows: [{ poleId: "P1", externalTo: "P12", direction: "S", fiberType: "24CT Fiber", installType: "New", messengerSize: "6.6M" }]
+}).imported, 0, "importing the plan again does not add the outside route a second time");
+chooseSpan("to-p2", "p1Unknown");
+assert.equal(spanChoiceRow("to-p2").spanId, "p1p2", "a span already used by the same fiber is not taken");
+assert.equal(FiberTabRenderer.buildRows(spanChoiceState).length, 2, "no route disappears from the table");
+assert.match(spanChoiceToasts.at(-1), /already has 24CT Fiber on that span/);
+const outsideOption = spanCell("to-p12").match(/value="([^"]*)"[^>]*>P12/)[1];
+chooseSpan("to-p12", outsideOption);
+assert.equal(spanChoiceRow("to-p12").externalTo, "P12", "the outside destination can be selected again");
+assert.equal(spanChoiceRow("to-p12").spanDirection, "SW", "returning to it keeps the visible direction");
+spanChoiceState.fiberAssignments = [];
+assert.ok(!FiberTabRenderer.applyFiberPlan(spanChoiceState, {
+  format: "pole-calculator-fiber-plan", version: 1,
+  rows: [{ poleId: "P1", fiberType: "24CT Fiber", installType: "New", messengerSize: "6.6M" }]
+}).skipped.length);
+assert.deepEqual(Array.from(FiberTabRenderer.buildRows(spanChoiceState), row => row.spanId), ["p1p2"],
+  "automatic routes still leave out Unknown endpoints");
+
 console.log("fiber tab tests passed");

@@ -150,6 +150,8 @@ restored snapshot.
 
 Generated poles use stable `Unknown-<spanId>`-style IDs and remain editable.
 
+A `fiberAssignments` row that moved from an outside destination to a span keeps that destination in `plannedTo`.
+
 ## Span
 
 | Field | Ownership | Meaning |

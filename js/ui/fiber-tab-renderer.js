@@ -15,6 +15,8 @@
   // Choose poles is hidden at the operator's request while routes come from an
   // imported plan. Set to true to show it again.
   const SHOW_POLE_SELECTION = false;
+  // Selector value that returns a route to its destination outside the job.
+  const OUTSIDE_JOB = "outside-job";
   const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const OPPOSITE = { N: "S", NE: "SW", E: "W", SE: "NW", S: "N", SW: "NE", W: "E", NW: "SE" };
   const DIRECTION_BEARING = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
@@ -287,6 +289,8 @@
     return MESSENGER_SIZES.filter(value => used.has(value));
   }
 
+  // Spans that a route receives automatically. The operator can also select one
+  // that ends at an Unknown point, so selectors use connectedPhysicalSpans.
   function assignablePhysicalSpans(state, poleId) {
     return connectedPhysicalSpans(state, poleId).filter(span =>
       !isUnknownPole(state, span.fromPole) && !isUnknownPole(state, span.toPole));
@@ -548,6 +552,7 @@
       poleId: row.poleId,
       spanId: row.spanId,
       externalTo: row.externalTo,
+      plannedTo: row.plannedTo,
       spanDirection: row.spanDirection,
       direction: row.direction,
       fiberType: row.fiberType
@@ -695,7 +700,10 @@
           direction,
           fiberType
         };
-        const duplicate = plannedRows.find(existing => fiberPlanRowKey(existing) === fiberPlanRowKey(row));
+        const duplicate = plannedRows.find(existing => fiberPlanRowKey(existing) === fiberPlanRowKey(row)
+          // The operator already placed this outside route on a span.
+          || (externalTo && text(existing.plannedTo).toUpperCase() === externalTo.toUpperCase()
+            && canonicalPoleId(existing.poleId) === canonicalPoleId(poleId) && existing.fiberType === fiberType));
         if (duplicate) {
           // Importing a more complete plan again fills the missing port count.
           if (mstPorts && !text(duplicate.mstPorts)) {
@@ -766,6 +774,7 @@
         : [messengerOnlyComponent(reference, raw)].filter(Boolean);
       if (!components.length) return;
       const spans = assignablePhysicalSpans(state, poleId);
+      const selectableSpans = connectedPhysicalSpans(state, poleId);
       const messengerSize = poleMessengerSize(state, poleId, reference, raw);
       const sourceKey = referenceKey(reference, referenceIndex);
       const importedDirections = [
@@ -804,7 +813,7 @@
           const selectedSpanId = Object.prototype.hasOwnProperty.call(override, "spanId")
             ? text(override.spanId)
             : baseSpanId;
-          const selectedSpan = spans.find(span => text(span.spanId) === selectedSpanId) || null;
+          const selectedSpan = selectableSpans.find(span => text(span.spanId) === selectedSpanId) || null;
           const externalTo = text(override.externalTo);
           const strand = messengerOnly ? strandSizing(state, override, messengerSize) : null;
           rows.push({
@@ -835,7 +844,8 @@
               ? normalizedDirection(override.direction)
               : selectedSpan ? directionForSpan(override, selectedSpan, poleId) : "",
             externalTo,
-            spans
+            plannedTo: text(override.plannedTo),
+            spans: selectableSpans
           });
         });
       });
@@ -843,7 +853,7 @@
     assignments.filter(row => row?.manual === true && row.id).forEach(assignment => {
       const poleId = text(assignment.poleId);
       if (!poleId || (collectionOnly && !isCollectionPole(state, poleId)) || isBlockedPole(state, poleId)) return;
-      const spans = assignablePhysicalSpans(state, poleId);
+      const spans = connectedPhysicalSpans(state, poleId);
       const selectedSpanId = text(assignment.spanId);
       const externalTo = text(assignment.externalTo);
       const selectedSpan = externalTo ? null : spans.find(span => text(span.spanId) === selectedSpanId) || null;
@@ -879,6 +889,7 @@
           ? normalizedDirection(assignment.direction)
           : selectedSpan ? directionForSpan(assignment, selectedSpan, poleId) : normalizedDirection(assignment.direction),
         externalTo,
+        plannedTo: text(assignment.plannedTo),
         spans,
         manual: true
       });
@@ -1209,8 +1220,15 @@
         next.mstPorts = value === "8" || value === "16" ? value : "";
       } else if (field === "installType") {
         next.installType = value === "NEW" || value === "OVERLASH" ? value : "";
+      } else if (field === "spanId" && value === OUTSIDE_JOB) {
+        next.direction = buildRows(state).find(row => row.id === id)?.spanDirection || "";
+        next.externalTo = text(existing.plannedTo);
+        next.spanId = "";
+        delete next.plannedTo;
+        delete next.directionOverride;
       } else if (field === "spanId") {
         next.spanId = value;
+        if (text(existing.externalTo)) next.plannedTo = text(existing.externalTo);
         delete next.externalTo;
         delete next.direction;
         delete next.directionOverride;
@@ -1228,6 +1246,17 @@
       if (index >= 0) rows[index] = next;
       else rows.push(next);
       state.fiberAssignments = rows;
+    }
+
+    // Two routes with the same fiber on one span collapse into one, so the edited
+    // route would disappear from the table.
+    function spanTakenBySameFiber(target) {
+      const value = text(target.value);
+      if (target.dataset.fiberField !== "spanId" || !value || value === OUTSIDE_JOB) return null;
+      const rows = buildRows(S.getState());
+      const edited = rows.find(row => row.id === target.dataset.fiberAssignment);
+      return edited && rows.some(row => row.id !== edited.id && row.poleId === edited.poleId
+        && row.fiberType === edited.fiberType && row.spanId === value) ? edited : null;
     }
 
     function applyMstPorts(ports) {
@@ -1355,6 +1384,12 @@
         return;
       }
       if (!target?.dataset?.fiberAssignment) return;
+      const taken = spanTakenBySameFiber(target);
+      if (taken) {
+        toast?.(`${taken.poleId} already has ${taken.fiberType} on that span. Change or remove that route first.`, "warning");
+        render();
+        return;
+      }
       recordUndoSnapshot();
       updateAssignment(target);
       markDirty();
@@ -1526,6 +1561,11 @@
             ? `<td class="fiber-messenger-cell"><select class="input" ${row.fiberType === MESSENGER_ONLY ? `data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="messengerSize"` : `data-fiber-pole-messenger="${escapeHtml(row.poleId)}"`}><option value="">Select</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${row.messengerSize === size ? "selected" : ""}>${size}</option>`).join("")}</select></td>`
             : `<td class="fiber-messenger-cell"><span class="fiber-not-applicable">—</span></td>`;
           const spanOptions = row.spans.map(span => `<option value="${escapeHtml(span.spanId)}" ${row.spanId === span.spanId ? "selected" : ""}>${escapeHtml(spanLabel(state, row.poleId, span))}</option>`).join("");
+          const outsideName = row.externalTo || row.plannedTo;
+          const outsideOption = outsideName
+            ? `<option value="${OUTSIDE_JOB}" ${row.externalTo ? "selected" : ""}>${escapeHtml(outsideName)} · Outside this job</option>`
+            : "";
+          const spanSelect = `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="spanId" aria-label="Span for ${escapeHtml(row.poleId)}">${row.externalTo ? "" : '<option value="">Select span</option>'}${outsideOption}${spanOptions}</select>`;
           const messengerOnly = row.fiberType === MESSENGER_ONLY;
           const needsMessenger = requiresNewMessenger(row);
           const invalidNewMessenger = needsMessenger && !isNewMessengerAllowed(row.messengerSize);
@@ -1558,7 +1598,7 @@
             ${hasMst ? `<td class="fiber-ports-cell">${mst ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="mstPorts"><option value="">Select</option><option value="8" ${row.mstPorts === "8" ? "selected" : ""}>8 Port</option><option value="16" ${row.mstPorts === "16" ? "selected" : ""}>16 Port</option></select>` : `<span class="fiber-not-applicable">—</span>`}</td>` : ""}
             <td class="fiber-install-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="installType"><option value="">Select</option><option value="NEW" ${row.installType === "NEW" ? "selected" : ""}>New</option>${messengerOnly ? "" : `<option value="OVERLASH" ${row.installType === "OVERLASH" ? "selected" : ""}>Overlash</option>`}</select></td>
             <td class="fiber-direction-cell">${row.externalTo ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="direction"><option value="">Select direction</option>${DIRECTIONS.map(direction => `<option value="${direction}" ${row.spanDirection === direction ? "selected" : ""}>${direction}</option>`).join("")}</select>` : row.spanId ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="directionOverride" aria-label="Direction for ${escapeHtml(row.poleId)}">${row.spanDirection ? "" : `<option value="">Select direction</option>`}${DIRECTIONS.map(direction => `<option value="${direction}" ${row.spanDirection === direction ? "selected" : ""}>${direction}</option>`).join("")}</select>` : escapeHtml(row.spanDirection || row.direction || "—")}</td>
-            <td class="fiber-span-cell">${row.externalTo ? `<input class="input" type="text" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="externalTo" value="${escapeHtml(row.externalTo)}" aria-label="External destination for ${escapeHtml(row.poleId)}" />` : `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="spanId"><option value="">Select span</option>${spanOptions}</select>`}</td>
+            <td class="fiber-span-cell">${row.externalTo ? `${row.spans.length ? spanSelect : ""}<input class="input" type="text" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="externalTo" value="${escapeHtml(row.externalTo)}" aria-label="External destination for ${escapeHtml(row.poleId)}" />` : spanSelect}</td>
             <td class="fiber-source-column"><div class="fiber-source-cell"><span>${escapeHtml(row.sourceLabel)}</span><small class="${needsAttention ? "fiber-row-status needs-attention" : "fiber-row-status"}">${escapeHtml(status)}</small></div></td>
             <td class="fiber-actions-cell">${row.manual ? `<button class="btn fiber-remove-btn" type="button" title="Remove manual fiber" aria-label="Remove ${escapeHtml(row.fiberType)} on ${escapeHtml(row.poleId)}" data-fiber-action="remove" data-fiber-assignment="${escapeHtml(row.id)}">×</button>` : `<span class="fiber-not-applicable">—</span>`}</td>
           </tr>`;

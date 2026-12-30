@@ -1,5 +1,11 @@
 # Change history
 
+## 1.8.331 — Span selector in Fiber Assignment
+
+- The Span selector offers every aerial span of the pole, including one that ends at an Unknown point, and also appears on routes that go outside the job (for example P12). The direction follows the chosen span.
+- The outside destination is remembered for Export MR and can be selected again. Importing the plan again does not duplicate the route.
+- Selecting a span that the same fiber already uses on that pole shows a warning. Before, the edited route disappeared from the table.
+
 ## 1.8.330 — Transfer to AutoProposed
 
 - AutoProposed export carries the moved DG in `dgTransfers`, with its owner, HOA and ANC number. The plugin must read it; until then the DG stays where it is.

@@ -115,14 +115,15 @@
 
   function assignmentForRow(state, row) {
     const span = row?.spanId ? state?.spans?.[row.spanId] : null;
-    const to = text(row?.externalTo) || (span
-      ? text(span.fromPole) === text(row.poleId) ? text(span.toPole) : text(span.fromPole)
-      : "");
+    const spanEnd = span ? text(span.fromPole) === text(row.poleId) ? text(span.toPole) : text(span.fromPole) : "";
+    // A span that ends at an Unknown point keeps the destination of the plan.
+    const outside = text(row?.externalTo) || (/^unknown(?:-|\b)/i.test(spanEnd) ? text(row?.plannedTo) : "");
+    const to = outside || spanEnd;
     const direction = text(row?.spanDirection || row?.direction).toUpperCase();
     const fiber = fiberToken(row);
     const assignment = { to, direction, kind: row?.externalTo ? "O" : spanKind(span), fiber };
     if (fiber === "MST") assignment.ports = Number(row?.mstPorts) || null;
-    if (row?.externalTo) assignment.external = true;
+    if (outside) assignment.external = true;
     return assignment;
   }
 
