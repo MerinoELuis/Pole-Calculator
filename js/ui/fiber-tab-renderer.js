@@ -1454,7 +1454,11 @@
       if (action === "add-fiber") {
         const state = S.getState();
         const rows = buildRows(state, { collectionOnly: true });
-        const source = rows.find(row => row.poleId === button.dataset.fiberPole);
+        const poleId = text(button.dataset.fiberPole);
+        const source = rows.find(row => row.poleId === poleId)
+          || (selectablePoleIds(state).includes(poleId)
+            ? { poleId, fiberType: draft.fiberType, installType: draft.globalInstallType }
+            : null);
         if (!source || isBlockedPole(state, source.poleId)) return;
         const pending = rows.find(row => row.poleId === source.poleId && !row.spanId && !row.externalTo);
         const id = pending?.id || assignmentId();
@@ -1518,9 +1522,7 @@
       const emptyRowsMessage = allPoleIds.length > 0 && availablePoleIds.length === 0
         ? "All poles are fully UG; no fiber assignment rows are needed."
         : availablePoleIds.length
-          ? SHOW_POLE_SELECTION
-            ? "No fiber rows yet. Select poles above and add an attachment."
-            : "No fiber rows yet. Use Import Fiber Plan to add them."
+          ? "No fiber rows yet."
           : allPoleIds.length
             ? "No imported aerial poles are available for fiber assignment."
             : "Import Collection poles to list them here.";
@@ -1564,10 +1566,30 @@
         <div class="fiber-group-add-controls"><label class="fiber-default-field"><span>Install type</span><select class="input" data-fiber-global-install><option value="">Select install type</option><option value="NEW" ${draft.globalInstallType === "NEW" ? "selected" : ""}>New</option><option value="OVERLASH" ${draft.globalInstallType === "OVERLASH" ? "selected" : ""}>Overlash</option></select></label>${draft.globalInstallType === "OVERLASH" && draft.fiberType !== MESSENGER_ONLY ? "" : `<label class="fiber-default-field"><span>Messenger (New only)</span><select class="input" data-fiber-group-messenger><option value="">Select messenger for New</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${draft.messengerSize === size ? "selected" : ""}>${size} (${MESSENGER_DIAMETERS[size]}")</option>`).join("")}</select></label>`}<label class="fiber-default-field"><span>Fiber</span><select class="input" data-fiber-group-type>${rowTypes.map(type => `<option value="${escapeHtml(type)}" ${draft.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></label><button class="btn btn-primary" type="button" data-fiber-action="add-selected-poles" ${selectedAvailable.length ? "" : "disabled"}>Add to Selected Poles</button></div>
         <div class="fiber-global-install-controls"><button class="btn btn-secondary" type="button" data-fiber-action="apply-global-install" ${draft.globalInstallType ? "" : "disabled"}>Apply to All Routes</button><span>${draft.globalInstallType ? `Current choice: ${draft.globalInstallType === "NEW" ? "New" : "Overlash"}. ` : ""}Overlash adds fiber only; New requires a 6M or 6.6M messenger.</span></div>
       </div>` : `<div class="detail-placeholder">Import or load a job to list its poles.</div>`;
+      // Poles without fiber keep a blank line, so the job's poles are listed
+      // before any plan is imported. These lines are not routes or saved data.
+      const polesWithRows = new Set(rows.map(row => canonicalPoleId(row.poleId)));
+      const tableRows = availablePoleIds.length || rows.length
+        ? [...rows, ...allPoleIds.filter(poleId => !polesWithRows.has(canonicalPoleId(poleId)))
+          .map(poleId => ({ poleId, blank: true, blocked: isBlockedPole(state, poleId) }))]
+          .sort((left, right) => comparePoleIds(left.poleId, right.poleId))
+        : [];
+      const blankCell = className => `<td class="${className}"><span class="fiber-not-applicable">—</span></td>`;
+      const addCell = (poleId, rowspan = 0) => `<td class="fiber-add-cell"${rowspan ? ` rowspan="${rowspan}"` : ""}>
+              <button class="btn fiber-add-btn" type="button" title="Add fiber" aria-label="Add fiber on ${escapeHtml(poleId)}" data-fiber-action="add-fiber" data-fiber-pole="${escapeHtml(poleId)}">+</button>
+            </td>`;
+      const blankPoleRow = ({ poleId, blocked }) => `<tr>
+            <td class="fiber-pole-cell"><strong>${escapeHtml(poleId)}</strong></td>
+            ${["fiber-messenger-cell", "fiber-type-cell", "fiber-diameter-cell", ...(hasMst ? ["fiber-ports-cell"] : []), "fiber-install-cell", "fiber-direction-cell", "fiber-span-cell"].map(blankCell).join("")}
+            <td class="fiber-source-column"><div class="fiber-source-cell"><span>${blocked ? "UG pole" : "No fiber"}</span></div></td>
+            <td class="fiber-actions-cell"></td>
+            ${blocked ? '<td class="fiber-add-cell"></td>' : addCell(poleId)}
+          </tr>`;
       let renderedPoleId = "";
-      const table = rows.length ? `<div class="table-wrap fiber-plan-table-wrap"><table class="fiber-plan-table">
+      const table = tableRows.length ? `<div class="table-wrap fiber-plan-table-wrap"><table class="fiber-plan-table">
         <thead><tr><th>POLE</th><th>MESSENGER</th><th>FIBER</th><th>DIAMETER</th>${hasMst ? "<th>MST PORTS</th>" : ""}<th>INSTALL</th><th>DIRECTION</th><th>SPAN</th><th>SOURCE</th><th colspan="2">ACTIONS</th></tr></thead>
-        <tbody>${rows.map(row => {
+        <tbody>${tableRows.map(row => {
+          if (row.blank) return blankPoleRow(row);
           const mst = row.fiberType === "MST";
           const isFirstPoleRow = row.poleId !== renderedPoleId;
           renderedPoleId = row.poleId;
@@ -1619,9 +1641,7 @@
             <td class="fiber-actions-cell">
               ${row.manual ? `<button class="btn fiber-remove-btn" type="button" title="Remove manual fiber" aria-label="Remove ${escapeHtml(row.fiberType)} on ${escapeHtml(row.poleId)}" data-fiber-action="remove" data-fiber-assignment="${escapeHtml(row.id)}">×</button>` : ""}
             </td>
-            ${isFirstPoleRow ? `<td class="fiber-add-cell" rowspan="${poleAssignmentCounts.get(row.poleId)}">
-              <button class="btn fiber-add-btn" type="button" title="Add fiber" aria-label="Add fiber on ${escapeHtml(row.poleId)}" data-fiber-action="add-fiber" data-fiber-pole="${escapeHtml(row.poleId)}">+</button>
-            </td>` : ""}
+            ${isFirstPoleRow ? addCell(row.poleId, poleAssignmentCounts.get(row.poleId)) : ""}
           </tr>`;
         }).join("")}</tbody>
       </table></div>` : `<div class="detail-placeholder">${escapeHtml(emptyRowsMessage)}</div>`;

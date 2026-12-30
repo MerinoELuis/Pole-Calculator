@@ -112,8 +112,13 @@ assert.doesNotMatch(fullyUgHtml, /<option value="P1-F739640 STEEL UG"/,
   "full-pole UG poles are not offered in the individual aerial fiber selector");
 assert.match(fullyUgHtml, /data-fiber-pole-option="P1-F739640 STEEL UG"[^>]*disabled/,
   "full-pole UG poles remain visible in the job pole list but cannot receive aerial fiber");
-assert.match(fullyUgHtml, /No fiber rows yet\. Use Import Fiber Plan to add them\./,
-  "an empty plan points to the import while Choose poles is hidden");
+assert.match(fullyUgHtml, /fiber-pole-cell"><strong>P2<\/strong>/, "without a plan, the table still lists the job's poles");
+assert.match(fullyUgHtml, /data-fiber-action="add-fiber" data-fiber-pole="P2"/, "a pole without fiber can receive a route by hand");
+assert.match(fullyUgHtml, /fiber-pole-cell"><strong>P1-F739640 STEEL UG<\/strong>/, "a full UG pole is listed too");
+assert.doesNotMatch(fullyUgHtml, /data-fiber-pole="P1-F739640 STEEL UG"/, "a full UG pole does not offer aerial fiber");
+assert.match(fullyUgHtml, /0 cable assignments/, "poles without fiber are not counted as routes");
+assert.match(renderFiberView({ settings: {}, poles: {}, spans: {}, makeReadyReferences: [], fiberAssignments: [] }),
+  /Import Collection poles to list them here/, "the table stays hidden until the job has poles");
 const onlyUgHtml = renderFiberView({
   ...fullyUgPoleState,
   poles: { "P1-F739640 STEEL UG": fullyUgPoleState.poles["P1-F739640 STEEL UG"] }
@@ -425,7 +430,7 @@ const groupedRowsHtml = renderFiberView(baseState);
 assert.match(groupedRowsHtml, /<th>MST PORTS<\/th>/, "MST Ports column appears when the plan includes MST");
 assert.match(groupedRowsHtml, /data-fiber-field="mstPorts"/, "MST row exposes its port selector when MST exists");
 assert.match(groupedRowsHtml, /class="fiber-pole-cell" rowspan="3"><strong>P1<\/strong><\/td>/, "consecutive rows for one pole share a row-spanning pole cell");
-assert.equal((groupedRowsHtml.match(/class="fiber-pole-cell"/g) || []).length, 1, "the repeated pole label is rendered once per pole group");
+assert.equal((groupedRowsHtml.match(/class="fiber-pole-cell"[^>]*><strong>P1</g) || []).length, 1, "the repeated pole label is rendered once per pole group");
 assert.match(groupedRowsHtml, /class="fiber-actions-cell"/, "Actions remains a per-fiber row so manual fibers can be removed individually");
 assert.ok(groupedRowsHtml.indexOf("<th>INSTALL</th><th>DIRECTION</th><th>SPAN</th>") >= 0, "Direction follows Install and precedes Span");
 assert.doesNotMatch(groupedRowsHtml, /MR ATTACHMENT|fiber-mr-attachment-cell/);
@@ -436,6 +441,25 @@ assert.ok(
     && orderedPoleOptions.indexOf('data-fiber-pole-option="P3"') < orderedPoleOptions.indexOf('data-fiber-pole-option="P10"'),
   "the all-poles selector is in natural numeric order"
 );
+
+// Adding to a pole without fiber creates one route and keeps the others listed.
+const emptyPlanState = {
+  settings: { fiberSizes: {} },
+  poles: { P10: { poleId: "P10" }, P2: { poleId: "P2" }, P1: { poleId: "P1" } },
+  poleClassChecks: [{ poleId: "P10" }, { poleId: "P2" }, { poleId: "P1" }],
+  spans: { a: { spanId: "a", fromPole: "P1", toPole: "P2", type: "Fore Span", bearingDegrees: 90, lengthDisplay: "100'" } },
+  makeReadyReferences: [],
+  fiberAssignments: []
+};
+const listedPoles = html => Array.from(html.matchAll(/fiber-pole-cell"[^>]*><strong>([^<]+)</g), match => match[1]);
+const emptyPlanUi = createInteractiveFiberView(emptyPlanState);
+assert.deepEqual(listedPoles(emptyPlanUi.container.innerHTML), ["P1", "P2", "P10"], "all poles are listed in natural order");
+assert.deepEqual(emptyPlanState.fiberAssignments, [], "listing the poles does not create routes");
+emptyPlanUi.clickAction("add-fiber", "P2");
+assert.deepEqual(Array.from(emptyPlanState.fiberAssignments, row => [row.poleId, row.spanId, row.manual, row.installType]), [["P2", "", true, "NEW"]]);
+assert.equal(emptyPlanUi.snapshots.length, 1, "the new route can be undone");
+assert.deepEqual(listedPoles(emptyPlanUi.container.innerHTML), ["P1", "P2", "P10"], "the other poles stay listed");
+assert.match(emptyPlanUi.container.innerHTML, /1 cable assignments/);
 
 const groupUiState = {
   ...unknownPoleState,
@@ -463,7 +487,7 @@ const sourceId = groupUiState.fiberAssignments[0].id;
 assert.match(groupUi.container.innerHTML, /data-fiber-action="add-fiber"/);
 groupUi.clickAction("add-fiber", "P1");
 groupUi.clickAction("add-fiber", "P1");
-assert.equal(groupUi.container.innerHTML.match(/data-fiber-action="add-fiber"/g).length, 2);
+assert.equal(groupUi.container.innerHTML.match(/data-fiber-action="add-fiber" data-fiber-pole="P1"/g).length, 1, "each pole has one add button");
 assert.equal(groupUiState.fiberAssignments.length, 3);
 assert.equal(groupUi.snapshots.length, 2);
 const added = groupUiState.fiberAssignments[2];

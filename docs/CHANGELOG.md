@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.335 — Fiber Assignment lists every pole
+
+- Fiber Assignment shows the table with every pole of the job before a fiber plan is imported. A pole without fiber has blank columns and a + button to add its first route; a full UG pole has no button.
+
 ## 1.8.334 — Insulator Sides by line
 
 - A shared Inline or Keep choice for an insulator type can be changed again from the line selector.

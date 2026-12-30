@@ -1,5 +1,7 @@
 # Implementation decisions
 
+- The Fiber Assignment table always lists the job's poles. Poles without fiber are blank display lines, not assignments, so they never reach the saved job or an export.
+
 - Include connected poles with only Deadend or Single Bolt hardware in the line display without generating a per-pole side adjustment. Preserve the global Single Bolt setting. Group side changes preserve individual Inline and Keep exceptions. When all elements of a type share one such choice, the line selector can replace it.
 
 - INTEC Insulator Sides groups poles by connected span geometry, even when hardware types differ. A junction belongs to one line. Prefer a manual set, then saved sides, then the through axis. Apply a side only to the matching hardware on the selected line.

@@ -247,13 +247,14 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 2. Group-selecting one pole with two actual spans creates two rows at that pole with the correct endpoint-specific compass directions.
 3. Applying a fiber type to selected poles preserves existing different fiber types and creates one route per actual physical span; it never assumes an unmodeled connection.
 4. Messenger choice is stored per pole, while global diameter inputs appear only for messenger and fiber types currently used.
-5. Same-type W/E rows preview and export as `6.6M 144CT Fiber (W/E)`; different types export as separate components, for example `6.6M 144CT Fiber (W) / 6.6M 24CT Fiber (E)`.
-6. AutoMR version 3 includes per-pole messenger and fiber attachment text plus positive global used-type diameters; incomplete routes or diameters block export. Check optional aerial HOA and Midspan in inches and verify their absence for PCO and full UG.
-7. Invert Selection toggles eligible poles only and never selects full-pole UG poles.
-8. The global New/Overlash action updates current Collection routes, saves a default for new routes, preserves individual editing, and keeps messenger-only routes New.
-9. Diameter edits are not saved until Apply Global Diameters; applying multiple diameters is one undoable change.
-10. The external-destination group-add panel is absent, while existing saved PXX routes remain editable and included in AutoMR previews/exports.
-11. AutoMR `makeReady` includes the exact generated MR text for every real Collection pole in natural order, including UG/PCO and poles without fiber; missing MR is an empty string. Generated Unknown and outside-Collection poles are omitted. Existing fiber `poles` and the requirement of at least one fiber remain unchanged.
+5. With job poles and no fiber plan, the assignment table lists every pole; `+` adds a route to that pole and the others stay listed. No poles means no table.
+6. Same-type W/E rows preview and export as `6.6M 144CT Fiber (W/E)`; different types export as separate components, for example `6.6M 144CT Fiber (W) / 6.6M 24CT Fiber (E)`.
+7. AutoMR version 3 includes per-pole messenger and fiber attachment text plus positive global used-type diameters; incomplete routes or diameters block export. Check optional aerial HOA and Midspan in inches and verify their absence for PCO and full UG.
+8. Invert Selection toggles eligible poles only and never selects full-pole UG poles.
+9. The global New/Overlash action updates current Collection routes, saves a default for new routes, preserves individual editing, and keeps messenger-only routes New.
+10. Diameter edits are not saved until Apply Global Diameters; applying multiple diameters is one undoable change.
+11. The external-destination group-add panel is absent, while existing saved PXX routes remain editable and included in AutoMR previews/exports.
+12. AutoMR `makeReady` includes the exact generated MR text for every real Collection pole in natural order, including UG/PCO and poles without fiber; missing MR is an empty string. Generated Unknown and outside-Collection poles are omitted. Existing fiber `poles` and the requirement of at least one fiber remain unchanged.
 
 ## UI Runtime Cases
 
