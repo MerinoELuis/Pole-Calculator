@@ -146,6 +146,8 @@ Keep the aerial fiber plan in `poles` unchanged and add a separate root `makeRea
 
 `Fiber Assignment` imports `pole-calculator-fiber-plan` version 1 as flat, row-level instructions. The plan is separate from a full saved job and from AutoProposed. Pole number is a valid fallback identity (`1` resolves to the job's P1), while exact pole and structure IDs are used when supplied. Physical routes are resolved only through an exact modeled neighbor/span or direction; an outside destination must be explicit and directional. The importer skips unresolved or contradictory rows, deduplicates identical fiber routes, preserves existing assignments, and writes a new messenger only for New rows. Overlash remains fiber-only.
 
+Since 1.8.336 the importer also saves routes on a full UG pole and toward it, instead of skipping them. UG decides what is exported, not what is saved: those routes stay out of every export while the pole is UG.
+
 ## DEC-024 — AutoMR carries one Proposed height and Midspan per pole
 
 IKE Office stores one attachment per pole. When a pole has several proposed spans, Export MR uses the Fore Span as seen from that pole; the Back Span is already the previous pole's Fore Span. A value missing on the Fore Span comes from another aerial span. Values are optional integer inches, so the AutoMR version stays 3.

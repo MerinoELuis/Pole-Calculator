@@ -1,5 +1,10 @@
 # Change history
 
+## 1.8.336 — Fiber saved on UG poles
+
+- Import Fiber Plan accepts routes on a full UG pole and toward it. The table shows them as `UG · not exported`, and they stay out of Export PLA Proposed and Export MR while the pole is UG. Removing UG brings them back without importing the plan again.
+- A route toward a pole that is changed to UG no longer asks for another span.
+
 ## 1.8.335 — Fiber Assignment lists every pole
 
 - Fiber Assignment shows the table with every pole of the job before a fiber plan is imported. A pole without fiber has blank columns and a + button to add its first route; a full UG pole has no button.

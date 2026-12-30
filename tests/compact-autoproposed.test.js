@@ -844,4 +844,32 @@ assert.equal(api.exportCompactProposedJson(), false, "Olsson OPPD still requires
 assert.equal(download.payload.project, "OLSSON OPPD", "a regular OPPD export without proposed fiber must not replace the last valid export");
 state.makeReadyReferences = fiberReferencesForExport;
 
+state = baseState("INTEC");
+state.settings.attachmentMessengerSize = "0.25";
+state.settings.fiberSizes = { "144CT Fiber": "0.62" };
+state.makeReadyReferences = [];
+state.poles = { P1: { poleId: "P1" }, P7: { poleId: "P7" }, P8: { poleId: "P8" } };
+state.poleClassChecks = [{ poleId: "P1" }, { poleId: "P7" }, { poleId: "P8" }];
+state.spans = {};
+state.spanSides = {};
+state.fiberAssignments = [];
+[["P1", "P7", 90], ["P7", "P8", 90], ["P8", "P7", 270], ["P7", "P1", 270], ["P1", "P8", 0], ["P8", "P1", 180]].forEach(([from, to, bearing]) => {
+  const spanId = `${from}-${to}`;
+  state.spans[spanId] = { spanId, fromPole: from, toPole: to, length: "50", bearingDegrees: bearing, type: "Other" };
+  state.spanSides[spanId] = { spanId, poleId: from, proposedHOA: "21'" };
+  state.fiberAssignments.push({ id: spanId, manual: true, poleId: from, spanId, fiberType: "144CT Fiber", installType: "NEW" });
+});
+const fiberRoutes = payload => Array.from(payload.poles).flatMap(pole => Array.from(pole.spans || [])
+  .filter(span => "fiber" in span).map(span => `${pole.id}-${span.to}`)).sort();
+assert.deepEqual(fiberRoutes(api.buildCompactPayload(state)), ["P1-P7", "P1-P8", "P7-P1", "P7-P8", "P8-P1", "P8-P7"],
+  "every saved route exports its fiber while P7 is aerial");
+state.poles.P7.ugActive = true;
+const ugRoutePayload = api.buildCompactPayload(state);
+assert.deepEqual(fiberRoutes(ugRoutePayload), ["P1-P8", "P8-P1"],
+  "fiber saved on a UG pole, or toward it, is not proposed; the other spans keep theirs");
+const allRoutes = state.fiberAssignments;
+state.fiberAssignments = allRoutes.filter(row => !row.spanId.includes("P7"));
+assert.equal(JSON.stringify(api.buildCompactPayload(state)), JSON.stringify(ugRoutePayload),
+  "saving fiber on a UG pole does not change the AutoProposed payload");
+
 console.log("compact-autoproposed tests passed");

@@ -114,7 +114,7 @@ assert.match(fullyUgHtml, /data-fiber-pole-option="P1-F739640 STEEL UG"[^>]*disa
   "full-pole UG poles remain visible in the job pole list but cannot receive aerial fiber");
 assert.match(fullyUgHtml, /fiber-pole-cell"><strong>P2<\/strong>/, "without a plan, the table still lists the job's poles");
 assert.match(fullyUgHtml, /data-fiber-action="add-fiber" data-fiber-pole="P2"/, "a pole without fiber can receive a route by hand");
-assert.match(fullyUgHtml, /fiber-pole-cell"><strong>P1-F739640 STEEL UG<\/strong>/, "a full UG pole is listed too");
+assert.match(fullyUgHtml, /fiber-pole-cell"[^>]*><strong>P1-F739640 STEEL UG<\/strong>/, "a full UG pole is listed too");
 assert.doesNotMatch(fullyUgHtml, /data-fiber-pole="P1-F739640 STEEL UG"/, "a full UG pole does not offer aerial fiber");
 assert.match(fullyUgHtml, /0 cable assignments/, "poles without fiber are not counted as routes");
 assert.match(renderFiberView({ settings: {}, poles: {}, spans: {}, makeReadyReferences: [], fiberAssignments: [] }),
@@ -162,9 +162,25 @@ const pcoPlanReport = FiberTabRenderer.applyFiberPlan(pcoPlanState, {
   rows: [["P1", "P2"], ["P2", "P1"], ["P2", "P3"], ["P3", "P2"]]
     .map(([poleId, neighborPoleId]) => ({ poleId, neighborPoleId, installType: "OVERLASH", fiberType: "24CT Fiber" }))
 });
-assert.equal(pcoPlanReport.imported, 2, "routes from and toward a PCO pole are imported");
-assert.deepEqual(Array.from(pcoPlanReport.skipped, item => item.reason), ["P3 is fully UG.", "P3 is fully UG."],
-  "UG takes priority over PCO and blocks the fiber at both ends");
+assert.equal(pcoPlanReport.imported, 4, "routes from and toward PCO and UG poles are saved");
+assert.equal(pcoPlanReport.ug, 2, "the import counts the routes held by the UG pole");
+assert.deepEqual(Array.from(pcoPlanReport.skipped), [], "a UG pole does not reject its fiber plan rows");
+const routeEnds = rows => Array.from(rows, row => `${row.poleId}:${row.spanId}`);
+assert.deepEqual(routeEnds(FiberTabRenderer.buildRows(pcoPlanState)), ["P1:p1p2", "P2:p1p2"],
+  "UG takes priority over PCO: exports read no fiber at either end and no route without a span");
+const ugPlanHtml = renderFiberView(pcoPlanState);
+assert.match(ugPlanHtml, /2 cable assignments/, "UG routes are not counted as aerial routes");
+assert.equal((ugPlanHtml.match(/UG · not exported/g) || []).length, 2, "the table shows the saved UG routes at both ends");
+assert.doesNotMatch(ugPlanHtml, /need a span/, "a route toward a UG pole does not ask for another span");
+assert.equal(FiberTabRenderer.applyFiberPlan(pcoPlanState, {
+  format: "pole-calculator-fiber-plan", version: 1,
+  rows: [{ poleId: "P3", neighborPoleId: "P2", installType: "OVERLASH", fiberType: "24CT Fiber" }]
+}).duplicates, 1, "importing the plan again does not duplicate a UG route");
+pcoPlanState.poles.P3.ugActive = false;
+assert.deepEqual(routeEnds(FiberTabRenderer.buildRows(pcoPlanState)), ["P1:p1p2", "P2:p1p2", "P2:p2p3", "P3:p2p3"],
+  "removing UG brings the saved fiber back without importing again");
+pcoPlanState.poles.P3.ugActive = true;
+assert.equal(FiberTabRenderer.buildRows(pcoPlanState).length, 2, "marking UG again removes it from the exports");
 
 const spanOnlyUgPoleState = {
   ...fullyUgPoleState,

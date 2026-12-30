@@ -211,11 +211,12 @@
     return 3;
   }
 
-  function connectedPhysicalSpans(state, poleId) {
+  function connectedPhysicalSpans(state, poleId, { includeUgPoles = false } = {}) {
     const grouped = new Map();
     Object.values(state?.spans || {}).forEach(span => {
       if (span?.fromPole !== poleId && span?.toPole !== poleId) return;
-      if (span?.ugActive === true || isBlockedPole(state, span?.fromPole) || isBlockedPole(state, span?.toPole)) return;
+      if (span?.ugActive === true) return;
+      if (!includeUgPoles && spanTouchesUgPole(state, span)) return;
       if (span.sourceSpanId || /^(manual|additional)-proposed-/i.test(text(span.spanId))) return;
       const otherPoleId = span.fromPole === poleId ? span.toPole : span.fromPole;
       if (!otherPoleId) return;
@@ -268,6 +269,10 @@
     return pole.ugActive === true;
   }
 
+  function spanTouchesUgPole(state, span) {
+    return isBlockedPole(state, span?.fromPole) || isBlockedPole(state, span?.toPole);
+  }
+
   function isUnknownPole(state, poleId) {
     const id = text(poleId);
     if (!id) return false;
@@ -291,8 +296,8 @@
 
   // Spans that a route receives automatically. The operator can also select one
   // that ends at an Unknown point, so selectors use connectedPhysicalSpans.
-  function assignablePhysicalSpans(state, poleId) {
-    return connectedPhysicalSpans(state, poleId).filter(span =>
+  function assignablePhysicalSpans(state, poleId, options) {
+    return connectedPhysicalSpans(state, poleId, options).filter(span =>
       !isUnknownPole(state, span.fromPole) && !isUnknownPole(state, span.toPole));
   }
 
@@ -545,7 +550,7 @@
   function applyFiberPlan(state, inputPlan) {
     const plan = normalizeFiberPlan(inputPlan);
     const assignments = Array.isArray(state.fiberAssignments) ? [...state.fiberAssignments] : [];
-    const existingRows = buildRows(state, { collectionOnly: false });
+    const existingRows = buildRows(state, { collectionOnly: false, includeUg: true });
     const plannedRows = existingRows.map(row => ({
       id: row.id,
       mstPorts: row.mstPorts,
@@ -559,6 +564,7 @@
     }));
     const report = {
       imported: 0,
+      ug: 0,
       duplicates: 0,
       sizes: 0,
       skipped: [],
@@ -595,10 +601,6 @@
       }
       if (!isCollectionPole(state, poleId)) {
         skip(`${poleId} is not a loaded Collection pole.`);
-        return;
-      }
-      if (isBlockedPole(state, poleId)) {
-        skip(`${poleId} is fully UG.`);
         return;
       }
       if (structureId && !structureMatchesPole(poleId, pole, structureId)) {
@@ -643,7 +645,9 @@
         }
       }
 
-      const spans = assignablePhysicalSpans(state, poleId);
+      // A route on a full UG pole is saved, but it stays out of every export
+      // while the pole is UG. See the ug flag in buildRows.
+      const spans = assignablePhysicalSpans(state, poleId, { includeUgPoles: true });
       const neighbor = neighborReference ? resolvePoleReference(state, neighborReference) : { poleId: "", ambiguous: false };
       const explicitExternal = text(raw.externalTo || raw.externalPoleId);
       const externalTo = explicitExternal || (!neighbor.poleId && neighborReference ? neighborReference : "");
@@ -675,9 +679,7 @@
         routeSpans = spans;
       }
       if (!externalTo && !routeSpans.length) {
-        skip(neighbor.poleId && isBlockedPole(state, neighbor.poleId)
-          ? `${neighbor.poleId} is fully UG.`
-          : `No compatible physical span was found at ${poleId}.`);
+        skip(`No compatible physical span was found at ${poleId}.`);
         return;
       }
 
@@ -734,6 +736,7 @@
         });
         plannedRows.push({ ...row, id, mstPorts });
         report.imported += 1;
+        if (isBlockedPole(state, poleId) || spanTouchesUgPole(state, span)) report.ug += 1;
         report.changed = true;
       });
 
@@ -757,8 +760,11 @@
       && Boolean(text(row?.spanId));
   }
 
+  // Saved routes on a full UG pole, or toward one, are left out unless includeUg
+  // is set. Only the import and the table read them; exports never do.
   function buildRows(state, options = {}) {
     const collectionOnly = options.collectionOnly === true;
+    const includeUg = options.includeUg === true;
     const assignments = Array.isArray(state?.fiberAssignments) ? state.fiberAssignments : [];
     const overrides = new Map(assignments
       .filter(row => row && row.id)
@@ -852,11 +858,14 @@
     });
     assignments.filter(row => row?.manual === true && row.id).forEach(assignment => {
       const poleId = text(assignment.poleId);
-      if (!poleId || (collectionOnly && !isCollectionPole(state, poleId)) || isBlockedPole(state, poleId)) return;
-      const spans = connectedPhysicalSpans(state, poleId);
+      if (!poleId || (collectionOnly && !isCollectionPole(state, poleId))) return;
       const selectedSpanId = text(assignment.spanId);
       const externalTo = text(assignment.externalTo);
-      const selectedSpan = externalTo ? null : spans.find(span => text(span.spanId) === selectedSpanId) || null;
+      const selectedSpan = externalTo ? null : connectedPhysicalSpans(state, poleId, { includeUgPoles: true })
+        .find(span => text(span.spanId) === selectedSpanId) || null;
+      const ug = isBlockedPole(state, poleId) || Boolean(selectedSpan && spanTouchesUgPole(state, selectedSpan));
+      if (ug && !includeUg) return;
+      const spans = connectedPhysicalSpans(state, poleId);
       const assignmentType = text(assignment.fiberType);
       const fiberType = assignmentType === MESSENGER_ONLY || isFiberType(assignmentType)
         ? assignmentType
@@ -891,6 +900,7 @@
         externalTo,
         plannedTo: text(assignment.plannedTo),
         spans,
+        ug,
         manual: true
       });
     });
@@ -1296,6 +1306,7 @@
         const missingNote = missing.length ? ` This file does not include all ${missing.join(" or ")}; use a newer plan or set them here.` : "";
         const details = [
           report.sizes ? `${report.sizes} diameter${report.sizes === 1 ? "" : "s"} set` : "",
+          report.ug ? `${report.ug} on a UG pole, saved but not exported` : "",
           setToNew ? `${setToNew} set to New in Calculator` : "",
           report.duplicates ? `${report.duplicates} duplicate${report.duplicates === 1 ? "" : "s"}` : "",
           skipped ? `${skipped} not imported (see the list in Fiber Assignment)` : "",
@@ -1553,6 +1564,11 @@
         </section>` : "";
       const poleAssignmentCounts = new Map();
       rows.forEach(row => poleAssignmentCounts.set(row.poleId, (poleAssignmentCounts.get(row.poleId) || 0) + 1));
+      // The table also lists the routes saved on UG poles. They are not counted.
+      const listedRows = buildRows(state, { collectionOnly: true, includeUg: true });
+      const ugCount = listedRows.filter(row => row.ug).length;
+      const listedCounts = new Map();
+      listedRows.forEach(row => listedCounts.set(row.poleId, (listedCounts.get(row.poleId) || 0) + 1));
       const poleSelection = allPoleIds.length ? `<div class="fiber-pole-selection${SHOW_POLE_SELECTION ? "" : " hidden"}">
         <div class="fiber-pole-selection-heading"><div><strong>Choose poles</strong><span>${selectedAvailable.length} selected · select one or several poles. Shift-click selects a range.</span></div><div class="fiber-pole-selection-actions"><button class="btn btn-secondary" type="button" data-fiber-action="select-all-poles">Select All</button><button class="btn btn-secondary" type="button" data-fiber-action="invert-pole-selection">Invert Selection</button><button class="btn btn-secondary" type="button" data-fiber-action="select-no-poles">Select None</button></div></div>
         <div class="fiber-pole-selection-grid">${allPoleIds.map(poleId => {
@@ -1568,9 +1584,9 @@
       </div>` : `<div class="detail-placeholder">Import or load a job to list its poles.</div>`;
       // Poles without fiber keep a blank line, so the job's poles are listed
       // before any plan is imported. These lines are not routes or saved data.
-      const polesWithRows = new Set(rows.map(row => canonicalPoleId(row.poleId)));
+      const polesWithRows = new Set(listedRows.map(row => canonicalPoleId(row.poleId)));
       const tableRows = availablePoleIds.length || rows.length
-        ? [...rows, ...allPoleIds.filter(poleId => !polesWithRows.has(canonicalPoleId(poleId)))
+        ? [...listedRows, ...allPoleIds.filter(poleId => !polesWithRows.has(canonicalPoleId(poleId)))
           .map(poleId => ({ poleId, blank: true, blocked: isBlockedPole(state, poleId) }))]
           .sort((left, right) => comparePoleIds(left.poleId, right.poleId))
         : [];
@@ -1585,6 +1601,24 @@
             <td class="fiber-actions-cell"></td>
             ${blocked ? '<td class="fiber-add-cell"></td>' : addCell(poleId)}
           </tr>`;
+      const ugRouteRow = (row, poleCell, isFirstPoleRow) => {
+        const span = state.spans?.[row.spanId];
+        return `<tr class="fiber-ug-row" data-fiber-plan-row="${escapeHtml(row.id)}">
+            ${poleCell}
+            <td class="fiber-messenger-cell">${escapeHtml(usesMessenger(row) && row.messengerSize || "—")}</td>
+            <td class="fiber-type-cell">${escapeHtml(row.fiberType.replace(/ Fiber$/, ""))}</td>
+            <td class="fiber-diameter-cell">${escapeHtml(row.diameter || "—")}</td>
+            ${hasMst ? `<td class="fiber-ports-cell">${escapeHtml(row.fiberType === "MST" && row.mstPorts || "—")}</td>` : ""}
+            <td class="fiber-install-cell">${row.installType === "NEW" ? "New" : row.installType === "OVERLASH" ? "Overlash" : "—"}</td>
+            <td class="fiber-direction-cell">${escapeHtml(row.spanDirection || "—")}</td>
+            <td class="fiber-span-cell">${escapeHtml(row.externalTo || (span ? spanLabel(state, row.poleId, span) : "—"))}</td>
+            <td class="fiber-source-column"><div class="fiber-source-cell"><span>${escapeHtml(row.sourceLabel)}</span><small class="fiber-row-status needs-attention">UG · not exported</small></div></td>
+            <td class="fiber-actions-cell"><button class="btn fiber-remove-btn" type="button" title="Remove manual fiber" aria-label="Remove ${escapeHtml(row.fiberType)} on ${escapeHtml(row.poleId)}" data-fiber-action="remove" data-fiber-assignment="${escapeHtml(row.id)}">×</button></td>
+            ${!isFirstPoleRow ? "" : isBlockedPole(state, row.poleId)
+              ? `<td class="fiber-add-cell" rowspan="${listedCounts.get(row.poleId)}"></td>`
+              : addCell(row.poleId, listedCounts.get(row.poleId))}
+          </tr>`;
+      };
       let renderedPoleId = "";
       const table = tableRows.length ? `<div class="table-wrap fiber-plan-table-wrap"><table class="fiber-plan-table">
         <thead><tr><th>POLE</th><th>MESSENGER</th><th>FIBER</th><th>DIAMETER</th>${hasMst ? "<th>MST PORTS</th>" : ""}<th>INSTALL</th><th>DIRECTION</th><th>SPAN</th><th>SOURCE</th><th colspan="2">ACTIONS</th></tr></thead>
@@ -1594,8 +1628,9 @@
           const isFirstPoleRow = row.poleId !== renderedPoleId;
           renderedPoleId = row.poleId;
           const poleCell = isFirstPoleRow
-            ? `<td class="fiber-pole-cell" rowspan="${poleAssignmentCounts.get(row.poleId)}"><strong>${escapeHtml(row.poleId)}</strong></td>`
+            ? `<td class="fiber-pole-cell" rowspan="${listedCounts.get(row.poleId)}"><strong>${escapeHtml(row.poleId)}</strong></td>`
             : "";
+          if (row.ug) return ugRouteRow(row, poleCell, isFirstPoleRow);
           const messengerCell = usesMessenger(row)
             ? `<td class="fiber-messenger-cell"><select class="input" ${row.fiberType === MESSENGER_ONLY ? `data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="messengerSize"` : `data-fiber-pole-messenger="${escapeHtml(row.poleId)}"`}><option value="">Select</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${row.messengerSize === size ? "selected" : ""}>${size}</option>`).join("")}</select></td>`
             : `<td class="fiber-messenger-cell"><span class="fiber-not-applicable">—</span></td>`;
@@ -1641,7 +1676,7 @@
             <td class="fiber-actions-cell">
               ${row.manual ? `<button class="btn fiber-remove-btn" type="button" title="Remove manual fiber" aria-label="Remove ${escapeHtml(row.fiberType)} on ${escapeHtml(row.poleId)}" data-fiber-action="remove" data-fiber-assignment="${escapeHtml(row.id)}">×</button>` : ""}
             </td>
-            ${isFirstPoleRow ? addCell(row.poleId, poleAssignmentCounts.get(row.poleId)) : ""}
+            ${isFirstPoleRow ? addCell(row.poleId, listedCounts.get(row.poleId)) : ""}
           </tr>`;
         }).join("")}</tbody>
       </table></div>` : `<div class="detail-placeholder">${escapeHtml(emptyRowsMessage)}</div>`;
@@ -1666,7 +1701,7 @@
             <ul>${plan.incomplete.map(item => `<li>${escapeHtml(item.id)} · Missing ${escapeHtml(item.missing.join(", "))}</li>`).join("")}</ul></details>` : "";
 
       container.innerHTML = `<div class="fiber-plan-content">
-        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Import a fiber plan and review each route. Each connected span gets its own route.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
+        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Import a fiber plan and review each route. Each connected span gets its own route.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}${ugCount ? `<span>${ugCount} on UG, not exported</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
         ${skippedNotice}${mismatchNotice}${readinessNotice}
         ${defaultsPanel}
         <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Only job poles appear here. Each real span has its own direction-specific fiber route.</span></div>${poleSelection}${table}</section>
