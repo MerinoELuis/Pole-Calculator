@@ -28,12 +28,23 @@
         .join("");
     }
 
+    function renderTransferCell(poleId, guy, anchorIndex, guyIndex, target) {
+      const active = Boolean(target && guy.transferToNewAnc);
+      const title = target
+        ? `Transfer this DG to the new comm ANC ${target.distance} ${target.direction}`
+        : "Add a new ANC in this direction to transfer this DG";
+      return `<td><button class="mini-btn guy-transfer-btn ${active ? "active-action" : ""}" type="button" data-toggle-guy-transfer data-pole="${escapeHtml(poleId)}" data-anchor-index="${anchorIndex}" data-guy-index="${guyIndex}" aria-pressed="${active}" title="${escapeHtml(title)}" ${target ? "" : "disabled"}>Transfer</button></td>`;
+    }
+
     function renderAnchorTable(poleId) {
-      const storedAnchors = S.getPole(poleId)?.metadata?.anchors;
+      const pole = S.getPole(poleId);
+      const storedAnchors = pole?.metadata?.anchors;
       const anchors = Array.isArray(storedAnchors) ? storedAnchors : [];
+      const showTransfer = String(S.getState?.().settings?.projectProfile || "").toUpperCase() === "INTEC";
       if (!anchors.length) return `<p class="muted">No anchor data was imported for this pole.</p>`;
       return `<div class="anchor-record-list">${anchors.map((anchor, anchorIndex) => {
         const guys = Array.isArray(anchor.guys) ? anchor.guys : [];
+        const transferTarget = showTransfer ? global.MRLogic?.getGuyTransferANC?.(pole, anchor) : null;
         return `<section class="anchor-record" aria-label="Anchor ${anchorIndex + 1}">
           <div class="anchor-fields-grid">
             <label>Owner
@@ -54,12 +65,13 @@
             </label>
           </div>
           ${guys.length
-            ? `<div class="table-wrap anchor-guys-wrap"><table class="anchor-guys-table">
-              <thead><tr><th colspan="3">Guys</th></tr><tr><th>Size</th><th>Owner</th><th>Attachment HOA</th></tr></thead>
+            ? `<div class="table-wrap anchor-guys-wrap"><table class="anchor-guys-table">${showTransfer ? "<colgroup><col><col><col><col class=\"guy-transfer-column\"></colgroup>" : ""}
+              <thead><tr><th colspan="${showTransfer ? 4 : 3}">Guys</th></tr><tr><th>Size</th><th>Owner</th><th>Attachment HOA</th>${showTransfer ? "<th>Transfer</th>" : ""}</tr></thead>
               <tbody>${guys.map((guy, guyIndex) => `<tr>
                 <td><input class="input" data-scope="anchor" data-pole="${escapeHtml(poleId)}" data-anchor-index="${anchorIndex}" data-guy-index="${guyIndex}" data-field="size" value="${escapeHtml(guy.size || "")}" aria-label="Guy size"></td>
                 <td><input class="input" data-scope="anchor" data-pole="${escapeHtml(poleId)}" data-anchor-index="${anchorIndex}" data-guy-index="${guyIndex}" data-field="owner" value="${escapeHtml(guy.owner || "")}" aria-label="Guy owner"></td>
                 <td><input class="input height-input" data-scope="anchor" data-pole="${escapeHtml(poleId)}" data-anchor-index="${anchorIndex}" data-guy-index="${guyIndex}" data-field="attachmentHeight" value="${escapeHtml(guy.attachmentHeight || "")}" aria-label="Guy attachment HOA"></td>
+                ${showTransfer ? renderTransferCell(poleId, guy, anchorIndex, guyIndex, transferTarget) : ""}
               </tr>`).join("")}</tbody>
             </table></div>`
             : `<p class="muted anchor-no-guys">No guys were associated with this anchor.</p>`}

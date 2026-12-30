@@ -66,6 +66,11 @@
       btn.dataset.pole,
       Number(btn.dataset.proposedAncIndex)
     )));
+    root.querySelectorAll("[data-toggle-guy-transfer]").forEach(btn => btn.addEventListener("click", () => toggleGuyTransfer(
+      btn.dataset.pole,
+      Number(btn.dataset.anchorIndex),
+      Number(btn.dataset.guyIndex)
+    )));
     root.querySelectorAll("[data-toggle-ohg]").forEach(btn => btn.addEventListener("click", () => toggleOHG(btn.dataset.pole)));
     root.querySelectorAll("[data-toggle-red-tag]").forEach(btn => btn.addEventListener("click", () => toggleRedTag(btn.dataset.pole)));
     root.querySelectorAll("[data-toggle-less-than-12-comm]").forEach(btn => btn.addEventListener("click", () => toggleLessThan12CommClearance(btn.dataset.pole)));
@@ -458,6 +463,15 @@
     recordUndoSnapshot();
     S.removeProposedANC(poleId, proposedANCIndex);
     global.Calculations.recalculateSpansForPole(poleId);
+    renderAffectedPoles([poleId]);
+    markDirty();
+  }
+
+  function toggleGuyTransfer(poleId, anchorIndex, guyIndex) {
+    const guy = S.getPole(poleId)?.metadata?.anchors?.[anchorIndex]?.guys?.[guyIndex];
+    if (!guy || !global.MRLogic.getGuyTransferANC?.(S.getPole(poleId), S.getPole(poleId).metadata.anchors[anchorIndex])) return;
+    recordUndoSnapshot();
+    S.updateAnchorField(poleId, anchorIndex, "transferToNewAnc", !guy.transferToNewAnc, guyIndex);
     renderAffectedPoles([poleId]);
     markDirty();
   }

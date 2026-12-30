@@ -1,5 +1,10 @@
 # Change history
 
+## 1.8.329 — Transfer an existing DG to the new ANC
+
+- INTEC: each DG in ANC / Guys has a `Transfer` button. It is enabled when the pole has a new ANC in the same direction and adds `Transfer <owners> DG to new comm ANC <distance> <direction>.` directly above the Attach line. AutoProposed does not receive this transfer yet. Covered by tests/guy-transfer.test.js.
+- The plus and minus buttons of ANC and UG spans are centered.
+
 ## 1.8.328 — Height limits and Update Data choices
 
 - A typed height that is negative or above 150' shows a warning, stays marked in red and keeps the previous value.

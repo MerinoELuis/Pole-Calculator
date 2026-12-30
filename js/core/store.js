@@ -895,7 +895,7 @@
     const anchors = pole?.metadata?.anchors;
     const anchorPosition = Number(anchorIndex);
     const anchorFields = new Set(["owner", "leadLength", "bearing", "groundlineViolation"]);
-    const guyFields = new Set(["size", "owner", "attachmentHeight"]);
+    const guyFields = new Set(["size", "owner", "attachmentHeight", "transferToNewAnc"]);
     if (!pole || !Array.isArray(anchors) || !Number.isInteger(anchorPosition) || !anchors[anchorPosition]) return null;
 
     const nextAnchors = anchors.map((anchor, index) => {
@@ -908,7 +908,7 @@
           const manualFields = Array.from(new Set([...(guy.manualFields || []), field]));
           return {
             ...guy,
-            [field]: field === "groundlineViolation" ? Boolean(value) : trim(value),
+            [field]: field === "transferToNewAnc" ? Boolean(value) : trim(value),
             manualFields
           };
         });

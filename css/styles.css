@@ -1812,6 +1812,8 @@ html[data-theme="dark"] .existing-violations-output {
 .anchor-guys-table { width: 100%; table-layout: fixed; }
 .anchor-guys-table th,
 .anchor-guys-table td { text-align: center; }
+.guy-transfer-column { width: 120px; }
+.guy-transfer-btn:disabled { opacity: .45; cursor: not-allowed; }
 .anchor-no-guys { margin: 10px 0 0; }
 @media (max-width: 760px) {
   .anchor-fields-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2294,6 +2296,29 @@ html[data-theme="dark"] .ug-span-preview .pole-action-readout {
 
 .proposed-anc-remove-btn {
   color: var(--danger, #ef4444);
+}
+
+/* Font glyphs for + and − sit below the middle of the line. Draw them instead,
+   so they stay centered with any font. The text remains for tests and readers. */
+.proposed-anc-icon-btn,
+.ug-span-add-btn {
+  font-size: 0;
+}
+
+.proposed-anc-icon-btn::before,
+.ug-span-add-btn::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: auto;
+  background:
+    linear-gradient(currentColor, currentColor) center / 12px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 12px no-repeat;
+}
+
+.proposed-anc-icon-btn.proposed-anc-remove-btn::before {
+  background: linear-gradient(currentColor, currentColor) center / 12px 2px no-repeat;
 }
 
 .pole-inset-details .pole-action-readout strong {

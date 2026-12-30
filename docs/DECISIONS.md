@@ -1,5 +1,7 @@
 # Implementation decisions
 
+- In INTEC a communication DG should not stay on a power Anchor, where it also crosses the new DG. `Transfer` moves a chosen DG only to a new ANC in the same direction (the closest one, never on another side of the pole). A utility DG is written `UTILITY`, after the communication owners. The comm movement keeps `with DG`. The app shows no 3' ANC spacing warning.
+
 - The `APS replacing the anchor…` MR note is generated only in INTEC. Other projects have no replacement wording.
 
 - INTEC Re-sag Service Drop targets the span's Environment Clearance instead of a fixed 15'6". Olsson OPPD keeps 15'6".

@@ -314,6 +314,60 @@
     ].filter(Boolean);
   }
 
+  function guyTransferOwnerLabel(guy) {
+    const owner = String(guy?.owner || "").trim();
+    if (/^(?:utility|power)(?:\s*>|$)|^APS\b/i.test(owner)) return "UTILITY";
+    return /century\s*link|centurylink|\bctl\b/i.test(owner) ? "CTL" : displayOwnerName(owner);
+  }
+
+  function directionDegrees(value) {
+    const text = String(value ?? "").trim();
+    const compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].indexOf(text.toUpperCase());
+    if (compass >= 0) return compass * 45;
+    const degrees = text.match(/^([+-]?\d+(?:\.\d+)?)\s*(?:°|deg(?:rees)?)?$/i);
+    return degrees ? ((Number(degrees[1]) % 360) + 360) % 360 : null;
+  }
+
+  // An existing DG can only move to a new ANC on its own side of the pole: the
+  // closest direction, at most 45° away (plus rounding of the field bearing).
+  function getGuyTransferANC(pole, anchor) {
+    if (String(S().getState().settings?.projectProfile || "").toUpperCase() !== "INTEC") return null;
+    if (!isANCEnabled(pole?.poleId)) return null;
+    const bearing = directionDegrees(anchor?.bearing);
+    if (bearing === null) return null;
+    return [
+      { direction: getEffectiveAnchorDirection(pole), distance: getEffectiveAnchorDistance(pole) },
+      ...getEffectiveAdditionalANCs(pole)
+    ].map(({ direction, distance }) => {
+      const degrees = directionDegrees(direction);
+      const apart = degrees === null ? Infinity : Math.abs(((degrees - bearing + 540) % 360) - 180);
+      return { direction, distance, apart };
+    }).filter(item => item.distance && item.apart <= 67.5)
+      .sort((a, b) => a.apart - b.apart)[0] || null;
+  }
+
+  // One line per new ANC that receives existing DGs. Communication owners come
+  // first, from highest to lowest attachment, and UTILITY closes the list.
+  function generateGuyTransferInstructions(pole) {
+    const groups = new Map();
+    (Array.isArray(pole?.metadata?.anchors) ? pole.metadata.anchors : []).forEach(anchor => {
+      const guys = (Array.isArray(anchor?.guys) ? anchor.guys : []).filter(guy => guy?.transferToNewAnc === true);
+      const target = guys.length ? getGuyTransferANC(pole, anchor) : null;
+      if (!target) return;
+      const key = `${target.distance} ${target.direction}`;
+      groups.set(key, [...(groups.get(key) || []), ...guys.map(guy => ({
+        label: guyTransferOwnerLabel(guy),
+        height: H().parseHeight(guy.attachmentHeight || "") ?? 0
+      }))]);
+    });
+    return Array.from(groups, ([key, guys]) => {
+      const owners = guys
+        .sort((a, b) => Number(a.label === "UTILITY") - Number(b.label === "UTILITY") || b.height - a.height)
+        .map(guy => guy.label);
+      return `Transfer ${Array.from(new Set(owners)).join(", ")} DG to new comm ANC ${key}.`;
+    });
+  }
+
   function metronetConfiguredOHGMR(pole) {
     if (!pole?.ohgActive) return "";
     const direction = String(pole.ohgDirection || getPoleSpanDirection(pole.poleId) || "").toUpperCase();
@@ -1333,7 +1387,7 @@
 
     // Ensure reminders belong after all existing communication movements but
     // before the new attachment/proposed work they protect.
-    const lines = [anchorGroundlineViolationMR, redTag, ...poleInset, ...ug, ...power, ...poleActionNotes, ...commMoves, ...dropMoves, ...ensure, attachmentLine, ...anc, ...proposed, ...risers].filter(Boolean).map(applyCase);
+    const lines = [anchorGroundlineViolationMR, redTag, ...poleInset, ...ug, ...power, ...poleActionNotes, ...commMoves, ...dropMoves, ...ensure, ...generateGuyTransferInstructions(pole), attachmentLine, ...anc, ...proposed, ...risers].filter(Boolean).map(applyCase);
     const seen = new Set();
     const unique = lines.map(line => line.trim()).filter(Boolean).filter(line => {
       const key = normalizeMRLine(line);
@@ -1394,6 +1448,7 @@
     isRiserAvailable,
     isRiserEnabled,
     isANCEnabled,
+    getGuyTransferANC,
     getEffectiveANCDistance: poleId => getEffectiveAnchorDistance(S().getPole(poleId)),
     getEffectiveANCDirection: poleId => getEffectiveAnchorDirection(S().getPole(poleId)),
     getEffectiveANCDGHOA: poleId => getEffectiveAnchorDGHOA(S().getPole(poleId)),
