@@ -26,11 +26,12 @@ The formal structural contract is `schemas/autoproposed.schema.json`. This docum
 
 ## Pole rules
 
-- Normal pole: may contain `terminalHoa`, `spans`, `moves`, an actionable `riser`, `anc` and `dgHoa`.
+- Normal pole: may contain `terminalHoa`, `spans`, `moves`, an actionable `riser`, `anc`, `dgHoa` and `additionalAncs`.
 - `anc.distance` and `dgHoa` use the effective Make Ready values, including defaults; `anc.direction` is omitted if the operator has not selected a direction.
+- `additionalAncs` lists the ANCs after the first, each with `distance`, optional `direction` and its own `dgHoa`, using the same effective values as their Make Ready lines. It is omitted when there are none. The plugin must support this field; an older one places only `anc`.
 - A Slack-marked physical span exports `slack: true` from either endpoint, even if its own proposed HOA or fiber is not yet populated.
-- PCO pole: remove local `moves`, `terminalHoa`, `riser`, `anc` and `dgHoa`; retain geometry-only local spans without `ug`.
-- Completely UG pole: remove local `moves`, `terminalHoa`, `riser`, `anc` and `dgHoa`; retain geometry-only local spans with `ug: true`.
+- PCO pole: remove local `moves`, `terminalHoa`, `riser`, `anc`, `dgHoa` and `additionalAncs`; retain geometry-only local spans without `ug`.
+- Completely UG pole: remove local `moves`, `terminalHoa`, `riser`, `anc`, `dgHoa` and `additionalAncs`; retain geometry-only local spans with `ug: true`.
 - UG takes priority when UG and PCO are both active.
 - A blocked pole that has no remaining geometry is omitted from `poles`.
 - A neighboring normal pole may keep its own aerial proposal toward a PCO pole.

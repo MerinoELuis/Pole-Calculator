@@ -271,17 +271,30 @@
     return formattedMRHeight(manual || proposedHoaForAnchor(pole));
   }
 
+  function effectiveAdditionalAnchor(pole, additionalANC) {
+    return {
+      direction: String(additionalANC.ancDirection || "").trim().toUpperCase(),
+      distance: normalizeAnchorDistance(additionalANC.ancDistance || defaultAnchorDistance(pole) || getEffectiveAnchorDistance(pole)),
+      dgHoa: formattedMRHeight(additionalANC.dgHoa || proposedHoaForAnchor(pole))
+    };
+  }
+
+  // Resolved values of the additional ANCs, shared by Make Ready and the
+  // AutoProposed export so both describe the same anchors.
+  function getEffectiveAdditionalANCs(pole) {
+    if (!isANCEnabled(pole?.poleId)) return [];
+    const additionalANCs = Array.isArray(pole?.metadata?.proposedANCs) ? pole.metadata.proposedANCs : [];
+    return additionalANCs.map(anchor => effectiveAdditionalAnchor(pole, anchor));
+  }
+
   function generateConfiguredAnchorInstruction(pole, additionalANC = null) {
     if (!isANCEnabled(pole?.poleId)) return "";
-    const direction = additionalANC
-      ? String(additionalANC.ancDirection || "").trim().toUpperCase()
-      : getEffectiveAnchorDirection(pole);
-    const distance = additionalANC
-      ? normalizeAnchorDistance(additionalANC.ancDistance || defaultAnchorDistance(pole) || getEffectiveAnchorDistance(pole))
-      : getEffectiveAnchorDistance(pole);
+    const additional = additionalANC ? effectiveAdditionalAnchor(pole, additionalANC) : null;
+    const direction = additional ? additional.direction : getEffectiveAnchorDirection(pole);
+    const distance = additional ? additional.distance : getEffectiveAnchorDistance(pole);
     const proposedHoa = proposedHoaForAnchor(pole);
-    const dgHoa = additionalANC
-      ? formattedMRHeight(additionalANC.dgHoa || proposedHoa)
+    const dgHoa = additional
+      ? additional.dgHoa
       : (getEffectiveAnchorDGHOA(pole) || formattedMRHeight(proposedHoa));
     if (!direction || !dgHoa) return "";
     if (isIntecMR()) {
@@ -1382,6 +1395,7 @@
     getEffectiveANCDistance: poleId => getEffectiveAnchorDistance(S().getPole(poleId)),
     getEffectiveANCDirection: poleId => getEffectiveAnchorDirection(S().getPole(poleId)),
     getEffectiveANCDGHOA: poleId => getEffectiveAnchorDGHOA(S().getPole(poleId)),
+    getEffectiveAdditionalANCs: poleId => getEffectiveAdditionalANCs(S().getPole(poleId)),
     generateRiserInstruction,
     generateMRForSpanSide,
     generateAllMR,

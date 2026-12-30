@@ -29,7 +29,7 @@
 
 Imported Anchor and Anchor.Guys rows are also normalized under each pole's `metadata.anchors`. Each anchor keeps its imported ID/index, owner, lead length, bearing, editable groundline-violation value, and associated Guy rows. Guy rows keep size, owner, and attachment HOA. `manualFields` records which visible fields were explicitly changed so Update Data can refresh the other imported values without overwriting operator edits. The imported bearing is stored unchanged and displayed as an eight-point cardinal direction; choosing a direction stores that cardinal value. Type and pitch remain available in the raw Excel Review snapshot but are not displayed in the ANC panel.
 
-Additional operator-proposed anchors are stored separately under `metadata.proposedANCs`; each row has its own distance, direction, DG HOA, and (outside INTEC) ANC size. The first proposed ANC continues to use the legacy pole-level fields for compatibility. Each complete additional row contributes its own Make Ready instruction; the compact AutoProposed format still supports one ANC object per pole.
+Additional operator-proposed anchors are stored separately under `metadata.proposedANCs`; each row has its own distance, direction, DG HOA, and (outside INTEC) ANC size. The first proposed ANC continues to use the legacy pole-level fields for compatibility. Each complete additional row contributes its own Make Ready instruction; the compact AutoProposed format carries the first one in `anc`/`dgHoa` and the rest in `additionalAncs`.
 
 ## Canonical accessors and compatibility fields
 

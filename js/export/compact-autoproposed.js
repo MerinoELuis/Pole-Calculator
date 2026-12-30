@@ -636,6 +636,7 @@
         (Array.isArray(pole.spans) && pole.spans.length) ||
         (Array.isArray(pole.moves) && pole.moves.length) ||
         pole.anc ||
+        (Array.isArray(pole.additionalAncs) && pole.additionalAncs.length) ||
         Object.prototype.hasOwnProperty.call(pole, "dgHoa") ||
         pole.riser ||
         Object.prototype.hasOwnProperty.call(pole, "terminalHoa")
@@ -1012,6 +1013,33 @@
     return (payload?.poles || []).some(pole => (pole.spans || []).some(isProposedFiberSpan));
   }
 
+  const ANC_DIRECTIONS = new Set(["N", "NE", "E", "SE", "S", "SW", "W", "NW"]);
+
+  function compactAnchor(distanceValue, directionValue) {
+    const distance = inches(distanceValue);
+    if (distance === null || distance <= 0) return null;
+    const direction = text(directionValue).toUpperCase();
+    return ANC_DIRECTIONS.has(direction) ? { distance, direction } : { distance };
+  }
+
+  // Extra ANCs carry their own DG HOA. A missing direction is left out, as for
+  // the first ANC, so AutoProposed reports the row instead of losing it.
+  function compactAdditionalAnchors(poleId, pole) {
+    const effective = global.MRLogic?.getEffectiveAdditionalANCs;
+    const rows = typeof effective === "function"
+      ? effective(poleId)
+      : (pole.metadata?.proposedANCs || []).map(row => ({
+        distance: row.ancDistance,
+        direction: row.ancDirection,
+        dgHoa: row.dgHoa
+      }));
+    return rows.map(row => {
+      const anc = compactAnchor(row.distance, row.direction);
+      const dgHoa = inches(row.dgHoa);
+      return anc && dgHoa !== null ? { ...anc, dgHoa } : anc;
+    }).filter(Boolean);
+  }
+
   function makeReadyAnchorForPole(state, poleId, pole) {
     const notes = [pole?.makeReadyNotes, ...(state?.makeReadyReferences || [])
       .filter(reference => reference.poleId === poleId)
@@ -1064,19 +1092,11 @@
     const directionValue = pole.ancDirectionManual === true
       ? effectiveDirection
       : noteAnchor?.direction || effectiveDirection;
-    const anc = {};
-    const distance = inches(distanceValue);
-    const direction = text(directionValue).toUpperCase();
-    const directions = new Set(["N", "NE", "E", "SE", "S", "SW", "W", "NW"]);
-    if (distance !== null && distance > 0) {
-      anc.distance = distance;
-      if (directions.has(direction)) anc.direction = direction;
-    }
-
     const dgHoa = inches(dgHoaValue);
     return {
-      anc: Object.keys(anc).length ? anc : null,
-      dgHoa: dgHoa !== null ? dgHoa : null
+      anc: compactAnchor(distanceValue, directionValue),
+      dgHoa: dgHoa !== null ? dgHoa : null,
+      additionalAncs: compactAdditionalAnchors(poleId, pole)
     };
   }
 
@@ -1096,7 +1116,8 @@
           : inches(state.poles[poleId]?.standaloneProposedHOA);
         const riser = compactRiserForPole(state, poleId);
         const anchor = compactAnchorForPole(state, poleId);
-        const hasAnchor = Boolean(anchor?.anc) || anchor?.dgHoa !== null && anchor?.dgHoa !== undefined;
+        const hasAnchor = Boolean(anchor?.anc) || anchor?.dgHoa !== null && anchor?.dgHoa !== undefined
+          || Boolean(anchor?.additionalAncs?.length);
         if (!spans.length && !moves.length && terminalHoa === null && !riser && !hasAnchor) return;
 
         const pole = { id: poleId };
@@ -1111,6 +1132,7 @@
         if (riser) pole.riser = riser;
         if (anchor?.anc) pole.anc = anchor.anc;
         if (anchor?.dgHoa !== null && anchor?.dgHoa !== undefined) pole.dgHoa = anchor.dgHoa;
+        if (anchor?.additionalAncs?.length) pole.additionalAncs = anchor.additionalAncs;
         poles.push(pole);
       });
 

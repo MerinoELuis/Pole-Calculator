@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.326 — Several ANCs in AutoProposed
+
+The AutoProposed export includes every additional ANC in `additionalAncs`, with its own distance, direction and DG HOA. Previously only the first ANC was exported. Requires the AutoProposed plugin that reads this field.
+
 ## 1.8.325 — INTEC Re-sag height
 
 Re-sag Service Drop uses the Environment Clearance of the span in the Midspan, its checks and the MR, for example `ensure 9'6" at midspan` for Pedestrian. Same-owner drops with different targets get separate lines. Olsson OPPD keeps 15'6". Covered by tests/resag-environment.test.js.

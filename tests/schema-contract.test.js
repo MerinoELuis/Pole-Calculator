@@ -15,6 +15,7 @@ assert.equal(schema.$defs.span.additionalProperties, false);
 assert.equal(schema.$defs.move.additionalProperties, false);
 assert.equal(schema.$defs.riser.additionalProperties, false);
 assert.equal(schema.$defs.anc.additionalProperties, false);
+assert.equal(schema.$defs.additionalAnc.additionalProperties, false);
 
 function exactKeys(value, allowed, context) {
   Object.keys(value || {}).forEach(key => assert.ok(allowed.includes(key), `${context}: unexpected property ${key}`));
@@ -43,7 +44,7 @@ function validatePayload(payload, filename) {
 
   payload.poles.forEach((pole, poleIndex) => {
     const context = `${filename}.poles[${poleIndex}]`;
-    exactKeys(pole, ["id", "pco", "terminalHoa", "spans", "moves", "anc", "dgHoa", "riser"], context);
+    exactKeys(pole, ["id", "pco", "terminalHoa", "spans", "moves", "anc", "dgHoa", "additionalAncs", "riser"], context);
     assert.equal(typeof pole.id, "string");
     assert.ok(pole.id.trim());
     if ("terminalHoa" in pole) assert.equal(Number.isInteger(pole.terminalHoa), true);
@@ -53,6 +54,7 @@ function validatePayload(payload, filename) {
       assert.equal("terminalHoa" in pole, false, `${context}: PCO cannot contain terminalHoa`);
       assert.equal("anc" in pole, false, `${context}: PCO cannot contain ANC`);
       assert.equal("dgHoa" in pole, false, `${context}: PCO cannot contain DG HOA`);
+      assert.equal("additionalAncs" in pole, false, `${context}: PCO cannot contain additional ANCs`);
       assert.equal("riser" in pole, false, `${context}: PCO cannot contain riser`);
     }
 
