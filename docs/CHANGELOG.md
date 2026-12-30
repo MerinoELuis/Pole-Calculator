@@ -1,5 +1,9 @@
 # Change history
 
+## 1.8.325 — INTEC Re-sag height
+
+Re-sag Service Drop uses the Environment Clearance of the span in the Midspan, its checks and the MR, for example `ensure 9'6" at midspan` for Pedestrian. Same-owner drops with different targets get separate lines. Olsson OPPD keeps 15'6". Covered by tests/resag-environment.test.js.
+
 ## 1.8.324 — Audit follow-up
 
 - Excel Review indexes each workbook once per run, refreshes after edits and clears stale findings on undo. The summary counts active findings, including warnings on poles with errors.

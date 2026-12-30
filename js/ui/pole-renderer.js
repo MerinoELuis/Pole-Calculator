@@ -225,7 +225,8 @@
           // imported midspan must stay editable so the user can create the MS.
           const canEditMidspan = !isBackspan && !isDerivedPhysicalMidspan && (!midspanLocked || !ownMidspan);
           const rawMidspan = H.parseHeight(sc.calculatedMidspan || sc.midspan || sc.ocalcMS || "");
-          const resagTarget = H.parseHeight("15'6\"");
+          const resagTarget = global.Calculations.resagServiceDropTargetInches(sc);
+          const resagLabel = escapeHtml(`Re-sag this service drop to ${H.formatHeight(resagTarget)} at midspan`);
           const canResagServiceDrop = Boolean(
             !isReferenceSpan
             && sc.serviceDrop
@@ -280,8 +281,8 @@
                 data-owner="${escapeHtml(sc.owner)}"
                 data-wire-id="${escapeHtml(sc.wireId || "")}"
                 data-field="resagServiceDrop"
-                title="Re-sag this service drop to 15'6&quot; at midspan"
-                aria-label="Re-sag this service drop to 15 feet 6 inches at midspan"
+                title="${resagLabel}"
+                aria-label="${resagLabel}"
                 ${sc.resagServiceDrop ? "checked" : ""}
                 ${canResagServiceDrop ? "" : "disabled"}>
             </div>`,

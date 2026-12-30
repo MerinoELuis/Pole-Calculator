@@ -393,17 +393,24 @@
 
   const RESAG_SERVICE_DROP_HEIGHT_INCHES = 15 * 12 + 6;
 
+  // INTEC re-sags to the clearance that the span's environment requires. Other
+  // profiles, and environments without a fixed height, keep 15'6".
+  function resagServiceDropTargetInches(sc) {
+    if (S().getState().settings?.projectProfile !== "INTEC") return RESAG_SERVICE_DROP_HEIGHT_INCHES;
+    const span = S().getSpan(sc?.spanId || "");
+    const physicalSpan = (span?.sourceSpanId && S().getSpan(span.sourceSpanId)) || span;
+    return getEnvironmentMinimum(physicalSpan) ?? RESAG_SERVICE_DROP_HEIGHT_INCHES;
+  }
+
   // Profiles that expose Re-sag can resolve a low service-drop midspan by
-  // explicitly re-sagging it to 15'6". Keep the imported/calculated value
+  // explicitly re-sagging it to its target. Keep the imported/calculated value
   // untouched; this helper only changes the effective value used by display,
   // clearances and ordering.
   function applyResagServiceDropHeight(sc, parsedMidspan) {
     if (parsedMidspan === null || !sc?.serviceDrop || !sc?.resagServiceDrop) return parsedMidspan;
     const settings = S().getState().settings || {};
     if (settings.showResagServiceDrop === false) return parsedMidspan;
-    return parsedMidspan < RESAG_SERVICE_DROP_HEIGHT_INCHES
-      ? RESAG_SERVICE_DROP_HEIGHT_INCHES
-      : parsedMidspan;
+    return Math.max(parsedMidspan, resagServiceDropTargetInches(sc));
   }
 
   function displayMidspanForComm(sc) {
@@ -1962,6 +1969,7 @@
    * @namespace Calculations
    */
   global.Calculations = {
+    resagServiceDropTargetInches,
     resolveAttachment,
     isOverlashSide,
     recalculateAffected,

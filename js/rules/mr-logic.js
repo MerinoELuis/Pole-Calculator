@@ -327,6 +327,10 @@
     return H().parseHeight(spanComm?.midspan || spanComm?.ocalcMS || "") === null;
   }
 
+  function resagTargetInches(spanComm) {
+    return global.Calculations?.resagServiceDropTargetInches?.(spanComm) ?? H().parseHeight("15'6\"");
+  }
+
   function generateResagServiceDropMR(spanComm) {
     const settings = S().getState().settings || {};
     if (!spanComm?.serviceDrop || !spanComm?.resagServiceDrop || settings.showResagServiceDrop === false || isMetronetMR()) return "";
@@ -334,10 +338,10 @@
     // reference rows without a local Midspan stay blocked, matching the UI.
     if (isReferenceResagRow(spanComm)) return "";
     const originalMidspan = H().parseHeight(spanComm.calculatedMidspan || spanComm.midspan || spanComm.ocalcMS || "");
-    const target = H().parseHeight("15'6\"");
+    const target = resagTargetInches(spanComm);
     if (originalMidspan === null || target === null || originalMidspan >= target) return "";
     const direction = directionForSpanComm(spanComm);
-    return `Re-sag ${getMROwnerLabel(spanComm)} comm drop${direction ? ` ${direction}` : ""}, ensure 15'6\" at midspan.`;
+    return `Re-sag ${getMROwnerLabel(spanComm)} comm drop${direction ? ` ${direction}` : ""}, ensure ${H().formatHeight(target)} at midspan.`;
   }
 
   function commRowsInSamePoleGroup(spanComm) {
@@ -1265,8 +1269,9 @@
       const resag = generateResagServiceDropMR(spanComm);
       if (!resag) return;
       const owner = getMROwnerLabel(spanComm);
-      const key = owner.toLowerCase();
-      if (!resagGroups.has(key)) resagGroups.set(key, { owner, directions: [], undirected: false });
+      const target = H().formatHeight(resagTargetInches(spanComm));
+      const key = `${owner.toLowerCase()}|${target}`;
+      if (!resagGroups.has(key)) resagGroups.set(key, { owner, target, directions: [], undirected: false });
       const group = resagGroups.get(key);
       const direction = directionForSpanComm(spanComm);
       if (direction) {
@@ -1297,7 +1302,7 @@
       const directionText = directions.filter(Boolean).length
         ? ` ${joinMRList(directions.filter(Boolean))}`
         : "";
-      dropMoves.push(`Re-sag ${group.owner} comm drop${directionText}, ensure 15'6" at midspan.`);
+      dropMoves.push(`Re-sag ${group.owner} comm drop${directionText}, ensure ${group.target} at midspan.`);
     });
     if (isUnitilMR() && global.UnitilNotes) {
       dropMoves.push(...global.UnitilNotes.mrLines(pole, "DROPS"));

@@ -220,7 +220,7 @@ An imported or legacy additional Proposed uses its own SpanSide and may point to
 | `flaggingStatus`, `flaggingMessage` | derived | Combined pole and midspan issues. |
 | `serviceDrop`, `downGuy` | imported/editable | Make Ready modifiers. |
 | `transferToNewPole` | editable | Comm-level transfer flag synchronized across the comm's `SpanComm` rows; generates one transfer instruction. |
-| `resagServiceDrop` | editable | For INTEC and Olsson OPPD, treats an opted-in low service-drop midspan as 15'6". |
+| `resagServiceDrop` | editable | For INTEC and Olsson OPPD, treats an opted-in low service-drop midspan as its Re-sag target: the span's Environment Clearance in INTEC, 15'6" in Olsson OPPD. |
 | `pofActive` | editable | INTEC-only manual POF classification; Self-Supporting Fiber is eligible but is not activated automatically. |
 | `size`, `construction`, `insulator` | imported reference | Source wire details. |
 | `isEndpointPlaceholder` | normalized | Marks an owner-only helper copied to an otherwise empty endpoint; it is not a Span.Wire measurement. |
