@@ -390,8 +390,8 @@ function createInteractiveFiberView(state) {
         target: { closest: selector => selector === "[data-fiber-pole-option]" ? pole : null }
       });
     },
-    clickAction(action) {
-      const button = { dataset: { fiberAction: action } };
+    clickAction(action, targetId) {
+      const button = { dataset: { fiberAction: action, fiberPole: targetId, fiberAssignment: targetId } };
       container.handlers.click({
         target: { closest: selector => selector === "[data-fiber-pole-option]" ? null : button }
       });
@@ -428,8 +428,7 @@ assert.match(groupedRowsHtml, /class="fiber-pole-cell" rowspan="3"><strong>P1<\/
 assert.equal((groupedRowsHtml.match(/class="fiber-pole-cell"/g) || []).length, 1, "the repeated pole label is rendered once per pole group");
 assert.match(groupedRowsHtml, /class="fiber-actions-cell"/, "Actions remains a per-fiber row so manual fibers can be removed individually");
 assert.ok(groupedRowsHtml.indexOf("<th>INSTALL</th><th>DIRECTION</th><th>SPAN</th>") >= 0, "Direction follows Install and precedes Span");
-assert.ok(groupedRowsHtml.indexOf("<th>POLE</th><th>MR ATTACHMENT</th><th>MESSENGER</th>") >= 0,
-  "the per-pole MR attachment preview is displayed before its component rows");
+assert.doesNotMatch(groupedRowsHtml, /MR ATTACHMENT|fiber-mr-attachment-cell/);
 const orderedPoleOptions = renderFiberView(outOfOrderPolesState).match(/<div class="fiber-pole-selection-grid">([^]*?)<\/div>/)?.[1] || "";
 assert.ok(
   orderedPoleOptions.indexOf('data-fiber-pole-option="P1"') < orderedPoleOptions.indexOf('data-fiber-pole-option="P2"')
@@ -460,6 +459,22 @@ assert.equal(groupUiState.poles.P1.metadata.fiberAssignment.messengerSize, "6M",
   "the messenger selected with a group fiber assignment is stored per pole");
 assert.equal(groupUiState.poles.P2.metadata.fiberAssignment.messengerSize, "6M");
 assert.equal(groupUi.snapshots.length, 1, "group assignment is captured as one undoable change");
+const sourceId = groupUiState.fiberAssignments[0].id;
+assert.match(groupUi.container.innerHTML, /data-fiber-action="add-fiber"/);
+groupUi.clickAction("add-fiber", "P1");
+groupUi.clickAction("add-fiber", "P1");
+assert.equal(groupUi.container.innerHTML.match(/data-fiber-action="add-fiber"/g).length, 2);
+assert.equal(groupUiState.fiberAssignments.length, 3);
+assert.equal(groupUi.snapshots.length, 2);
+const added = groupUiState.fiberAssignments[2];
+assert.equal(added.poleId, "P1");
+assert.equal(added.spanId, "");
+assert.equal(added.fiberType, "48CT Fiber");
+assert.equal(added.installType, "NEW");
+assert.match(groupUi.container.innerHTML, /rowspan="2"/);
+groupUi.clickAction("remove", added.id);
+assert.equal(groupUiState.fiberAssignments.length, 2);
+assert.equal(groupUiState.fiberAssignments[0].id, sourceId);
 groupUi.clickAction("select-no-poles");
 groupUi.clickPole("P10");
 groupUi.changeFiberType("72CT Fiber");
@@ -597,8 +612,9 @@ assert.deepEqual(
   [["p2p3", "W"], ["p3p4", "E"]],
   "one selected pole with two real connections creates separate W and E fiber routes"
 );
-assert.match(multiSpanUi.container.innerHTML, /6\.6M 144CT Fiber \(W\/E\)/,
-  "the MR preview combines same-type routes and preserves both directions");
+assert.equal(window.AutoMRExport.attachmentSizeForPole(
+  multiSpanPoleState, "P3", "6.6M", FiberTabRenderer.buildRows(multiSpanPoleState)
+), "6.6M 144CT Fiber (W/E)");
 
 const importedUndirectedState = {
   ...multiSpanPoleState,
@@ -637,8 +653,7 @@ externalPoleState.fiberAssignments = [{
 const externalUi = createInteractiveFiberView(externalPoleState);
 assert.match(externalUi.container.innerHTML, /data-fiber-field="externalTo" value="PXX"/,
   "previously saved outside-Collection routes remain editable in the assignment table");
-assert.match(externalUi.container.innerHTML, /10M 24CT Fiber \(E\)/,
-  "a previously saved outside-Collection destination remains in the MR attachment preview");
+assert.match(externalUi.container.innerHTML, /<option value="E" selected>E<\/option>/);
 assert.doesNotMatch(externalUi.container.innerHTML, /For a destination outside Collection|data-fiber-action="add-external-route"/,
   "the separate external-destination group-add panel is removed from the UI");
 
@@ -778,7 +793,7 @@ const editedDirection = directionRow.spanDirection === "SW" ? "NE" : "SW";
 assert.match(directionContainer.innerHTML, /data-fiber-field="directionOverride"/, "a span route offers an editable direction");
 changeAssignment("directionOverride", editedDirection);
 assert.equal(currentDirection(), editedDirection);
-assert.match(directionContainer.innerHTML, new RegExp(`Fiber \\(${editedDirection}\\)`), "the MR attachment preview uses the edited direction");
+assert.ok(directionContainer.innerHTML.includes(`<option value="${editedDirection}" selected>${editedDirection}</option>`));
 assert.equal(FiberTabRenderer.applyFiberPlan(sizedState, sizedPlan).imported, 0,
   "an edited direction does not duplicate the route on a later import");
 changeAssignment("spanId", directionRow.spanId);

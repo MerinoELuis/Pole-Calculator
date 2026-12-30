@@ -843,8 +843,7 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 .fiber-plan-table { min-width: 1100px; }
 .fiber-plan-table th,
 .fiber-plan-table td { vertical-align: middle; }
-.fiber-plan-table .fiber-pole-cell { min-width: 120px; vertical-align: middle; }
-.fiber-plan-table .fiber-mr-attachment-cell { min-width: 260px; max-width: 390px; vertical-align: middle; overflow-wrap: anywhere; }
+.fiber-plan-table .fiber-pole-cell { min-width: 120px; white-space: nowrap; }
 .fiber-plan-table .fiber-type-cell { min-width: 132px; }
 .fiber-plan-table .fiber-diameter-cell,
 .fiber-plan-table .fiber-ports-cell,
@@ -857,7 +856,11 @@ html[data-theme="dark"] #topIndexPanel .index-actions #autoCalculateBtn.auto-pro
 .fiber-row-status { color: var(--success, #34d399); font-size: .73rem; font-weight: 800; }
 .fiber-row-status.needs-attention { color: var(--warning); }
 .fiber-not-applicable { display: block; text-align: center; color: var(--muted); }
-.fiber-remove-btn { min-width: 34px; min-height: 34px; padding: 4px 9px; color: var(--danger, #f87171); }
+.fiber-plan-table .fiber-actions-cell { padding-right: 12px; border-right: 0; }
+.fiber-plan-table .fiber-add-cell { padding-left: 12px; border-left: 0; }
+.fiber-add-btn, .fiber-remove-btn { min-width: 34px; min-height: 34px; padding: 4px 9px; }
+.fiber-add-btn { color: var(--success); }
+.fiber-remove-btn { color: var(--danger, #f87171); }
 .pla-existing-header { align-items: flex-start; }
 .pla-existing-header h2 { margin-bottom: 4px; }
 .pla-existing-header-actions {

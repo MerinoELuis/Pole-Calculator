@@ -1252,11 +1252,16 @@
     // route would disappear from the table.
     function spanTakenBySameFiber(target) {
       const value = text(target.value);
-      if (target.dataset.fiberField !== "spanId" || !value || value === OUTSIDE_JOB) return null;
+      const field = target.dataset.fiberField;
+      if (!["spanId", "fiberType"].includes(field) || !value || value === OUTSIDE_JOB) return null;
       const rows = buildRows(S.getState());
       const edited = rows.find(row => row.id === target.dataset.fiberAssignment);
-      return edited && rows.some(row => row.id !== edited.id && row.poleId === edited.poleId
-        && row.fiberType === edited.fiberType && row.spanId === value) ? edited : null;
+      if (!edited) return null;
+      const spanId = field === "spanId" ? value : edited.spanId;
+      const fiberType = field === "fiberType" ? value : edited.fiberType;
+      if (!spanId) return null;
+      return rows.find(row => row.id !== edited.id && row.poleId === edited.poleId
+        && row.fiberType === fiberType && row.spanId === spanId);
     }
 
     function applyMstPorts(ports) {
@@ -1446,6 +1451,34 @@
         applyGlobalDiameters();
         return;
       }
+      if (action === "add-fiber") {
+        const state = S.getState();
+        const rows = buildRows(state, { collectionOnly: true });
+        const source = rows.find(row => row.poleId === button.dataset.fiberPole);
+        if (!source || isBlockedPole(state, source.poleId)) return;
+        const pending = rows.find(row => row.poleId === source.poleId && !row.spanId && !row.externalTo);
+        const id = pending?.id || assignmentId();
+        const scrollLeft = container.querySelector?.(".fiber-plan-table-wrap")?.scrollLeft || 0;
+        if (!pending) {
+          const strand = source.fiberType === MESSENGER_ONLY;
+          const fiberType = strand ? draft.fiberType : source.fiberType;
+          recordUndoSnapshot();
+          state.fiberAssignments = [...(state.fiberAssignments || []), {
+            id, manual: true, poleId: source.poleId, spanId: "",
+            fiberType,
+            ...(fiberType === MESSENGER_ONLY ? { messengerSize: source.messengerSize } : {}),
+            installType: source.installType || "NEW"
+          }];
+          markDirty();
+          render();
+          const wrap = container.querySelector?.(".fiber-plan-table-wrap");
+          if (wrap) wrap.scrollLeft = scrollLeft;
+        }
+        const field = pending ? "spanId" : "fiberType";
+        const control = container.querySelector?.(`[data-fiber-assignment="${id}"][data-fiber-field="${field}"]`);
+        control?.focus?.();
+        return;
+      }
       if (action === "remove") {
         const id = button.dataset.fiberAssignment;
         const state = S.getState();
@@ -1518,16 +1551,6 @@
         </section>` : "";
       const poleAssignmentCounts = new Map();
       rows.forEach(row => poleAssignmentCounts.set(row.poleId, (poleAssignmentCounts.get(row.poleId) || 0) + 1));
-      const attachmentPreviewByPole = new Map();
-      rows.forEach(row => {
-        if (attachmentPreviewByPole.has(row.poleId)) return;
-        attachmentPreviewByPole.set(row.poleId, global.AutoMRExport?.attachmentSizeForPole?.(
-          state,
-          row.poleId,
-          row.messengerSize,
-          rows
-        ) || "");
-      });
       const poleSelection = allPoleIds.length ? `<div class="fiber-pole-selection${SHOW_POLE_SELECTION ? "" : " hidden"}">
         <div class="fiber-pole-selection-heading"><div><strong>Choose poles</strong><span>${selectedAvailable.length} selected · select one or several poles. Shift-click selects a range.</span></div><div class="fiber-pole-selection-actions"><button class="btn btn-secondary" type="button" data-fiber-action="select-all-poles">Select All</button><button class="btn btn-secondary" type="button" data-fiber-action="invert-pole-selection">Invert Selection</button><button class="btn btn-secondary" type="button" data-fiber-action="select-no-poles">Select None</button></div></div>
         <div class="fiber-pole-selection-grid">${allPoleIds.map(poleId => {
@@ -1541,21 +1564,15 @@
         <div class="fiber-group-add-controls"><label class="fiber-default-field"><span>Install type</span><select class="input" data-fiber-global-install><option value="">Select install type</option><option value="NEW" ${draft.globalInstallType === "NEW" ? "selected" : ""}>New</option><option value="OVERLASH" ${draft.globalInstallType === "OVERLASH" ? "selected" : ""}>Overlash</option></select></label>${draft.globalInstallType === "OVERLASH" && draft.fiberType !== MESSENGER_ONLY ? "" : `<label class="fiber-default-field"><span>Messenger (New only)</span><select class="input" data-fiber-group-messenger><option value="">Select messenger for New</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${draft.messengerSize === size ? "selected" : ""}>${size} (${MESSENGER_DIAMETERS[size]}")</option>`).join("")}</select></label>`}<label class="fiber-default-field"><span>Fiber</span><select class="input" data-fiber-group-type>${rowTypes.map(type => `<option value="${escapeHtml(type)}" ${draft.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></label><button class="btn btn-primary" type="button" data-fiber-action="add-selected-poles" ${selectedAvailable.length ? "" : "disabled"}>Add to Selected Poles</button></div>
         <div class="fiber-global-install-controls"><button class="btn btn-secondary" type="button" data-fiber-action="apply-global-install" ${draft.globalInstallType ? "" : "disabled"}>Apply to All Routes</button><span>${draft.globalInstallType ? `Current choice: ${draft.globalInstallType === "NEW" ? "New" : "Overlash"}. ` : ""}Overlash adds fiber only; New requires a 6M or 6.6M messenger.</span></div>
       </div>` : `<div class="detail-placeholder">Import or load a job to list its poles.</div>`;
-      const rowsPerPole = new Map();
-      rows.forEach(row => rowsPerPole.set(row.poleId, (rowsPerPole.get(row.poleId) || 0) + 1));
       let renderedPoleId = "";
       const table = rows.length ? `<div class="table-wrap fiber-plan-table-wrap"><table class="fiber-plan-table">
-        <thead><tr><th>POLE</th><th>MR ATTACHMENT</th><th>MESSENGER</th><th>FIBER</th><th>DIAMETER</th>${hasMst ? "<th>MST PORTS</th>" : ""}<th>INSTALL</th><th>DIRECTION</th><th>SPAN</th><th>SOURCE</th><th>ACTIONS</th></tr></thead>
+        <thead><tr><th>POLE</th><th>MESSENGER</th><th>FIBER</th><th>DIAMETER</th>${hasMst ? "<th>MST PORTS</th>" : ""}<th>INSTALL</th><th>DIRECTION</th><th>SPAN</th><th>SOURCE</th><th colspan="2">ACTIONS</th></tr></thead>
         <tbody>${rows.map(row => {
           const mst = row.fiberType === "MST";
           const isFirstPoleRow = row.poleId !== renderedPoleId;
           renderedPoleId = row.poleId;
           const poleCell = isFirstPoleRow
-            ? `<td class="fiber-pole-cell" rowspan="${rowsPerPole.get(row.poleId)}"><strong>${escapeHtml(row.poleId)}</strong></td>`
-            : "";
-          const attachmentPreview = attachmentPreviewByPole.get(row.poleId) || "";
-          const attachmentCell = isFirstPoleRow
-            ? `<td class="fiber-mr-attachment-cell" rowspan="${rowsPerPole.get(row.poleId)}"><strong>${escapeHtml(attachmentPreview || "Set messenger and route details")}</strong></td>`
+            ? `<td class="fiber-pole-cell" rowspan="${poleAssignmentCounts.get(row.poleId)}"><strong>${escapeHtml(row.poleId)}</strong></td>`
             : "";
           const messengerCell = usesMessenger(row)
             ? `<td class="fiber-messenger-cell"><select class="input" ${row.fiberType === MESSENGER_ONLY ? `data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="messengerSize"` : `data-fiber-pole-messenger="${escapeHtml(row.poleId)}"`}><option value="">Select</option>${MESSENGER_SIZES.map(size => `<option value="${size}" ${row.messengerSize === size ? "selected" : ""}>${size}</option>`).join("")}</select></td>`
@@ -1591,7 +1608,6 @@
                     : "Ready";
           return `<tr data-fiber-plan-row="${escapeHtml(row.id)}">
             ${poleCell}
-            ${attachmentCell}
             ${messengerCell}
             <td class="fiber-type-cell"><select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="fiberType">${rowTypes.map(type => `<option value="${escapeHtml(type)}" ${row.fiberType === type ? "selected" : ""}>${escapeHtml(type === "MST" ? "MST" : type.replace(/ Fiber$/, ""))}</option>`).join("")}</select></td>
             <td class="fiber-diameter-cell"><span class="fiber-global-size-value">${escapeHtml(row.diameter || "Set globally")}</span></td>
@@ -1600,7 +1616,12 @@
             <td class="fiber-direction-cell">${row.externalTo ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="direction"><option value="">Select direction</option>${DIRECTIONS.map(direction => `<option value="${direction}" ${row.spanDirection === direction ? "selected" : ""}>${direction}</option>`).join("")}</select>` : row.spanId ? `<select class="input" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="directionOverride" aria-label="Direction for ${escapeHtml(row.poleId)}">${row.spanDirection ? "" : `<option value="">Select direction</option>`}${DIRECTIONS.map(direction => `<option value="${direction}" ${row.spanDirection === direction ? "selected" : ""}>${direction}</option>`).join("")}</select>` : escapeHtml(row.spanDirection || row.direction || "—")}</td>
             <td class="fiber-span-cell">${row.externalTo ? `${row.spans.length ? spanSelect : ""}<input class="input" type="text" data-fiber-assignment="${escapeHtml(row.id)}" data-fiber-field="externalTo" value="${escapeHtml(row.externalTo)}" aria-label="External destination for ${escapeHtml(row.poleId)}" />` : spanSelect}</td>
             <td class="fiber-source-column"><div class="fiber-source-cell"><span>${escapeHtml(row.sourceLabel)}</span><small class="${needsAttention ? "fiber-row-status needs-attention" : "fiber-row-status"}">${escapeHtml(status)}</small></div></td>
-            <td class="fiber-actions-cell">${row.manual ? `<button class="btn fiber-remove-btn" type="button" title="Remove manual fiber" aria-label="Remove ${escapeHtml(row.fiberType)} on ${escapeHtml(row.poleId)}" data-fiber-action="remove" data-fiber-assignment="${escapeHtml(row.id)}">×</button>` : `<span class="fiber-not-applicable">—</span>`}</td>
+            <td class="fiber-actions-cell">
+              ${row.manual ? `<button class="btn fiber-remove-btn" type="button" title="Remove manual fiber" aria-label="Remove ${escapeHtml(row.fiberType)} on ${escapeHtml(row.poleId)}" data-fiber-action="remove" data-fiber-assignment="${escapeHtml(row.id)}">×</button>` : ""}
+            </td>
+            ${isFirstPoleRow ? `<td class="fiber-add-cell" rowspan="${poleAssignmentCounts.get(row.poleId)}">
+              <button class="btn fiber-add-btn" type="button" title="Add fiber" aria-label="Add fiber on ${escapeHtml(row.poleId)}" data-fiber-action="add-fiber" data-fiber-pole="${escapeHtml(row.poleId)}">+</button>
+            </td>` : ""}
           </tr>`;
         }).join("")}</tbody>
       </table></div>` : `<div class="detail-placeholder">${escapeHtml(emptyRowsMessage)}</div>`;
@@ -1625,7 +1646,7 @@
             <ul>${plan.incomplete.map(item => `<li>${escapeHtml(item.id)} · Missing ${escapeHtml(item.missing.join(", "))}</li>`).join("")}</ul></details>` : "";
 
       container.innerHTML = `<div class="fiber-plan-content">
-        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Import a fiber plan and review each route. Each real connected span gets its own route; the MR attachment preview is grouped by pole and direction.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
+        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Import a fiber plan and review each route. Each connected span gets its own route.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
         ${skippedNotice}${mismatchNotice}${readinessNotice}
         ${defaultsPanel}
         <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Only job poles appear here. Each real span has its own direction-specific fiber route.</span></div>${poleSelection}${table}</section>

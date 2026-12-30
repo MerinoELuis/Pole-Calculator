@@ -1,5 +1,11 @@
 # Change history
 
+## 1.8.332 — Fiber Assignment
+
+- Fiber Assignment displays pole IDs on one line and hides the MR Attachment preview.
+
+- Fiber Assignment adds one + button per pole to the right of the individual remove actions. It opens an editable route with the span left for the operator to select.
+
 ## 1.8.331 — Span selector in Fiber Assignment
 
 - The Span selector offers every aerial span of the pole, including one that ends at an Unknown point, and also appears on routes that go outside the job (for example P12). The direction follows the chosen span.
