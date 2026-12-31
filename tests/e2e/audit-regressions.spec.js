@@ -163,6 +163,21 @@ test("Auto Proposed rolls back model, history and dirty flag on errors", async (
   expect(await page.evaluate(() => writes[0])).toMatchObject({ job: "A", poles: ["P1", "P2"] });
 });
 
+test("version history stays beside Auto Proposed and opens the history action", async ({ page }) => {
+  await load(page, "A");
+  const history = page.getByRole("button", { name: "Version history" });
+  await page.keyboard.press("Escape");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const robot = await page.locator("#autoCalculateBtn").boundingBox();
+    const clock = await history.boundingBox();
+    expect(clock.x).toBeGreaterThanOrEqual(robot.x + robot.width);
+    expect(clock.y).toBeCloseTo(robot.y, 0);
+  }
+  await history.click({ timeout: 3000 });
+  await expect(page.getByText(/no earlier versions of this job/)).toBeVisible();
+});
+
 test("a new O-Calc run on disk is applied on focus and survives autosave", async ({ page }) => {
   const state = require("../fixtures/one-file-job-state.json");
   await open(page, "Test_Pole_Calculator.json", JSON.stringify({ app: "pole-calculator", state }));

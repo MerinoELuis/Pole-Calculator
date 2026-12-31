@@ -1,5 +1,14 @@
 # Change history
 
+## 1.8.338
+
+- Keep Collection poles with an Unknown suffix eligible for fiber on their actual spans, including Back Spans.
+- Export the span relation from the selected pole's perspective.
+
+- AutoMR includes individual communication transfers and their effective heights for INTEC.
+
+- The version history icon now sits beside Auto Proposed in Calculator.
+
 ## 1.8.337 — One JSON per job
 
 - Fiber Assignment skips an unresolved Make Ready row when a manual route already covers the same pole, fiber, installation and direction.

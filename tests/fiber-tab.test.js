@@ -941,4 +941,27 @@ assert.ok(!FiberTabRenderer.applyFiberPlan(spanChoiceState, {
 assert.deepEqual(Array.from(FiberTabRenderer.buildRows(spanChoiceState), row => row.spanId), ["p1p2"],
   "automatic routes still leave out Unknown endpoints");
 
+const collectionUnknownSuffix = {
+  jobName: "Synthetic back span",
+  settings: { projectProfile: "INTEC", attachmentMessengerSize: "0.25", fiberSizes: { "24CT Fiber": "0.44" } },
+  poles: { P5: {}, "P6-Unknown": { poleId: "P6-Unknown" }, "Unknown-S1": { isGenerated: true } },
+  excelReviewSource: { collection: { rows: [{ Id: "P5" }, { Id: "P6-Unknown" }] } },
+  spans: {
+    S1: { spanId: "S1", fromPole: "P5", toPole: "P6-Unknown", bearingDegrees: 90, type: "Fore Span" },
+    S2: { spanId: "S2", fromPole: "P5", toPole: "Unknown-S1", bearingDegrees: 0, type: "Other" }
+  },
+  makeReadyReferences: [{ poleId: "P6-Unknown", attachmentSizeRaw: "6.6M 24CT Fiber (W)", attachmentType: "New" }],
+  fiberAssignments: [],
+  mr: [{ poleId: "P6-Unknown", text: "Attach at proposed HOA." }]
+};
+assert.ok(Array.from(FiberTabRenderer.collectionJobPoleIds(collectionUnknownSuffix)).includes("P6-Unknown"),
+  "a real Collection pole with an Unknown suffix remains eligible");
+assert.deepEqual(Array.from(FiberTabRenderer.buildRows(collectionUnknownSuffix, { collectionOnly: true }), row => row.spanId), ["S1"],
+  "the Collection pole retains its back span");
+const backExport = window.AutoMRExport.inspect(collectionUnknownSuffix).payload.poles[0];
+assert.equal(backExport.id, "P6-Unknown");
+assert.equal(backExport.assignments[0].kind, "B", "export span kind is relative to the selected pole");
+assert.equal(backExport.assignments[0].to, "P5");
+assert.equal(backExport.attachmentSize, "6.6M 24CT Fiber (W)");
+
 console.log("fiber tab tests passed");

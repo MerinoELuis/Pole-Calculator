@@ -276,6 +276,10 @@
   function isUnknownPole(state, poleId) {
     const id = text(poleId);
     if (!id) return false;
+    // A Collection pole can have a suffix such as P6-Unknown. It is still
+    // an addressable job pole, unlike a generated Unknown span endpoint.
+    if (!/^unknown(?:-|\b)/i.test(id) && poleRecord(state, id)?.isGenerated !== true
+        && isCollectionPole(state, id)) return false;
     return global.AppStoreIdentity?.isAddressableUnknownPoleId?.(id) === true
       || /^unknown(?:-|\b)|-unknown(?:-|\b)/i.test(id);
   }

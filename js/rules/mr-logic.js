@@ -506,6 +506,27 @@
       .map(item => item.text);
   }
 
+  // Structured INTEC transfers use the same grouping and effective heights as MR.
+  function commTransfersForPole(poleId) {
+    if (String(S().getState().settings?.projectProfile || "").toUpperCase() !== "INTEC") return [];
+    if (poleResolutionOf(S().getPole(poleId)) === "UG") return [];
+    const groups = new Map();
+    const settings = S().getState().settings || {};
+    S().getSpanCommsForPole(poleId).forEach(row => {
+      if (row.serviceDrop && settings.showServiceDrop === false) return;
+      if (!commGroupTransferContext(row).enabled) return;
+      const height = H().parseHeight(row.otherHOA || row.existingHOAChange || row.existingHOA || "");
+      if (!Number.isInteger(height) || height <= 0) return;
+      const name = getMROwnerLabel(row);
+      const identity = `${ownerImportedOf(row)} ${ownerCanonicalOf(row)} ${row.size || ""} ${row.wireSize || ""} ${name}`;
+      const owner = /century\s*link|centurylink|\bctl\b|telco/i.test(identity) ? "TELCO"
+        : /cable\s*one|cablevision|\bcox\b|catv/i.test(identity) ? "CATV" : name;
+      const key = `${name.toLowerCase()}|${height}`;
+      if (!groups.has(key)) groups.set(key, { owner, height });
+    });
+    return [...groups.values()].sort((a, b) => b.height - a.height || a.owner.localeCompare(b.owner));
+  }
+
   function generateMRForComm(spanComm) {
     if (!spanComm) return "";
     const settings = S().getState().settings || {};
@@ -1445,6 +1466,7 @@
 
   /** @namespace MRLogic */
   global.MRLogic = {
+    commTransfersForPole,
     generateMRForPole,
     generateMRForSpan,
     generateMRForComm,

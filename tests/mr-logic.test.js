@@ -55,6 +55,14 @@ const mrPath = path.join(__dirname, "..", "js", "rules", "mr-logic.js");
 vm.runInNewContext(fs.readFileSync(heightPath, "utf8"), sandbox, { filename: heightPath });
 vm.runInNewContext(fs.readFileSync(mrPath, "utf8"), sandbox, { filename: mrPath });
 
+assert.deepEqual(JSON.parse(JSON.stringify(sandbox.window.MRLogic.commTransfersForPole("P1"))), [
+  { owner: "CATV", height: 262 },
+  { owner: "CATV", height: 258 },
+  { owner: "TELCO", height: 246 },
+  { owner: "TELCO", height: 242 },
+  { owner: "TELCO", height: 238 }
+], "INTEC exports each transfer height in pole order");
+
 const defaultUGTemplate = sandbox.window.MRLogic.getEditableUGTemplate(state.poles.P2);
 assert.equal(defaultUGTemplate.split("\n").length, 6, "the UG editor must start with all six template lines");
 assert.match(defaultUGTemplate, /^Unable to attach due to proposed pole overloaded\./, "legacy UG Reason must populate the first template line");

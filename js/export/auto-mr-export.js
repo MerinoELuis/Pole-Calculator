@@ -121,7 +121,7 @@
     const to = outside || spanEnd;
     const direction = text(row?.spanDirection || row?.direction).toUpperCase();
     const fiber = fiberToken(row);
-    const assignment = { to, direction, kind: row?.externalTo ? "O" : spanKind(span), fiber };
+    const assignment = { to, direction, kind: row?.externalTo ? "O" : spanKindAtPole(span, text(row?.poleId)), fiber };
     if (fiber === "MST") assignment.ports = Number(row?.mstPorts) || null;
     if (outside) assignment.external = true;
     return assignment;
@@ -193,7 +193,10 @@
       const id = text(item?.poleId);
       if (id && !mrByPole.has(id)) mrByPole.set(id, String(item?.text ?? ""));
     });
-    const makeReady = collectionIds.map(id => ({ id, text: mrByPole.get(id) || "" }));
+    const makeReady = collectionIds.map(id => {
+      const commTransfers = global.MRLogic?.commTransfersForPole?.(id) || [];
+      return { id, text: mrByPole.get(id) || "", ...(commTransfers.length ? { commTransfers } : {}) };
+    });
     const grouped = new Map();
     rows.forEach(row => {
       const id = text(row?.poleId);
