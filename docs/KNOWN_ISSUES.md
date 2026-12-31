@@ -1,5 +1,11 @@
 # Open questions and resolved regressions
 
+## 1.8.337 — Job file
+
+An unassigned Make Ready direction could block AutoMR even when a manual fiber route covered the same direction, installation and fiber at that pole. The Fiber Assignment regression covers a manual route to an Unknown endpoint and a different installation. An unnamed endpoint still needs an explicit destination to identify the external pole.
+
+The compiled writer and the browser were checked with a temporary job and a file handle backed by disk. Live O-Calc and IKE application checks remain pending.
+
 ## Calculator fixes in development — 1.8.321 audit
 
 The following observations used disposable browser contexts, in-memory file handles and synthetic jobs. No live IKE or O-Calc write was attempted. The table preserves the original failures. Calculator regressions are covered by the import, attachment, AutoMR, Excel Review and browser tests. Shared UI cases were exercised with INTEC.

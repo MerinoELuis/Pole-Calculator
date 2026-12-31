@@ -1,5 +1,17 @@
 # Change history
 
+## 1.8.337 — One JSON per job
+
+- Fiber Assignment skips an unresolved Make Ready row when a manual route already covers the same pole, fiber, installation and direction.
+
+- The job file `<job>_Pole_Calculator.json` now carries everything the plugins need: the AutoExisting, AutoProposed and AutoMR outputs and the O-Calc results. [Contract](integrations/JobFile.md).
+- The page saves by itself about two seconds after the last change. Save chooses the file the first time and still forces a save. The header shows Saved, Saving or Not saved, and what is needed when it cannot save. Firefox and Safari have no automatic saving.
+- If the file was saved somewhere else, saving pauses and the operator chooses which version to keep.
+- Versions restores one of the last ten versions of the job kept in the browser. After a reload, Continue opens the last job of the tab again.
+- O-Calc MS appear by themselves after AutoProposed runs. A value entered by hand stays until the next run on that pole. `Outdated` marks an MS when a height changed after its run.
+- Export PLA Proposed, Export MR, Export AutoExisting and Update O-CALC MS were removed. In their place the page shows `Ready` or what is missing for each output.
+- Former job files still open and are saved in the new format. A file from a newer version or from another program is refused.
+
 ## 1.8.336 — Fiber saved on UG poles
 
 - Import Fiber Plan accepts routes on a full UG pole and toward it. The table shows them as `UG · not exported`, and they stay out of Export PLA Proposed and Export MR while the pole is UG. Removing UG brings them back without importing the plan again.

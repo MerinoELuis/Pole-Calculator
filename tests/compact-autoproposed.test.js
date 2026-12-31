@@ -51,7 +51,6 @@ function baseState(profile = "INTEC") {
 }
 
 let state = baseState();
-let download = null;
 const window = {
   AppStore: {
     getState: () => state,
@@ -66,7 +65,6 @@ const window = {
   },
   HeightUtils: { parseHeight, formatHeight },
   Calculations: { recalculateAll() {} },
-  ProjectExport: { downloadJson: (filename, payload) => { download = { filename, payload }; } },
   MRLogic: {
     isANCEnabled(poleId) { return state.poles[poleId]?.ancActive === true; },
     getEffectiveANCDistance(poleId) {
@@ -793,55 +791,39 @@ assert.match(mr, /At HOA 18'10" raise CTL to HOA 20'\./, "regular fiber movement
 state.settings.attachmentMessengerSize = "";
 state.settings.fiberSizes = { "72CT Fiber": "0.40" };
 state.makeReadyReferences = [{ poleId: "P1", attachmentFiber: "72CT Fiber", attachmentDirectionTokens: ["E", "W", "S"], attachmentType: "New" }];
-download = null;
-assert.equal(api.exportCompactProposedJson(), false);
-assert.equal(download, null, "invalid export must not download a file");
+const outputPath = path.join(__dirname, "..", "js", "export", "job-exports.js");
+vm.runInNewContext(fs.readFileSync(outputPath, "utf8"), { window }, { filename: outputPath });
+const autoProposed = () => window.JobExports.inspect("autoProposed", state);
+assert.equal(autoProposed().ready, false);
+assert.equal(autoProposed().data, null, "an invalid output carries no data");
 state.settings.attachmentMessengerSize = "0.242";
 state.settings.projectProfile = "METRONET";
-download = null;
-assert.equal(api.exportCompactProposedJson(), false, "unsupported projects must not export AutoProposed JSON");
-assert.equal(download, null, "unsupported projects must not download an AutoProposed file");
+assert.equal(autoProposed().ready, false, "unsupported projects must not have AutoProposed data");
 state.settings.projectProfile = "INTEC";
-assert.equal(api.exportCompactProposedJson(), true);
-assert.equal(download.filename, "pole_job_AutoProposed.json");
-assert.equal("app" in download.payload, false);
-assert.equal("commMakeReady" in download.payload, false);
-let routedAutoProposed = null;
-window.ProjectExport.downloadJobJson = (filename, payload) => {
-  routedAutoProposed = { filename, payload };
-  return true;
-};
-download = null;
-assert.equal(api.exportCompactProposedJson(), true);
-assert.equal(routedAutoProposed.filename, "pole_job_AutoProposed.json");
-assert.equal(download, null, "the direct folder writer must prevent a duplicate browser download");
-delete window.ProjectExport.downloadJobJson;
-download = { filename: "pole_job_AutoProposed.json", payload: routedAutoProposed.payload };
+assert.equal(autoProposed().ready, true);
+assert.equal("app" in autoProposed().data, false);
+assert.equal("commMakeReady" in autoProposed().data, false);
 
 state.settings.projectProfile = "OLSSON_OPPD";
 state.settings.proposedOwner = "Cox";
-download = null;
-assert.equal(api.exportCompactProposedJson(), true, "Olsson OPPD with proposed fiber may export AutoProposed JSON");
-assert.equal(download.payload.project, "OLSSON OPPD", "Olsson OPPD export uses the plugin-facing project name");
-assert.equal(download.payload.owner, "Cox", "Olsson OPPD exports the selected proposal owner");
+assert.equal(autoProposed().ready, true, "Olsson OPPD with proposed fiber may have AutoProposed data");
+assert.equal(autoProposed().data.project, "OLSSON OPPD", "Olsson OPPD uses the plugin-facing project name");
+assert.equal(autoProposed().data.owner, "Cox", "Olsson OPPD carries the selected proposal owner");
 
 const fiberReferencesForExport = state.makeReadyReferences;
 state.makeReadyReferences = [];
-download = null;
-assert.equal(api.hasProposedFiber(state), false, "fiber references without a proposed fiber must not pass export gating");
-assert.equal(api.exportCompactProposedJson(), false, "export must require at least one proposed aerial fiber");
-assert.equal(download, null, "a non-fiber payload must not download as AutoProposed");
+assert.equal(api.hasProposedFiber(state), false, "fiber references without a proposed fiber must not pass the gating");
+assert.equal(autoProposed().ready, false, "at least one proposed aerial fiber is required");
 state.settings.projectProfile = "OLSSON_OPPD";
 state.settings.position = "OVERLASH";
 assert.equal(api.allowsOverlashExportWithoutProposedFiber(state), true, "Olsson OPPD overlash mode may export without a new fiber proposal");
-download = null;
-assert.equal(api.exportCompactProposedJson(), true, "Olsson OPPD overlash export must not require a new proposed fiber");
-assert.equal(download.payload.project, "OLSSON OPPD");
-assert.equal(api.payloadHasProposedFiber(download.payload), false, "the overlash exception must not invent a new fiber attachment");
-assert.equal(JSON.stringify(api.validationErrors(download.payload, state)), JSON.stringify([]));
+const overlashOutput = autoProposed();
+assert.equal(overlashOutput.ready, true, "Olsson OPPD overlash must not require a new proposed fiber");
+assert.equal(overlashOutput.data.project, "OLSSON OPPD");
+assert.equal(api.payloadHasProposedFiber(overlashOutput.data), false, "the overlash exception must not invent a new fiber attachment");
+assert.equal(JSON.stringify(api.validationErrors(overlashOutput.data, state)), JSON.stringify([]));
 state.settings.position = "TOP_COMM";
-assert.equal(api.exportCompactProposedJson(), false, "Olsson OPPD still requires a proposed fiber outside overlash mode");
-assert.equal(download.payload.project, "OLSSON OPPD", "a regular OPPD export without proposed fiber must not replace the last valid export");
+assert.equal(autoProposed().ready, false, "Olsson OPPD still requires a proposed fiber outside overlash mode");
 state.makeReadyReferences = fiberReferencesForExport;
 
 state = baseState("INTEC");

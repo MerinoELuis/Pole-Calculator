@@ -187,10 +187,24 @@ The application does not use ES modules. Public APIs are attached to `window` an
 
 | Method | Purpose |
 | --- | --- |
-| `exportProposedJson()` | Download compact AutoProposed data for O-Calc. Replaced at runtime by `CompactAutoProposed.exportCompactProposedJson`. |
 | `exportDebugJson()` | Download full state and calculation traces. |
 | `exportJson()` | Legacy full-state download helper. The primary UI uses Save. |
 | `downloadJson(filename, data)` | Browser JSON download utility. |
+
+## JobExports
+
+| Method | Purpose |
+| --- | --- |
+| `build(state?)` | The three `exports` blocks of the job file. Expects a recalculated state. |
+| `inspect(name, state?)` | One output with `ready`, `reason`, `data` and a notice shown only in the page. Never throws. |
+
+## JobFile
+
+| Method | Purpose |
+| --- | --- |
+| `assertSupported(payload)` | Refuse files of another program or a newer format. |
+| `describe(text)` | Parse a job file into payload, save stamp, job name and `ocalc`. |
+| `write({ handle, known, draft })` | Read, compare, write and check. Returns `saved`, `conflict` or `stopped`. |
 
 ## CompactAutoProposed
 
@@ -205,7 +219,6 @@ The application does not use ES modules. Public APIs are attached to `window` an
 | `compactSpansForPole(state, poleId)` | Serialize physical spans, geometry, aerial proposals and UG markers. |
 | `movementCandidates(state, poleId)` | Return normalized movement candidates before compact field reduction. |
 | `augmentPoleMakeReady(poleId)` | Add compact movement instructions to the current pole MR. |
-| `exportCompactProposedJson()` | Recalculate, validate and download the compact payload. |
 | `isPoleFullyUg(state, poleId)` | Resolve active or name-token UG state. |
 | `isPolePco(state, poleId)` | Resolve active or name-token PCO state. |
 | `blocksLocalActions(state, poleId)` | Report whether local export/MR movement actions are blocked. |

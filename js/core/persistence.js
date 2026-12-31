@@ -1,12 +1,7 @@
 (function (global) {
   "use strict";
 
-  const FILE_HANDLE_DB = "poleCalculatorFileHandles";
-  const FILE_HANDLE_STORE = "handles";
-  const SAVE_HANDLE_KEY = "currentSaveFile";
-  const EXPORT_DIRECTORY_KEY = "jobExportDirectory";
   const JSON_PICKER_ID = "pole-calculator-json";
-  const EXPORT_DIRECTORY_PICKER_ID = "pole-calculator-job-exports";
 
   function emptySaveDiagnostics() {
     return {
@@ -48,302 +43,175 @@
     };
   }
 
-  function create({ S, Calculations, ProjectExport, ExcelImport, ExcelReview, els, render, installLoadedJob, toast, confirmFallback = async () => false }) {
-    let saveFileHandle = null;
-    let lastSavedSerialized = "";
+  function create({
+    S, Calculations, ProjectExport, ExcelImport, els, installLoadedJob, toast,
+    confirmFallback = async () => false,
+    hasPendingInput = () => false,
+    onDirty = () => {}, onDisk = () => {}, onConflict = async () => false, onWriting = () => {}, onSaved = () => {}
+  }) {
+    let session = emptySession();
     let hasUnsavedChanges = false;
+    // False while the only change is text the operator is still typing.
+    let hasCommittedChanges = false;
     let revision = 0;
+    let recalculatedRevision = -1;
     let lastSaveDiagnostics = emptySaveDiagnostics();
     let lastLoadDiagnostics = emptyLoadDiagnostics();
-    let restoredFileHandle = null;
-    let exportDirectoryHandle = null;
-    let exportDirectoryChosenInSession = false;
-    let directoryHandleWasRemembered = false;
-    let exportDirectoryMatchesSaveFile = false;
+    let pickerStart = null;
+    let queue = Promise.resolve();
 
-    readStoredFileHandle()
-      .then(handle => { restoredFileHandle = handle; })
+    global.JobHandles.last()
+      .then(handle => { pickerStart = handle; })
       .catch(error => console.warn("Could not restore the remembered JSON file location.", error));
-    readStoredHandle(EXPORT_DIRECTORY_KEY)
-      .then(handle => {
-        if (!exportDirectoryChosenInSession) {
-          exportDirectoryHandle = handle;
-          directoryHandleWasRemembered = Boolean(handle);
-        }
-      })
-      .catch(error => console.warn("Could not restore the remembered export folder.", error));
+    global.JobHandles.prune()
+      .catch(error => console.warn("Could not clean the remembered JSON files.", error));
+
+    // The file this tab works on: which save it last read or wrote, and the
+    // O-Calc results it holds. Replaced whole when the job changes, so work
+    // started for one job can tell that it is no longer the open one.
+    function emptySession() {
+      return { handle: null, stamp: "", attempted: "", jobName: "", replace: false, ocalc: global.JobFile.ocalcOf(null) };
+    }
+
+    // One file operation at a time: a manual Save waits for an automatic one.
+    function exclusive(run) {
+      const result = queue.then(run, run);
+      queue = result.catch(() => {});
+      return result;
+    }
 
     function saveFileName() {
       const state = S.getState();
       return `${global.JobFileName.safeJobFilePart(state.jobName || state.importedFileName || "pole_job")}_Pole_Calculator.json`;
     }
 
-    function openFileHandleDb() {
-      return new Promise((resolve, reject) => {
-        if (!global.indexedDB) return resolve(null);
-        const request = global.indexedDB.open(FILE_HANDLE_DB, 1);
-        request.onupgradeneeded = () => request.result.createObjectStore(FILE_HANDLE_STORE);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
+    async function rememberHandle(sameFile = false) {
+      await global.JobHandles.remember({
+        handle: session.handle, jobName: session.jobName, fileName: session.handle?.name || "", sameFile
       });
+      pickerStart = session.handle;
     }
 
-    async function storeFileHandle(handle) {
-      if (!handle) return;
-      const db = await openFileHandleDb();
-      if (!db) return;
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(FILE_HANDLE_STORE, "readwrite");
-        tx.objectStore(FILE_HANDLE_STORE).put(handle, SAVE_HANDLE_KEY);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-      restoredFileHandle = handle;
+    async function hasPermission(handle, { ask = false, mode = "readwrite" } = {}) {
+      if (typeof handle?.queryPermission !== "function") return true;
+      if (await handle.queryPermission({ mode }) === "granted") return true;
+      return ask && typeof handle.requestPermission === "function"
+        && await handle.requestPermission({ mode }) === "granted";
     }
 
-    async function readStoredHandle(key) {
-      const db = await openFileHandleDb();
-      if (!db) return null;
-      const handle = await new Promise((resolve, reject) => {
-        const tx = db.transaction(FILE_HANDLE_STORE, "readonly");
-        const request = tx.objectStore(FILE_HANDLE_STORE).get(key);
-        request.onsuccess = () => resolve(request.result || null);
-        request.onerror = () => reject(request.error);
-      });
-      db.close();
-      return handle;
-    }
-
-    function readStoredFileHandle() {
-      return readStoredHandle(SAVE_HANDLE_KEY);
-    }
-
-    async function storeExportDirectoryHandle(handle) {
-      const db = await openFileHandleDb();
-      if (!db) return false;
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(FILE_HANDLE_STORE, "readwrite");
-        tx.objectStore(FILE_HANDLE_STORE).put(handle, EXPORT_DIRECTORY_KEY);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-      return true;
-    }
-
-    async function clearStoredExportDirectoryHandle() {
-      const db = await openFileHandleDb();
-      if (!db) return;
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(FILE_HANDLE_STORE, "readwrite");
-        tx.objectStore(FILE_HANDLE_STORE).delete(EXPORT_DIRECTORY_KEY);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    }
-
-    async function forgetExportDirectory() {
-      exportDirectoryChosenInSession = true;
-      exportDirectoryHandle = null;
-      directoryHandleWasRemembered = false;
-      exportDirectoryMatchesSaveFile = false;
-      try {
-        await clearStoredExportDirectoryHandle();
-      } catch (error) {
-        console.warn("Could not clear the remembered export folder.", error);
+    // Everything but ocalc, serialized once per revision. pause() lets the
+    // browser handle typing between the heavy steps; a change then stops it.
+    async function serializeJob({ pause = null, cancelled = () => false } = {}) {
+      const startedAt = revision;
+      const owner = session;
+      const interrupted = async () => {
+        if (!pause) return false;
+        await pause();
+        return revision !== startedAt || session !== owner || cancelled();
+      };
+      if (recalculatedRevision !== revision) {
+        Calculations.recalculateAll();
+        recalculatedRevision = revision;
       }
-    }
-
-    function savePayload({ recalculate = true } = {}) {
-      if (recalculate) Calculations.recalculateAll();
-      const state = JSON.parse(JSON.stringify(S.getState()));
+      if (await interrupted()) return null;
+      const exportsText = JSON.stringify(global.JobExports.build(S.getState()));
+      if (await interrupted()) return null;
+      const state = S.getState();
       return {
-        app: "pole-calculator",
-        exportedAt: new Date().toISOString(),
-        version: state.version || S.CURRENT_VERSION,
-        sourceFile: state.importedFileName || "",
-        state
+        revision: startedAt,
+        exportsText,
+        stateText: JSON.stringify(state),
+        jobName: state.jobName || "",
+        poles: Object.keys(state.poles || {}).length,
+        sourceFile: state.importedFileName || ""
       };
     }
 
-    function serializedSavePayload(options) {
-      return JSON.stringify(savePayload(options), null, 2);
+    function composeJob(content, ocalc, saveId) {
+      return global.JobFile.compose({
+        ...content,
+        appVersion: global.AppDeploymentVersion?.version,
+        saveId,
+        exportedAt: new Date().toISOString(),
+        ocalc
+      });
     }
 
     function updateSaveButtonState() {
       if (!els.saveLocalBtn) return;
       els.saveLocalBtn.textContent = hasUnsavedChanges ? "Save *" : "Save";
-      els.saveLocalBtn.title = saveFileHandle
+      els.saveLocalBtn.title = session.handle
         ? "Save changes to the selected JSON file"
         : "Choose where to save the job JSON file";
     }
 
-    function markDirty() {
+    function markDirty({ draft = false } = {}) {
       revision++;
       hasUnsavedChanges = true;
+      if (!draft) hasCommittedChanges = true;
       updateSaveButtonState();
+      onDirty();
     }
 
-    function markClean(serialized = "") {
-      lastSavedSerialized = serialized || JSON.stringify(savePayload());
+    function markClean() {
       hasUnsavedChanges = false;
+      hasCommittedChanges = false;
       updateSaveButtonState();
     }
 
     function captureDirtyState() {
-      return { lastSavedSerialized, hasUnsavedChanges };
+      return { hasUnsavedChanges, hasCommittedChanges };
     }
 
     function restoreDirtyState(snapshot) {
       if (!snapshot) return;
-      lastSavedSerialized = snapshot.lastSavedSerialized || "";
       hasUnsavedChanges = snapshot.hasUnsavedChanges === true;
+      hasCommittedChanges = snapshot.hasCommittedChanges === true;
       updateSaveButtonState();
     }
 
-    async function writeSaveFile(handle, text) {
-      const writable = await handle.createWritable();
-      await writable.write(text);
-      await writable.close();
-    }
-
-    function exportDownloadFallback(filename, data, reason) {
-      ProjectExport.downloadJson(filename, data);
-      toast(`${reason} The JSON was sent to the browser's Downloads location instead.`, "warning");
-      return { ok: true, method: "browser-download", warning: reason };
-    }
-
-    async function exportDirectoryHasWritePermission(handle) {
-      if (typeof handle?.queryPermission !== "function") return true;
-      try {
-        const options = { mode: "readwrite" };
-        if (await handle.queryPermission(options) === "granted") return true;
-        return typeof handle.requestPermission === "function"
-          && await handle.requestPermission(options) === "granted";
-      } catch {
-        return false;
+    /** Writes the open job to its file. Used by Save and by autosave. */
+    async function writeJob({ pause = null, cancelled = () => false, kind = "auto" } = {}) {
+      const owner = session;
+      let content = null;
+      onWriting();
+      const result = await global.JobFile.write({
+        handle: owner.handle,
+        known: { stamps: [owner.stamp, owner.attempted].filter(Boolean), jobName: owner.jobName },
+        replace: owner.replace,
+        memoryOcalc: owner.ocalc,
+        async draft(disk) {
+          if (session !== owner || cancelled()) return null;
+          // Runs found now belong in this save, not in the next one.
+          if (disk.payload) onDisk(disk, { now: true });
+          if (content?.revision !== revision) content = await serializeJob({ pause, cancelled });
+          if (!content || session !== owner) return null;
+          const saveId = global.JobFile.newSaveId();
+          return {
+            saveId,
+            text: ocalc => composeJob(content, ocalc, saveId),
+            beforeClose() { owner.attempted = saveId; }
+          };
+        }
+      });
+      if (result.status !== "saved") return result;
+      const renamed = owner.jobName !== result.disk.jobName && !owner.replace;
+      Object.assign(owner, {
+        stamp: result.next.saveId, attempted: "", jobName: result.disk.jobName, ocalc: result.disk.ocalc, replace: false
+      });
+      const current = session === owner && revision === content.revision;
+      if (current) {
+        markClean();
+        // Text still being typed is not in the file yet.
+        if (hasPendingInput()) hasUnsavedChanges = true;
+        updateSaveButtonState();
       }
-    }
-
-    async function exportJsonToJobFolder(filename, data) {
-      let directory = exportDirectoryHandle;
-      let selectedNow = false;
-      if (!directory) {
-        if (typeof global.showDirectoryPicker !== "function") {
-          return exportDownloadFallback(filename, data, "This browser cannot save directly to a selected folder.");
-        }
-        toast("Choose the same folder where the Pole Calculator JSON is saved.", "info");
-        try {
-          directory = await global.showDirectoryPicker({
-            id: EXPORT_DIRECTORY_PICKER_ID,
-            mode: "readwrite"
-          });
-        } catch (error) {
-          if (error?.name === "AbortError") {
-            toast("Export cancelled; no JSON was written.", "info");
-            return { ok: false, cancelled: true };
-          }
-          return exportDownloadFallback(filename, data, "The export folder could not be opened.");
-        }
-        selectedNow = true;
-        exportDirectoryChosenInSession = true;
+      onSaved(content, owner.handle?.name || "", kind);
+      if (session === owner) {
+        if (renamed) rememberHandle(true).catch(error => console.warn("Could not remember the new job name.", error));
+        onDisk(result.disk);
       }
-
-      if (!await exportDirectoryHasWritePermission(directory)) {
-        exportDirectoryHandle = null;
-        directoryHandleWasRemembered = false;
-        exportDirectoryMatchesSaveFile = false;
-        exportDirectoryChosenInSession = true;
-        await clearStoredExportDirectoryHandle().catch(() => {});
-        return exportDownloadFallback(filename, data, "Folder write permission was not granted.");
-      }
-
-      exportDirectoryMatchesSaveFile = false;
-      if (saveFileHandle) {
-        if (typeof directory.resolve !== "function") {
-          if (!selectedNow) {
-            exportDirectoryHandle = null;
-            directoryHandleWasRemembered = false;
-            await clearStoredExportDirectoryHandle().catch(() => {});
-          }
-          toast("This browser cannot verify the saved file's folder. No export file was written.", "warning");
-          return { ok: false, wrongFolder: true };
-        }
-        try {
-          const relative = await directory.resolve(saveFileHandle);
-          if (!relative || relative.length !== 1) {
-            if (!selectedNow) {
-              exportDirectoryHandle = null;
-              directoryHandleWasRemembered = false;
-              await clearStoredExportDirectoryHandle().catch(() => {});
-            }
-            toast(
-              selectedNow
-                ? "That is not the folder containing the open Pole Calculator JSON. Choose its folder and export again."
-                : "The saved Pole Calculator file is in a different folder. Click Export again to choose its folder.",
-              "warning"
-            );
-            return { ok: false, wrongFolder: true };
-          }
-          exportDirectoryMatchesSaveFile = true;
-        } catch (error) {
-          console.warn("Could not verify that the selected folder contains the Pole Calculator file.", error);
-          if (!selectedNow) {
-            exportDirectoryHandle = null;
-            directoryHandleWasRemembered = false;
-            await clearStoredExportDirectoryHandle().catch(() => {});
-          }
-          toast("Could not verify the Pole Calculator folder. No export file was written.", "warning");
-          return { ok: false, wrongFolder: true };
-        }
-      }
-
-      if (selectedNow) {
-        exportDirectoryHandle = directory;
-        try {
-          directoryHandleWasRemembered = await storeExportDirectoryHandle(directory);
-        } catch (error) {
-          console.warn("Could not remember the selected export folder.", error);
-          directoryHandleWasRemembered = false;
-        }
-      }
-
-      try {
-        let exists = false;
-        try {
-          await directory.getFileHandle(filename);
-          exists = true;
-        } catch (error) {
-          if (error?.name !== "NotFoundError") throw error;
-        }
-        if (exists) {
-          const replace = await confirmFallback(
-            "Replace existing export?",
-            `${filename} already exists in the selected folder. Replace it with this export?`,
-            "Replace file"
-          );
-          if (!replace) {
-            toast("Export cancelled; the existing JSON was kept.", "info");
-            return { ok: false, cancelled: true };
-          }
-        }
-        const handle = await directory.getFileHandle(filename, { create: true });
-        await writeSaveFile(handle, JSON.stringify(data, null, 2));
-        toast(
-          exportDirectoryMatchesSaveFile
-            ? `Saved ${filename} beside the Pole Calculator file.`
-            : directoryHandleWasRemembered
-              ? `Saved ${filename} in the remembered folder.`
-              : `Saved ${filename} in the selected folder. Choose that folder again after reopening the app.`,
-          "success"
-        );
-        return { ok: true, method: "selected-folder" };
-      } catch (error) {
-        console.warn("Could not write the JSON export into its selected folder.", error);
-        return exportDownloadFallback(filename, data, "The selected folder could not be written.");
-      }
+      return { ...result, current };
     }
 
     function chooseJsonFileWithInput() {
@@ -364,10 +232,16 @@
       });
     }
 
-    async function saveLocalFile() {
-      const savingRevision = revision;
+    async function downloadJob(fileName) {
+      const content = await serializeJob();
+      ProjectExport.downloadJson(fileName, JSON.parse(composeJob(content, session.ocalc, global.JobFile.newSaveId())));
+      if (revision === content.revision) markClean();
+      onSaved(content, fileName, "manual");
+    }
+
+    async function saveJob() {
       const attemptedAt = new Date().toISOString();
-      let stage = "serialize";
+      let stage = "prepare_filename";
       let suggestedName = "";
       lastSaveDiagnostics = {
         ...emptySaveDiagnostics(),
@@ -377,23 +251,28 @@
       };
 
       try {
-        const text = serializedSavePayload();
-        stage = "prepare_filename";
         suggestedName = saveFileName();
         lastSaveDiagnostics.fileName = suggestedName;
 
         if (global.showSaveFilePicker) {
-          let handle;
           let nativeSaveError = null;
-          stage = saveFileHandle ? "write_selected_file" : "choose_save_location";
+          let result = null;
+          const sameFile = Boolean(session.handle) && !session.replace;
+          stage = session.handle ? "write_selected_file" : "choose_save_location";
           try {
-            handle = saveFileHandle || await global.showSaveFilePicker({
-              id: JSON_PICKER_ID,
-              suggestedName,
-              types: [{ description: "Pole Calculator JSON", accept: { "application/json": [".json"] } }]
-            });
+            if (!session.handle) {
+              const handle = await global.showSaveFilePicker({
+                id: JSON_PICKER_ID,
+                suggestedName,
+                types: [{ description: "Pole Calculator JSON", accept: { "application/json": [".json"] } }]
+              });
+              session = { ...session, handle, replace: true };
+            }
             stage = "write_selected_file";
-            await writeSaveFile(handle, text);
+            if (!await hasPermission(session.handle, { ask: true })) {
+              throw new Error("Permission to write the selected file was not granted.");
+            }
+            result = await writeJob({ kind: "manual" });
           } catch (error) {
             if (error?.name === "AbortError") {
               const abortedPicker = errorDetails(error, stage);
@@ -420,23 +299,28 @@
                 return false;
               }
               nativeSaveError = abortedPicker;
-              saveFileHandle = null;
+              session = { ...session, handle: null };
               console.warn("The Save picker was aborted; using the confirmed browser download fallback.", error);
             } else {
               nativeSaveError = errorDetails(error, stage);
-              saveFileHandle = null;
+              session = { ...session, handle: null };
               console.warn("Saving through the selected file handle failed; downloading JSON instead.", error);
             }
           }
 
           if (!nativeSaveError) {
-            saveFileHandle = handle;
-            if (revision === savingRevision) markClean(text);
+            if (result.status === "conflict") {
+              lastSaveDiagnostics = {
+                ...lastSaveDiagnostics, status: "conflict", stage, reason: "The file was saved somewhere else after this tab last read it."
+              };
+              return { conflict: result.disk };
+            }
+            if (result.status === "stopped") throw new Error("Another job was opened while saving. Please try again.");
             lastSaveDiagnostics = {
               ...lastSaveDiagnostics,
               status: "saved",
               completedAt: new Date().toISOString(),
-              fileName: handle.name || suggestedName,
+              fileName: session.handle.name || suggestedName,
               method: "file-system-access-api",
               location: "The location chosen in the Save dialog. The browser does not expose its full path to the app.",
               locationKnown: false,
@@ -444,7 +328,7 @@
               reason: "The selected file was written and its writable stream closed successfully."
             };
             try {
-              await storeFileHandle(saveFileHandle);
+              await rememberHandle(sameFile);
             } catch (error) {
               // Remembering the destination is convenient, but an IndexedDB
               // failure must not turn a completed file write into a failed save.
@@ -452,7 +336,7 @@
               lastSaveDiagnostics.warning = warning;
               console.warn("Could not remember the JSON save location.", error);
             }
-            if (revision === savingRevision) toast(`Saved ${saveFileHandle.name || suggestedName}.`, "success");
+            if (result.current) toast(`Saved ${session.handle.name || suggestedName}.`, "success");
             else toast("Earlier revision saved. Newer edits still need saving.", "warning");
             return true;
           }
@@ -469,8 +353,7 @@
             fallbackFrom: nativeSaveError,
             reason: "The selected file could not be written; trying a browser download instead."
           };
-          ProjectExport.downloadJson(suggestedName, JSON.parse(text));
-          if (revision === savingRevision) markClean(text);
+          await downloadJob(suggestedName);
           lastSaveDiagnostics = {
             ...lastSaveDiagnostics,
             status: "download_started",
@@ -497,8 +380,7 @@
           stage,
           reason: "Starting a browser download because the file picker is unavailable."
         };
-        ProjectExport.downloadJson(suggestedName, JSON.parse(text));
-        if (revision === savingRevision) markClean(text);
+        await downloadJob(suggestedName);
         lastSaveDiagnostics = {
           ...lastSaveDiagnostics,
           status: "download_started",
@@ -528,7 +410,43 @@
       }
     }
 
-    async function loadLocalFile() {
+    /** Installs a job read from a file and makes that file the open one. */
+    function installFile(disk, fileName, handle) {
+      const candidate = ExcelImport.readJobPayload(disk.payload, fileName);
+      installLoadedJob(candidate);
+      // A Debug export opens as a job, but saving must not replace it.
+      const ownFile = disk.payload.exportType ? null : handle;
+      session = { ...emptySession(), handle: ownFile, stamp: disk.stamp, jobName: disk.jobName, ocalc: disk.ocalc };
+      recalculatedRevision = -1;
+      lastSaveDiagnostics = emptySaveDiagnostics();
+      markClean();
+      onSaved({
+        stateText: JSON.stringify(S.getState()), jobName: S.getState().jobName, poles: Object.keys(S.getState().poles || {}).length
+      }, fileName, "opened");
+      onDisk(disk, { now: true });
+    }
+
+    /** Opens a remembered handle after a reload, or the other version of a conflict. */
+    async function openHandle(handle) {
+      const file = await handle.getFile();
+      const disk = global.JobFile.describe(await file.text());
+      installFile(disk, file.name || handle.name || "", handle);
+      await rememberHandle().catch(error => console.warn("Could not remember the JSON file location.", error));
+      return true;
+    }
+
+    /** Reads the open file without changing it. */
+    async function readDisk() {
+      const owner = session;
+      if (!owner.handle || owner.replace) return null;
+      const disk = await global.JobFile.read(owner.handle);
+      if (session !== owner) return null;
+      const known = [owner.stamp, owner.attempted].includes(disk.stamp) && disk.jobName === owner.jobName;
+      if (known) owner.ocalc = disk.ocalc;
+      return { disk, known };
+    }
+
+    async function openJob() {
       const attemptedAt = new Date().toISOString();
       let file = null;
       let selectedHandle = null;
@@ -550,7 +468,7 @@
             multiple: false,
             types: [{ description: "Pole Calculator JSON", accept: { "application/json": [".json"] } }]
           };
-          const storedHandle = saveFileHandle || restoredFileHandle;
+          const storedHandle = session.handle || pickerStart;
           if (storedHandle) pickerOptions.startIn = storedHandle;
 
           stage = "choose_json_file";
@@ -573,6 +491,12 @@
                 reason: "The Open dialog returned no selected file."
               };
               return false;
+            }
+            // Asked during the Open click, because autosave may never ask.
+            try {
+              await hasPermission(handle, { ask: true });
+            } catch (error) {
+              console.warn("Automatic saving needs one click on Save.", error);
             }
             stage = "read_selected_file";
             file = await handle.getFile();
@@ -626,32 +550,22 @@
         }
 
         stage = "import_json";
-        let loadedText;
-        if (installLoadedJob) {
-          const candidate = await ExcelImport.readJob(file);
-          if (openingRevision !== revision) throw new Error("Work changed while opening. Please try again.");
-          if (hasUnsavedChanges && !await confirmFallback(
-            "Open another job?", "Unsaved changes and the current undo history will be discarded.", "Open job"
-          )) {
-            lastLoadDiagnostics = { ...lastLoadDiagnostics, status: "cancelled", stage, reason: "Kept current work." };
-            return false;
-          }
-          if (openingRevision !== revision) throw new Error("Work changed while opening. Please try again.");
-          loadedText = installLoadedJob(candidate);
-        } else {
-          await ExcelImport.importJsonFile(file);
-          ExcelReview.clearResults();
-          if (S.getState().excelReviewSource?.collection?.rows?.length) ExcelReview.runReview();
-          render();
-          loadedText = serializedSavePayload();
+        const disk = global.JobFile.describe(await file.text());
+        // Check the whole job before asking about unsaved work.
+        ExcelImport.readJobPayload(disk.payload, file.name);
+        if (openingRevision !== revision) throw new Error("Work changed while opening. Please try again.");
+        if (hasUnsavedChanges && !await confirmFallback(
+          "Open another job?", "Unsaved changes and the current undo history will be discarded.", "Open job"
+        )) {
+          lastLoadDiagnostics = { ...lastLoadDiagnostics, status: "cancelled", stage, reason: "Kept current work." };
+          return false;
         }
-        saveFileHandle = selectedHandle;
-        lastSaveDiagnostics = emptySaveDiagnostics();
-        markClean(loadedText);
-        if (!selectedHandle) await forgetExportDirectory();
+        if (openingRevision !== revision) throw new Error("Work changed while opening. Please try again.");
+        installFile(disk, file.name, selectedHandle);
+        if (!session.handle) global.JobHandles.forget();
         else {
           try {
-            await storeFileHandle(selectedHandle);
+            await rememberHandle();
           } catch (error) {
             lastLoadDiagnostics.warning = errorDetails(error, "remember_save_location");
             console.warn("Could not remember the JSON file location after loading.", error);
@@ -690,22 +604,37 @@
     }
 
     return {
-      savePayload,
-      serializedSavePayload,
-      saveLocalFile,
-      exportJsonToJobFolder,
-      forgetExportDirectory,
-      loadLocalFile,
+      // The question about a conflict starts its own file operations, so it
+      // waits until this one ends.
+      saveLocalFile: async () => {
+        const result = await exclusive(saveJob);
+        return result?.conflict ? onConflict(result.conflict) : result;
+      },
+      loadLocalFile: () => exclusive(openJob),
+      autosave: options => exclusive(() => writeJob(options)),
+      openHandle: handle => exclusive(() => openHandle(handle)),
+      readDisk: () => exclusive(readDisk),
+      serializeJob,
+      hasPermission,
       markDirty,
       markClean,
       updateSaveButtonState,
+      fileHandle: () => session.handle,
+      /** The operator chose this tab's version over the one on disk. */
+      keepOverDisk(disk) {
+        Object.assign(session, { stamp: disk.stamp, jobName: disk.jobName, ocalc: disk.ocalc });
+        hasUnsavedChanges = hasCommittedChanges = true;
+        updateSaveButtonState();
+      },
       hasUnsavedChanges: () => hasUnsavedChanges,
+      hasCommittedChanges: () => hasCommittedChanges,
       revision: () => revision,
       getSaveDiagnostics: () => JSON.parse(JSON.stringify(lastSaveDiagnostics)),
       getLoadDiagnostics: () => JSON.parse(JSON.stringify(lastLoadDiagnostics)),
+      /** A new Excel job never continues in the file of the former one. */
       resetSaveFileHandle: () => {
-        saveFileHandle = null;
-        void forgetExportDirectory();
+        session = emptySession();
+        global.JobHandles.forget();
         lastSaveDiagnostics = emptySaveDiagnostics();
         lastLoadDiagnostics = emptyLoadDiagnostics();
         updateSaveButtonState();

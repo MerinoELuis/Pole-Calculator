@@ -10,6 +10,13 @@
     let undoTraceSequence = 0;
     let restoring = false;
 
+    // The applied O-Calc runs belong to the job, not to an edit. If Undo removed
+    // them, the MS it takes back would be applied again at once.
+    function undoableState() {
+      const { ocalcApplied, ...state } = S.getState();
+      return state;
+    }
+
     function cloneState() {
       return JSON.parse(JSON.stringify(S.getState()));
     }
@@ -96,7 +103,8 @@
       restoring = true;
       try {
         clearPendingRender?.();
-        S.setState(snapshot);
+        const { ocalcApplied } = S.getState();
+        S.setState(ocalcApplied && !snapshot.ocalcApplied ? { ...snapshot, ocalcApplied } : snapshot);
         Calculations.recalculateAll();
         ExcelReview.clearResults?.();
         if (S.getState().excelReviewSource?.collection?.rows?.length) ExcelReview.runReview();
@@ -109,8 +117,10 @@
     function recordUndoSnapshot() {
       if (restoring) return;
       const previous = undoHistory[undoHistory.length - 1];
-      const snapshot = snapshotOf(S.getState(), previous);
-      if (previous === snapshot) return;
+      const snapshot = snapshotOf(undoableState(), previous);
+      // The caller changes the job right after this, also when nothing changed
+      // since the previous step.
+      if (previous === snapshot) return markDirty();
       undoHistory.push(snapshot);
       if (undoHistory.length > MAX_UNDO_STEPS) undoHistory.shift();
       redoHistory.length = 0;
@@ -119,7 +129,7 @@
 
     function undoLastAction(source = "Ctrl+Z") {
       const previous = undoHistory.pop();
-      const currentSnapshot = snapshotOf(S.getState(), previous);
+      const currentSnapshot = snapshotOf(undoableState(), previous);
       const undoDepthBefore = undoHistory.length + (previous ? 1 : 0);
       const redoDepthBefore = redoHistory.length;
       if (!previous) {
@@ -142,7 +152,7 @@
 
     function redoLastAction(source = "Ctrl+Y") {
       const next = redoHistory.pop();
-      const currentSnapshot = snapshotOf(S.getState(), next);
+      const currentSnapshot = snapshotOf(undoableState(), next);
       const undoDepthBefore = undoHistory.length;
       const redoDepthBefore = redoHistory.length + (next ? 1 : 0);
       if (!next) {

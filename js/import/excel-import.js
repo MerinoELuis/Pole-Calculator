@@ -1233,7 +1233,8 @@
     const job = payload?.state ?? payload?.data?.state ?? payload;
     const record = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
     const validMap = value => record(value) && Object.values(value).every(record);
-    if ((payload?.app && payload.app !== "pole-calculator") || !record(job)
+    global.JobFile.assertSupported(payload);
+    if (!record(job)
         || !validMap(job.poles) || !validMap(job.spans)
         || ["spanSides", "spanComms", "spanPower"].some(key => job[key] != null && !validMap(job[key]))) {
       throw new Error("Choose a saved Pole Calculator job or Debug JSON with valid pole and span records.");
@@ -1242,11 +1243,15 @@
   }
 
   async function readJob(file) {
-    const nextState = repairRestoredSpanLinks(validatedJobState(JSON.parse(await file.text())));
+    return readJobPayload(JSON.parse(await file.text()), file.name);
+  }
+
+  function readJobPayload(payload, fileName) {
+    const nextState = repairRestoredSpanLinks(validatedJobState(payload));
     return {
       ...nextState,
-      jobName: nextState.jobName || S().jobNameFromFileName(nextState.importedFileName || file.name),
-      importedFileName: file.name || nextState.importedFileName || "Imported data",
+      jobName: nextState.jobName || S().jobNameFromFileName(nextState.importedFileName || fileName),
+      importedFileName: fileName || nextState.importedFileName || "Imported data",
       importedAt: new Date().toISOString()
     };
   }
@@ -1296,6 +1301,7 @@
   global.ExcelImport = {
     prepareExcelFile,
     readJob,
+    readJobPayload,
     importExcelFile,
     importJsonFile,
     importOriginalWorkbook,

@@ -26,7 +26,7 @@ Changing this order can break global dependencies. Pole resolution, state compat
 | `core/state-compat.js` | `StateCompatibility` | Normalize older saved/imported state shapes at explicit compatibility boundaries. |
 | `core/store-identity.js` | `AppStoreIdentity` | Canonical pole identities and stable span-side/communication keys. |
 | `core/history.js` | `AppHistory` | Own undo/redo snapshots and the movement trace written to Debug data. |
-| `core/persistence.js` | `AppPersistence` | Save/load JSON, file handles, dirty-state tracking, and safe job filenames. |
+| `core/persistence.js` | `AppPersistence` | Save/load the open job, its file and dirty state. Uses `JobFile`, `JobHandles` and `JobExports`; `Autosave` decides when. |
 | `core/project-config.js` | `ProjectProfiles` | Register profiles and switch job settings. |
 | `core/deployment-version.js` | `AppDeploymentVersion` | Expose app version and deployment metadata. |
 | `core/performance-debug.js` | `PoleCalcPerformance` | Collect opt-in timing samples for calculation and UI rendering. |
@@ -49,7 +49,7 @@ Changing this order can break global dependencies. Pole resolution, state compat
 | `import/excel-review-wire-checks.js` | `ExcelReviewWireChecks` | Isolated INTEC wire construction/insulator and Telco/CATV size checks. |
 | `import/update-data-reconciler.js` | `UpdateDataReconciler` | Merge refreshed workbook data into saved operator work and report differences. |
 | `export/excel-export.js` | `ExcelExport` | Produce workbook downloads. |
-| `export/json-export.js` | `ProjectExport` | Produce general project and diagnostic JSON downloads. |
+| `export/json-export.js` | `ProjectExport` | Produce diagnostic JSON and browser downloads. |
 | `export/compact-autoproposed.js` | `CompactAutoProposed` | Produce compact Web-to-plugin data with UG/PCO safety and movement MR. |
 | `export/autoexisting-export.js` | `AutoExistingExport` | Build the INTEC-only per-pole/year NESC load-case export. |
 | `export/auto-mr-export.js` | `AutoMRExport` | Build INTEC AutoMR v3 with full Collection-pole MR text plus per-pole fiber attachment text, global used-type diameters, and physical routes. |

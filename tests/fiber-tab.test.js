@@ -280,11 +280,6 @@ assert.equal(manuallyAddedRows[0].sourceLabel, "Manual assignment");
 assert.equal(manuallyAddedRows[0].spanDirection, "E");
 assert.equal(manuallyAddedRows[0].mstPorts, "16");
 assert.equal(manuallyAddedRows[0].installType, "OVERLASH");
-const midspanImportButton = { disabled: true, title: "", classList: { toggle() {} } };
-renderFiberView(noImportedFiberState, { importMidspansBtn: midspanImportButton });
-assert.equal(midspanImportButton.disabled, false,
-  "a physical-span fiber assignment enables Midspans import as soon as the Fiber view refreshes");
-
 const manualWithoutExcelType = FiberTabRenderer.buildRows({
   ...noImportedFiberState,
   fiberAssignments: [{ id: "manual-fiber:1:2", manual: true, poleId: "P1", spanId: "east", fiberType: "24CT Fiber" }]
@@ -898,6 +893,14 @@ const spanChoiceState = {
   ]
 };
 const spanChoiceHandlers = {};
+const assignedUnknown = {
+  ...spanChoiceState,
+  makeReadyReferences: [{ poleId: "P1", attachmentSizeRaw: "6.6M 24CT Fiber (SW)", attachmentType: "New" }],
+  fiberAssignments: [{ ...spanChoiceState.fiberAssignments[0], spanId: "p1Unknown" }]
+};
+assert.deepEqual(Array.from(FiberTabRenderer.buildRows(assignedUnknown), row => row.spanId), ["p1Unknown"]);
+assignedUnknown.fiberAssignments[0].installType = "OVERLASH";
+assert.equal(FiberTabRenderer.buildRows(assignedUnknown).length, 2, "different installations must remain visible");
 const spanChoiceToasts = [];
 const spanChoiceContainer = { innerHTML: "", addEventListener: (type, handler) => { spanChoiceHandlers[type] = handler; } };
 FiberTabRenderer.create({

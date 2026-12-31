@@ -134,10 +134,6 @@
         }
         const state = S.getState();
         const hasPoleData = Object.keys(state.poles || {}).length > 0;
-        const hasProposedFiber = global.CompactAutoProposed?.hasProposedFiber?.(state) === true;
-        const hasOverlashFiberPlan = global.CompactAutoProposed?.hasOverlashFiberPlan?.(state) === true;
-        const supportedExportProject = global.CompactAutoProposed?.isExportProjectSupported?.(state) === true;
-        const allowsOverlashWithoutFiber = global.CompactAutoProposed?.allowsOverlashExportWithoutProposedFiber?.(state) === true;
         const position = String(state.settings?.position || "TOP_COMM").toUpperCase();
         const isLowComm = position === "LOW_COMM";
         const isOverlash = String(state.settings?.attachmentType || "NEW").toUpperCase() === "OVERLASH";
@@ -157,41 +153,6 @@
         els.autoCalculateBtn.title = autoCalculateLabel;
         els.autoCalculateBtn.setAttribute("aria-label", autoCalculateLabel);
 
-        if (els.importMidspansBtn) {
-          const fiberRows = global.FiberTabRenderer?.buildRows?.(state, { collectionOnly: true }) || [];
-          const hasAssignedFiber = fiberRows.some(row => global.FiberTabRenderer?.isFiberRowAssigned?.(row) === true);
-          els.importMidspansBtn.disabled = !hasAssignedFiber;
-          els.importMidspansBtn.classList.toggle("btn-disabled", !hasAssignedFiber);
-          els.importMidspansBtn.title = hasAssignedFiber
-            ? "Update matching O-CALC MS values from the plugin Midspans JSON."
-            : "Assign at least one fiber to a physical span in Fiber Assignment first.";
-        }
-
-        if (els.exportProposedJsonBtn) {
-          const canExportProposed = hasPoleData && (hasProposedFiber || allowsOverlashWithoutFiber) && supportedExportProject;
-          els.exportProposedJsonBtn.disabled = !canExportProposed;
-          els.exportProposedJsonBtn.classList.toggle("btn-disabled", !canExportProposed);
-          els.exportProposedJsonBtn.classList.toggle("btn-success", canExportProposed);
-          els.exportProposedJsonBtn.title = !hasPoleData
-            ? "Import pole data first."
-            : !supportedExportProject
-              ? "AutoProposed export is currently available for INTEC and Olsson OPPD only."
-              : !hasProposedFiber
-                ? allowsOverlashWithoutFiber
-                  ? "Export Olsson OPPD overlash data without a newly proposed fiber."
-                  : hasOverlashFiberPlan
-                    ? "Select the owner of the existing messenger as Proposed Owner so Overlash can use its current HOA."
-                    : "Add at least one proposed fiber before exporting."
-                : "Export the proposed fiber data.";
-        }
-        if (els.exportAutoMRBtn) {
-          const autoMR = global.AutoMRExport?.inspect?.(state);
-          const canExportAutoMR = autoMR?.canExport === true;
-          els.exportAutoMRBtn.disabled = !canExportAutoMR;
-          els.exportAutoMRBtn.classList.toggle("btn-disabled", !canExportAutoMR);
-          els.exportAutoMRBtn.classList.toggle("btn-success", canExportAutoMR);
-          els.exportAutoMRBtn.title = autoMR?.reason || "Export Collection Make Ready and the INTEC fiber plan.";
-        }
         if (els.exportDebugJsonBtn) {
           const buildSource = String(global.AppDeploymentVersion?.source || "development").toLowerCase();
           const localOnly = buildSource !== "github-pages";

@@ -906,7 +906,13 @@
     });
     const uniqueRows = [];
     const seen = new Set();
+    // An imported MR direction can remain unassigned when the operator
+    // explicitly mapped the same fiber to a span with an Unknown endpoint.
+    const manualRoutes = new Set(rows.filter(row => row.manual && (row.spanId || row.externalTo))
+      .map(row => [row.poleId, row.fiberType, row.installType, row.spanDirection].join("|")));
     rows.forEach(row => {
+      if (!row.manual && !row.spanId && !row.externalTo && row.direction && !overrides.has(row.id)
+          && manualRoutes.has([row.poleId, row.fiberType, row.installType, row.direction].join("|"))) return;
       const key = [
         canonicalPoleId(row.poleId),
         text(row.spanId),
@@ -1692,60 +1698,23 @@
           <ul>${mismatches.map(row => `<li>${escapeHtml(spanLabel(state, row.poleId, state.spans?.[row.spanId] || row))}</li>`).join("")}</ul>
         </section>` : "";
 
-      const autoMR = els.exportAutoMRBtn && global.AutoMRExport?.inspect?.(state);
+      const autoMR = global.AutoMRExport?.inspect?.(state);
       const canExport = autoMR?.canExport === true;
       const plan = autoMR?.readiness;
       const readinessNotice = canExport && plan?.incomplete.length
         ? `<details class="fiber-notice"><summary>AsisMR can process ${plan.ready} of ${plan.total} poles. Check ${plan.incomplete.length} before using the batch.</summary>
-            <p>The JSON keeps these notes. AsisMR skips incomplete records.</p>
+            <p>The job file keeps these notes. AsisMR skips incomplete records.</p>
             <ul>${plan.incomplete.map(item => `<li>${escapeHtml(item.id)} · Missing ${escapeHtml(item.missing.join(", "))}</li>`).join("")}</ul></details>` : "";
 
       container.innerHTML = `<div class="fiber-plan-content">
-        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Import a fiber plan and review each route. Each connected span gets its own route.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}${ugCount ? `<span>${ugCount} on UG, not exported</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
+        <div class="panel-header split fiber-plan-header"><div><p class="eyebrow">Manual fiber planning</p><h2>Fiber Assignment</h2><p class="muted">Import a fiber plan and review each route. Each connected span gets its own route.</p></div><div class="fiber-plan-header-actions"><div class="fiber-plan-summary"><span>${rows.length} cable assignments</span>${unassignedCount ? `<span class="warning">${unassignedCount} need a span</span>` : ""}${ugCount ? `<span>${ugCount} on UG, not included</span>` : ""}</div><div class="fiber-plan-export-action"></div></div></div>
+        <div class="export-status-list">${global.ExportStatus?.html(["autoProposed", "autoMR"], state, escapeHtml) || ""}</div>
         ${skippedNotice}${mismatchNotice}${readinessNotice}
         ${defaultsPanel}
         <section class="fiber-assignments-section" aria-labelledby="fiberAssignmentsTitle"><div class="fiber-section-heading"><h3 id="fiberAssignmentsTitle">Pole-by-pole assignments</h3><span>Only job poles appear here. Each real span has its own direction-specific fiber route.</span></div>${poleSelection}${table}</section>
       </div>`;
       const exportAction = container.querySelector?.(".fiber-plan-export-action");
       if (exportAction && els.importFiberPlanBtn) exportAction.append(els.importFiberPlanBtn);
-      if (exportAction && els.exportProposedJsonBtn) exportAction.append(els.exportProposedJsonBtn);
-      if (exportAction && els.exportAutoMRBtn) exportAction.append(els.exportAutoMRBtn);
-      if (els.exportAutoMRBtn) {
-        els.exportAutoMRBtn.disabled = !canExport;
-        els.exportAutoMRBtn.classList?.toggle("btn-disabled", !canExport);
-        els.exportAutoMRBtn.classList?.toggle("btn-success", canExport);
-        els.exportAutoMRBtn.title = autoMR?.reason || "Export Collection Make Ready and the INTEC fiber plan.";
-      }
-      if (els.exportProposedJsonBtn) {
-        const hasPoleData = Object.keys(state.poles || {}).length > 0;
-        const hasProposedFiber = global.CompactAutoProposed?.hasProposedFiber?.(state) === true;
-        const hasOverlashFiberPlan = global.CompactAutoProposed?.hasOverlashFiberPlan?.(state) === true;
-        const supported = global.CompactAutoProposed?.isExportProjectSupported?.(state) === true;
-        const allowsOverlashWithoutFiber = global.CompactAutoProposed?.allowsOverlashExportWithoutProposedFiber?.(state) === true;
-        const canExport = hasPoleData && (hasProposedFiber || allowsOverlashWithoutFiber) && supported;
-        els.exportProposedJsonBtn.disabled = !canExport;
-        els.exportProposedJsonBtn.classList?.toggle("btn-disabled", !canExport);
-        els.exportProposedJsonBtn.classList?.toggle("btn-success", canExport);
-        els.exportProposedJsonBtn.title = !hasPoleData
-          ? "Import pole data first."
-          : !supported
-            ? "AutoProposed export is currently available for INTEC and Olsson OPPD only."
-            : !hasProposedFiber
-              ? allowsOverlashWithoutFiber
-                ? "Export Olsson OPPD overlash data without a newly proposed fiber."
-                : hasOverlashFiberPlan
-                  ? "Select the owner of the existing messenger as Proposed Owner so Overlash can use its current HOA."
-                  : "Add at least one proposed fiber before exporting."
-              : "Export the proposed fiber data.";
-      }
-      if (els.importMidspansBtn) {
-        const hasAssignedFiber = rows.some(row => isFiberRowAssigned(row));
-        els.importMidspansBtn.disabled = !hasAssignedFiber;
-        els.importMidspansBtn.classList?.toggle("btn-disabled", !hasAssignedFiber);
-        els.importMidspansBtn.title = hasAssignedFiber
-          ? "Update matching O-CALC MS values from the plugin Midspans JSON."
-          : "Assign at least one fiber to a physical span in Fiber Assignment first.";
-      }
     }
 
     return { render, buildRows, importPlanFile };

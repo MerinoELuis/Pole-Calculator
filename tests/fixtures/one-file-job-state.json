@@ -1,0 +1,41 @@
+{
+  "jobName": "Synthetic One File",
+  "importedFileName": "Synthetic One File.xlsx",
+  "settings": {
+    "projectProfile": "INTEC",
+    "proposedOwner": "Wecom",
+    "attachmentMessengerSize": "0.25",
+    "fiberSizes": { "144CT Fiber": "0.51", "24CT Fiber": "0.42" },
+    "mrCase": "LOWER"
+  },
+  "poles": {
+    "P1": { "poleId": "P1", "sequence": "001", "lowPower": "28'", "metadata": { "fiberAssignment": { "messengerSize": "6.6M" } } },
+    "P2": { "poleId": "P2", "sequence": "002", "lowPower": "28'", "metadata": { "plaExisting": { "windSpeedMph": "105" }, "fiberAssignment": { "messengerSize": "6.6M" } } },
+    "P3": { "poleId": "P3", "sequence": "003", "lowPower": "28'" }
+  },
+  "spans": {
+    "S1": { "spanId": "S1", "fromPole": "P1", "toPole": "P2", "type": "Fore Span", "direction": "E", "bearingDegrees": 90, "lengthDisplay": "120'" },
+    "S2": { "spanId": "S2", "fromPole": "P2", "toPole": "P3", "type": "Fore Span", "direction": "E", "bearingDegrees": 92, "lengthDisplay": "150'" }
+  },
+  "spanSides": {
+    "a": { "spanId": "S1", "poleId": "P1", "proposedHOA": "22'" },
+    "b": { "spanId": "S2", "poleId": "P2", "proposedHOA": "21'6\"" }
+  },
+  "spanComms": {
+    "c": { "spanId": "S1", "poleId": "P1", "owner": "CenturyLink", "wireId": "W1", "existingHOA": "18'", "existingHOAChange": "19'", "midspan": "16'" }
+  },
+  "excelReviewSource": {
+    "collection": {
+      "headers": ["Id", "Sequence", "Year Installed"],
+      "rows": [
+        { "Id": "P1", "Sequence": "001", "Year Installed": "1998" },
+        { "Id": "P2", "Sequence": "002", "Year Installed": "2020" },
+        { "Id": "P3", "Sequence": "003", "Year Installed": "2005" }
+      ]
+    }
+  },
+  "fiberAssignments": [
+    { "id": "f1", "manual": true, "poleId": "P1", "spanId": "S1", "fiberType": "144CT Fiber", "installType": "NEW" },
+    { "id": "f2", "manual": true, "poleId": "P2", "spanId": "S2", "fiberType": "24CT Fiber", "installType": "NEW" }
+  ]
+}

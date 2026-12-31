@@ -5,7 +5,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-let downloaded = null;
 const window = {
   AppStore: {
     canonicalPoleIdentity(value) {
@@ -18,8 +17,7 @@ const window = {
       for (const name of names) if (Object.prototype.hasOwnProperty.call(row, name)) return row[name];
       return "";
     }
-  },
-  ProjectExport: { downloadJson: (filename, payload) => { downloaded = { filename, payload }; } }
+  }
 };
 const exportPath = path.join(__dirname, "..", "js", "export", "autoexisting-export.js");
 vm.runInNewContext(fs.readFileSync(exportPath, "utf8"), { window, Number, String, Object, Array, RegExp }, { filename: exportPath });
@@ -99,30 +97,21 @@ state.poles.P2.metadata.plaExisting.windSpeedMph = "120";
 state.settings.projectProfile = "OLSSON_OPPD";
 assert.equal(api.inspect(state).canExport, false, "AutoExisting is INTEC-only");
 state.settings.projectProfile = "INTEC";
-const exportResult = api.exportAutoExistingJson(state);
-assert.equal(exportResult.ok, true);
-assert.equal(downloaded.filename, "CTL_PRJ27564_AutoExisting.json");
-assert.equal(downloaded.payload.format, "AutoExisting");
-let routedAutoExisting = null;
-window.ProjectExport.downloadJobJson = (filename, payload) => {
-  routedAutoExisting = { filename, payload };
-  return true;
-};
-const directExportResult = api.exportAutoExistingJson(state);
-assert.equal(directExportResult.folderSavePending, true, "the app's selected-folder writer handles this export");
-assert.equal(routedAutoExisting.filename, "CTL_PRJ27564_AutoExisting.json");
-assert.equal(downloaded.payload.format, "AutoExisting", "direct routing must not trigger a duplicate download");
-delete window.ProjectExport.downloadJobJson;
+assert.equal(api.inspect(state).payload.format, "AutoExisting");
 
 delete state.poles.P3.metadata.plaExisting.yearInstalled;
 const rendererPath = path.join(__dirname, "..", "js", "ui", "pla-existing-renderer.js");
 vm.runInNewContext(fs.readFileSync(rendererPath, "utf8"), { window, String }, { filename: rendererPath });
 const results = { innerHTML: "" };
 const summary = { innerHTML: "" };
-const exportButton = { disabled: false, title: "", classList: { toggle() {} } };
+const exportStatus = { innerHTML: "" };
+["export/job-exports", "ui/export-status"].forEach(name => {
+  const file = path.join(__dirname, "..", "js", `${name}.js`);
+  vm.runInNewContext(fs.readFileSync(file, "utf8"), { window }, { filename: file });
+});
 const renderer = window.PlaExistingRenderer.create({
   S: { getState: () => state },
-  els: { plaExistingResults: results, plaExistingSummary: summary, exportAutoExistingBtn: exportButton },
+  els: { plaExistingResults: results, plaExistingSummary: summary, autoExistingStatus: exportStatus },
   escapeHtml: value => String(value ?? "").replace(/[&<>\"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[char]),
   wireEditableEvents() {}
 });
@@ -154,12 +143,12 @@ assert.match(styles, /\.pla-existing-wind-field\s*\{[^}]*display:\s*grid[^}]*jus
 assert.match(styles, /\.pla-existing-wind-field \.input\s*\{[^}]*width:\s*96px[^}]*text-align:\s*center/s, "wind input box is smaller and its number centered");
 assert.match(styles, /\.pla-existing-wind-field > span\s*\{[^}]*position:\s*absolute/s, "mph suffix does not shift the centered wind input box");
 assert.match(styles, /\.pla-existing-year-value\s*\{[^}]*position:\s*relative[^}]*text-align:\s*center/s, "the year remains centered independently of its warning icon");
-assert.equal(exportButton.disabled, true, "AutoExisting export stays disabled while any pole year is missing");
+assert.match(exportStatus.innerHTML, /Not ready/, "AutoExisting stays disabled while any pole year is missing");
 assert.doesNotMatch(results.innerHTML, /Year Installed<\/th><th>Status/, "year is no longer part of the Pole Type Check table");
 
 state.settings.projectProfile = "OLSSON_OPPD";
 renderer.render();
-assert.equal(exportButton.disabled, true, "AutoExisting export is disabled outside INTEC");
+assert.match(exportStatus.innerHTML, /Not ready[\s\S]*only for INTEC/, "AutoExisting is not ready outside INTEC");
 assert.match(results.innerHTML, /available only for INTEC/);
 
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");

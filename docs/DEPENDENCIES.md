@@ -9,8 +9,8 @@ Run `npm run project:map` from the repository root for the current browser order
 | Midspan and moves | domain/cable-matching.js → domain/midspan-engine.js → domain/clearance-rules.js | rules/mr-logic.js, ui/pole-renderer.js |
 | Auto Calculate | rules/auto-calculate/candidate-generation.js and candidate-analysis.js → rules/auto-calculate-solver.js | [ranking](AUTO_CALCULATE_SOLVER.md) |
 | Edit / scroll | ui/app.js or ui/controls.js → ui/pole-renderer.js → ui/pole-viewport.js | ui/runtime.js and ui/dom-contract.js after replacement |
-| Save / restore | core/persistence.js, core/state-compat.js | core/history.js is undo, not a job file |
-| Plugin | ui/fiber-tab-renderer.js or ui/pla-existing-renderer.js | export/compact-autoproposed.js, export/autoexisting-export.js, export/auto-mr-export.js; inbound import/midspan-json-import.js |
+| Save / restore | core/persistence.js, core/job-file.js, core/autosave.js, ui/job-sync.js, core/state-compat.js | core/history.js is undo, not a job file |
+| Plugin | ui/fiber-tab-renderer.js or ui/pla-existing-renderer.js | export/compact-autoproposed.js, export/autoexisting-export.js, export/auto-mr-export.js, joined by export/job-exports.js; inbound import/midspan-json-import.js |
 
 ## Size policy for first-party JS
 

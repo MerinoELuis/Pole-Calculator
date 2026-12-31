@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pole Calculator job file",
+  "description": "The only file of a job. Contract: docs/integrations/JobFile.md.",
+  "type": "object",
+  "required": [
+    "app",
+    "fileVersion",
+    "appVersion",
+    "saveId",
+    "exportedAt",
+    "sourceFile",
+    "state",
+    "exports",
+    "ocalc"
+  ],
+  "properties": {
+    "app": {
+      "const": "pole-calculator"
+    },
+    "fileVersion": {
+      "const": 2
+    },
+    "appVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "saveId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "New on every page save. AutoProposed does not change it."
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sourceFile": {
+      "type": "string"
+    },
+    "state": {
+      "type": "object",
+      "description": "Only the page reads this. Plugins read exports."
+    },
+    "exports": {
+      "type": "object",
+      "required": [
+        "autoExisting",
+        "autoProposed",
+        "autoMR"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "autoExisting": {
+          "$ref": "#/$defs/output"
+        },
+        "autoProposed": {
+          "$ref": "#/$defs/output"
+        },
+        "autoMR": {
+          "$ref": "#/$defs/output"
+        }
+      }
+    },
+    "ocalc": {
+      "type": "object",
+      "required": [
+        "poles"
+      ],
+      "description": "Written by AutoProposed. The page returns it unchanged.",
+      "properties": {
+        "poles": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/run"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "output": {
+      "type": "object",
+      "required": [
+        "ready",
+        "reason",
+        "data"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ready": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "data": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "ready": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "const": ""
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason": {
+            "minLength": 1
+          },
+          "data": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "runId",
+        "writtenAt",
+        "spans"
+      ],
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "writtenAt": {
+          "type": "string"
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "To"
+            ],
+            "properties": {
+              "To": {
+                "type": "string"
+              },
+              "Kind": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "Bearing": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "Overlash": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "Direction": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "MsFeet": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "Ms": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "Available": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "Reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

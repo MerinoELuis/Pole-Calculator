@@ -7,17 +7,28 @@ test.beforeEach(async ({ page }) => {
     Object.defineProperty(window, "indexedDB", { value: undefined });
     window.showOpenFilePicker = async () => {
       const { name, data } = window.nextFile;
+      let content = data;
+      window.editDisk = edit => {
+        const job = JSON.parse(content);
+        edit(job);
+        content = JSON.stringify(job);
+      };
+      window.diskJob = () => JSON.parse(content);
+      let next = "";
       return [{
         name,
-        getFile: async () => new File([data], name),
+        queryPermission: async () => "granted",
+        getFile: async () => new File([content], name),
         createWritable: async () => ({
           async write(value) {
+            next = value;
             const { state } = JSON.parse(value);
             window.writes.push({ name, job: state.jobName, poles: Object.keys(state.poles),
               hoa: Object.values(state.spanSides).find(side => side.poleId === "P1")?.proposedHOA });
             if (window.delay) await new Promise(resolve => { window.finishWrite = resolve; });
           },
-          async close() {}
+          async close() { content = next; },
+          async abort() {}
         })
       }];
     };
@@ -152,6 +163,28 @@ test("Auto Proposed rolls back model, history and dirty flag on errors", async (
   expect(await page.evaluate(() => writes[0])).toMatchObject({ job: "A", poles: ["P1", "P2"] });
 });
 
+test("a new O-Calc run on disk is applied on focus and survives autosave", async ({ page }) => {
+  const state = require("../fixtures/one-file-job-state.json");
+  await open(page, "Test_Pole_Calculator.json", JSON.stringify({ app: "pole-calculator", state }));
+  await expect(page.locator("#jobNameInput")).toHaveValue(state.jobName);
+  await page.click("#saveLocalBtn");
+  await expect.poll(() => page.evaluate(() => diskJob().fileVersion)).toBe(2);
+  await expect(page.locator("#saveLocalBtn")).toHaveText("Save");
+  await page.evaluate(() => {
+    editDisk(job => {
+      job.ocalc.poles.P1 = {
+        runId: "new-run", writtenAt: new Date().toISOString(),
+        spans: [{ To: "P2", Kind: "F", Available: true, MsFeet: 17.5 }]
+      };
+    });
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect.poll(() => page.evaluate(() => diskJob().state.ocalcApplied?.runs.P1)).toBe("new-run");
+  const saved = await page.evaluate(() => diskJob());
+  expect(saved.ocalc.poles.P1.runId).toBe("new-run");
+  expect(Object.values(saved.state.spanSides).find(side => side.poleId === "P1").ocalcMS).toBe("17.5");
+});
+
 test("an imported Make Ready row can start a manual fiber assignment", async ({ page }) => {
   const state = { ...fixture, jobName: "A", excelReviewSource: {
     collection: { headers: ["Id"], rows: [{ Id: "P1" }, { Id: "P2" }] }
@@ -160,7 +193,7 @@ test("an imported Make Ready row can start a manual fiber assignment", async ({ 
   await open(page, "A", JSON.stringify({ state }).replaceAll("P1", poleId));
   await expect(page.locator("#jobNameInput")).toHaveValue("A");
   await page.click('[data-view-tab="fiber"]');
-  const pole = page.locator(".fiber-pole-cell strong");
+  const pole = page.locator(".fiber-pole-cell strong").filter({ hasText: poleId });
   await expect(pole).toHaveText(poleId);
   expect(await pole.evaluate(label => label.getClientRects().length)).toBe(1);
   const actions = page.locator(".fiber-add-cell").first();
@@ -189,14 +222,17 @@ test("the plus adds one editable route on the same pole and undo removes it", as
   await expect(added.locator('[data-fiber-field="fiberType"]')).toBeFocused();
   await expect(added.locator('[data-fiber-field="spanId"]')).toHaveValue("");
   await expect(page.locator(".fiber-remove-btn")).toHaveCount(2);
-  await expect(page.locator(".fiber-add-btn")).toHaveCount(1);
-  await expect(page.locator(".fiber-add-cell")).toHaveAttribute("rowspan", "2");
+  const add = page.getByRole("button", { name: "Add fiber on P1", exact: true });
+  await expect(add).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Add fiber on P2", exact: true })).toHaveCount(1);
+  const firstRow = page.locator(".fiber-plan-table tbody tr").filter({ has: add });
+  await expect(firstRow.locator(".fiber-add-cell")).toHaveAttribute("rowspan", "2");
   await expect(page.locator(".fiber-plan-table")).not.toContainText("MR ATTACHMENT");
-  const pole = page.locator(".fiber-pole-cell");
+  const pole = firstRow.locator(".fiber-pole-cell");
   await expect(pole).toHaveCSS("white-space", "nowrap");
   await expect(pole).toHaveAttribute("rowspan", "2");
   expect(await pole.evaluate(cell => cell.scrollWidth <= cell.clientWidth)).toBe(true);
-  const plus = await page.locator(".fiber-add-btn").boundingBox();
+  const plus = await add.boundingBox();
   const crosses = await page.locator(".fiber-remove-btn").evaluateAll(nodes =>
     nodes.map(node => node.getBoundingClientRect().toJSON()));
   expect(plus.x - crosses[0].right).toBeGreaterThanOrEqual(24);

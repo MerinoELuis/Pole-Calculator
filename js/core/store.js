@@ -1375,6 +1375,11 @@
     next.poleIdAliases = next.poleIdAliases && typeof next.poleIdAliases === "object"
       ? { ...next.poleIdAliases }
       : {};
+    const appliedRuns = next.ocalcApplied;
+    if (appliedRuns !== undefined) {
+      const record = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+      next.ocalcApplied = { runs: { ...record(appliedRuns?.runs) }, sides: { ...record(appliedRuns?.sides) } };
+    }
     next.movements = Array.isArray(next.movements) ? next.movements : [];
     next.mr = Array.isArray(next.mr) ? next.mr : [];
     next.warnings = Array.isArray(next.warnings) ? next.warnings : [];

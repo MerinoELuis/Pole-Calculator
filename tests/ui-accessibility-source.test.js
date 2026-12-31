@@ -51,10 +51,8 @@ assert.match(stylesSource, /auto-proposed-icon-btn:disabled\s*\{\s*opacity:\s*1;
   "the robot should remain vivid while the Auto Proposed action is disabled");
 assert.match(stylesSource, /#topIndexPanel \.index-actions #followProposedBtn\s*\{\s*display:\s*none\s*!important;/,
   "Follow Proposed should be hidden visually while keeping its existing state logic");
-assert.match(indexSource, /id="importMidspansBtn"[^>]*disabled/,
-  "Update O-CALC MS should start disabled until a fiber is assigned to a physical span");
-assert.match(appSource, /importMidspansBtn\.addEventListener\("click", \(\) => \{\s*if \(els\.importMidspansBtn\.disabled\) return;/,
-  "the Midspan import handler should ignore activation while its fiber prerequisite is unmet");
+assert.match(indexSource, /class="save-status-text" role="status"/,
+  "the save status should be announced");
 
 const reviewMarkup = excelReviewRendererSource.match(/return `<div class="excel-review-pole-entry">([\s\S]*?)`;/)?.[1];
 assert.ok(reviewMarkup, "Excel review pole rows should keep the pole-opening action outside the disclosure summary");

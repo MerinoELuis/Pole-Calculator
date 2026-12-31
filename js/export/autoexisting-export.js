@@ -191,10 +191,10 @@
     const readyPoleCount = plans.filter(plan => plan.status === "READY").length;
     let reason = "";
     if (profile !== "INTEC") reason = "AutoExisting is available only for INTEC.";
-    else if (!plans.length) reason = "Import existing pole data before exporting AutoExisting.";
+    else if (!plans.length) reason = "Import existing pole data.";
     else if (missingYearPoleIds.length) reason = `Enter Year Installed for: ${missingYearPoleIds.join(", ")}.`;
     else if (missingWindPoleIds.length) reason = `Enter a wind speed above 0 mph for: ${missingWindPoleIds.join(", ")}.`;
-    else if (!readyPoleCount) reason = "No poles are ready for AutoExisting export.";
+    else if (!readyPoleCount) reason = "No poles are ready for AutoExisting.";
     const insulators = global.ExistingInsulators?.payloadByPole(state) || {};
 
     return {
@@ -222,22 +222,8 @@
     };
   }
 
-  function exportAutoExistingJson(state = global.AppStore?.getState?.()) {
-    const result = inspect(state || {});
-    if (!result.canExport) return { ...result, ok: false };
-    if (typeof global.ProjectExport?.downloadJson !== "function") {
-      return { ...result, canExport: false, ok: false, reason: "JSON download is not available." };
-    }
-    const filePart = global.AppPersistence?.safeJobFilePart?.(state?.jobName || state?.importedFileName || "pole_job") || "pole_job";
-    const filename = `${filePart}_AutoExisting.json`;
-    const direct = global.ProjectExport.downloadJobJson?.(filename, result.payload) === true;
-    if (!direct) global.ProjectExport.downloadJson(filename, result.payload);
-    return { ...result, ok: true, folderSavePending: direct };
-  }
-
   global.AutoExistingExport = Object.freeze({
     CASES,
-    exportAutoExistingJson,
     getYearInfo,
     inspect,
     loadingPrincipal,

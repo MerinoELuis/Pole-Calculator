@@ -668,6 +668,8 @@
   function mergeImportedUpdate(previous, imported) {
     const merged = JSON.parse(JSON.stringify(imported));
     merged.poleIdAliases = { ...(previous.poleIdAliases || {}) };
+    // Without this, the last O-Calc run would replace MS edited by hand.
+    if (previous.ocalcApplied) merged.ocalcApplied = JSON.parse(JSON.stringify(previous.ocalcApplied));
     applyImportedPoleIdAliases(merged, merged.poleIdAliases);
     // Update Data refreshes workbook facts, but the operator-owned job label
     // remains stable for subsequent Save and export operations.

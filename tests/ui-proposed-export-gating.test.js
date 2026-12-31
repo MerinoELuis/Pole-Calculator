@@ -11,14 +11,15 @@ const state = {
 };
 let hasProposedFiber = true;
 let hasOverlashFiberPlan = false;
-let fiberPlanRows = [];
+let payload = { poles: [{ id: "P1" }] };
+let errors = [];
+let omitted = [];
 const window = {
-  FiberTabRenderer: {
-    buildRows: () => fiberPlanRows,
-    isFiberRowAssigned: row => row?.assigned === true
-  },
   CompactAutoProposed: {
-    hasProposedFiber: () => hasProposedFiber,
+    buildCompactPayload: () => payload,
+    payloadHasProposedFiber: () => hasProposedFiber,
+    validationErrors: () => errors,
+    omittedFiberRoutes: () => omitted,
     hasOverlashFiberPlan: () => hasOverlashFiberPlan,
     allowsOverlashExportWithoutProposedFiber: currentState =>
       String(currentState.settings.projectProfile).toUpperCase() === "OLSSON_OPPD"
@@ -38,57 +39,57 @@ vm.runInNewContext(fs.readFileSync(anchorRendererPath, "utf8"), { window }, { fi
 const settingsRendererPath = path.join(__dirname, "..", "js", "ui", "settings-renderer.js");
 vm.runInNewContext(fs.readFileSync(settingsRendererPath, "utf8"), { window }, { filename: settingsRendererPath });
 vm.runInNewContext(fs.readFileSync(modulePath, "utf8"), { window }, { filename: modulePath });
+const jobExportsPath = path.join(__dirname, "..", "js", "export", "job-exports.js");
+vm.runInNewContext(fs.readFileSync(jobExportsPath, "utf8"), { window }, { filename: jobExportsPath });
 
 const button = () => ({ disabled: false, textContent: "", title: "", attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, classList: { toggle() {} } });
 const autoCalculateBtn = button();
-const exportProposedJsonBtn = button();
-const importMidspansBtn = button();
 const renderer = window.PoleWorkspaceRenderer.create({
   S: { getState: () => state },
-  els: { autoCalculateBtn, exportProposedJsonBtn, importMidspansBtn },
+  els: { autoCalculateBtn },
   autoCalculateRunning: false
 });
 
 renderer.updateAutoCalculateButtonState();
 assert.equal(autoCalculateBtn.title, "Auto Proposed", "icon-only Auto Proposed should retain a tooltip label");
 assert.equal(autoCalculateBtn.attributes["aria-label"], "Auto Proposed", "icon-only Auto Proposed should retain an accessible label");
-assert.equal(importMidspansBtn.disabled, true, "Update O-CALC MS should stay disabled until a ready fiber row exists");
-assert.match(importMidspansBtn.title, /assign at least one fiber to a physical span/i);
-fiberPlanRows = [{ assigned: false }];
-renderer.updateAutoCalculateButtonState();
-assert.equal(importMidspansBtn.disabled, true, "a fiber row without a physical span assignment should not unlock Update O-CALC MS");
-fiberPlanRows = [{ assigned: true }];
-renderer.updateAutoCalculateButtonState();
-assert.equal(importMidspansBtn.disabled, false, "a fiber assigned to a physical span should unlock Update O-CALC MS");
-assert.match(importMidspansBtn.title, /Update matching O-CALC MS values/i);
-assert.equal(exportProposedJsonBtn.disabled, true, "MetroNet must disable AutoProposed export until plugin support exists");
-assert.match(exportProposedJsonBtn.title, /INTEC and Olsson OPPD only/i);
 
-state.settings.projectProfile = "OLSSON_OPPD";
-renderer.updateAutoCalculateButtonState();
-assert.equal(exportProposedJsonBtn.disabled, false, "Olsson OPPD may export when pole data and proposed fiber are present");
-assert.equal(exportProposedJsonBtn.title, "Export the proposed fiber data.");
+const inspect = () => window.JobExports.inspect("autoProposed", state);
+assert.equal(inspect().ready, false, "MetroNet has no AutoProposed until plugin support exists");
+assert.match(inspect().reason, /INTEC and Olsson OPPD only/i);
 
-state.settings.projectProfile = "INTEC";
-renderer.updateAutoCalculateButtonState();
-assert.equal(exportProposedJsonBtn.disabled, false, "INTEC may export when pole data and proposed fiber are present");
-assert.equal(exportProposedJsonBtn.title, "Export the proposed fiber data.");
+for (const project of ["OLSSON_OPPD", "INTEC"]) {
+  state.settings.projectProfile = project;
+  assert.equal(inspect().ready, true, `${project} is ready with pole data and proposed fiber`);
+  assert.equal(inspect().data, payload);
+  assert.equal(inspect().reason, "");
+}
+
+const { poles } = state;
+state.poles = {};
+assert.equal(inspect().reason, "Import pole data first.");
+state.poles = poles;
 
 hasProposedFiber = false;
+assert.equal(inspect().ready, false, "INTEC must still require a proposed fiber");
+assert.equal(inspect().reason, "Add at least one proposed fiber.");
 hasOverlashFiberPlan = true;
-state.settings.projectProfile = "INTEC";
-renderer.updateAutoCalculateButtonState();
-assert.equal(exportProposedJsonBtn.disabled, true, "INTEC must still require a proposed fiber");
-assert.match(exportProposedJsonBtn.title, /owner of the existing messenger/i, "Overlash owner mismatch should explain how to enable export");
+assert.match(inspect().reason, /owner of the existing messenger/i, "an Overlash owner mismatch explains what is missing");
 hasOverlashFiberPlan = false;
 
 state.settings.projectProfile = "OLSSON_OPPD";
 state.settings.position = "TOP_COMM";
-renderer.updateAutoCalculateButtonState();
-assert.equal(exportProposedJsonBtn.disabled, true, "regular Olsson OPPD export must still require a proposed fiber");
+assert.equal(inspect().ready, false, "regular Olsson OPPD must still require a proposed fiber");
 state.settings.position = "OVERLASH";
-renderer.updateAutoCalculateButtonState();
-assert.equal(exportProposedJsonBtn.disabled, false, "Olsson OPPD overlash can export without a new fiber proposal");
-assert.equal(exportProposedJsonBtn.title, "Export Olsson OPPD overlash data without a newly proposed fiber.");
+assert.equal(inspect().ready, true, "Olsson OPPD overlash is ready without a new fiber proposal");
+
+hasProposedFiber = true;
+errors = ["P1 needs a height", "P1 needs a height", "Messenger size is missing"];
+assert.equal(inspect().reason, "P1 needs a height. Messenger size is missing.", "each problem is listed once");
+assert.equal(inspect().data, null);
+errors = [];
+omitted = ["P1 → P2"];
+assert.equal(inspect().ready, true, "an omitted route does not block the others");
+assert.match(inspect().notice, /Without 1 fiber route: P1 → P2/);
 
 console.log("Proposed export project gating tests passed");

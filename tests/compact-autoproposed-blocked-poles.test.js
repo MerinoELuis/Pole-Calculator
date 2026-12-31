@@ -31,7 +31,6 @@ function canonicalPoleIdentity(value) {
   return parts.join(" ").toUpperCase();
 }
 
-let downloaded = null;
 const state = {
   settings: {
     projectProfile: "INTEC",
@@ -94,9 +93,6 @@ const window = {
   },
   HeightUtils: { parseHeight, formatHeight },
   Calculations: { recalculateAll() {} },
-  ProjectExport: {
-    downloadJson(filename, payload) { downloaded = { filename, payload }; }
-  },
   MRLogic: {
     generateMRForPole(poleId) {
       state.mr = state.mr.filter(item => item.poleId !== poleId);
@@ -156,8 +152,9 @@ assert.equal(state.mr.find(item => item.poleId === "P2").text, state.poles.P2.pc
 window.MRLogic.generateMRForPole("P3");
 assert.equal(state.mr.find(item => item.poleId === "P3").text, state.poles.P3.ugMRText);
 
-assert.equal(window.ProjectExport.exportProposedJson(), true);
-assert.equal("moves" in downloaded.payload.poles.find(pole => pole.id === "P2"), false);
-assert.ok(downloaded.payload.poles.find(pole => pole.id === "P3").spans.every(span => span.ug === true));
+const finalPayload = api.buildCompactPayload(state);
+assert.deepEqual(Array.from(api.validationErrors(finalPayload, state)), []);
+assert.equal("moves" in finalPayload.poles.find(pole => pole.id === "P2"), false);
+assert.ok(finalPayload.poles.find(pole => pole.id === "P3").spans.every(span => span.ug === true));
 
 console.log("compact-autoproposed blocked-pole tests passed");

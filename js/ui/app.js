@@ -9,6 +9,7 @@
   let poleActionHandlers = null;
   let history = null;
   let persistence = null;
+  let jobSync = null;
   let mobileKeyboard = null;
   let themeControl = null;
   let fiberTabRenderer = null;
@@ -136,7 +137,6 @@
   ({ mergeImportedUpdate, logExcelUpdateChanges } = global.UpdateDataReconciler.create({ S, ownerCanonicalOf, safeJobFilePart }));
 
   function savePayload() { return persistence?.savePayload(); }
-  function serializedSavePayload() { return persistence?.serializedSavePayload() || ""; }
   function textEditor(element) {
     return element?.isContentEditable || element?.matches?.('textarea, input:not([type]), input[type="text"], input[type="number"], input[type="search"], input[type="tel"]');
   }
@@ -161,11 +161,10 @@
         return false;
       }
       return persistence.saveLocalFile();
-    });
+    }).finally(() => jobSync.refreshStatus());
   }
   function loadLocalFile() { return withFileOperation(() => persistence.loadLocalFile()); }
-  function markDirty() { persistence?.markDirty(); }
-  function markClean(serialized = "") { persistence?.markClean(serialized); }
+  function markDirty(options) { persistence?.markDirty(options); }
   function updateSaveButtonState() { persistence?.updateSaveButtonState(); }
 
   function wireEditableEvents(root) {
@@ -333,6 +332,8 @@
       });
     }
     renderAffectedPoles([poleId]);
+    // The dialogs may have stayed open for longer than an automatic save.
+    markDirty();
   }
 
   async function copyCommGroup(poleId, groupKey) {
@@ -933,11 +934,10 @@
     });
   }
 
-  function installJob(candidate, { fromJson = false, updateFile = "", previous } = {}) {
+  function installJob(candidate, { fromJson = false, updateFile = "", previous, restored = false } = {}) {
     const undo = history.captureTransaction();
     const dirty = persistence.captureDirtyState();
     const review = global.ExcelReview.getReviewState();
-    let loadedText;
     try {
       if (!fromJson) history.recordUndoSnapshot();
       S.installJob(candidate, () => {
@@ -946,7 +946,6 @@
         if (S.getState().excelReviewSource?.collection?.rows?.length) global.ExcelReview.runReview();
         else global.ExcelReview.clearResults();
         render({ recalculate: false });
-        if (fromJson) loadedText = persistence.serializedSavePayload({ recalculate: false });
       });
     } catch (error) {
       history.restoreTransaction(undo);
@@ -958,9 +957,13 @@
     clearTimeout(reviewTimer);
     if (fromJson) {
       history.startJob();
-      return loadedText;
+      jobSync.jobChanged();
+      return;
     }
-    if (!updateFile) persistence.resetSaveFileHandle();
+    if (!updateFile && !restored) {
+      persistence.resetSaveFileHandle();
+      jobSync.jobChanged();
+    }
     markDirty();
   }
 
@@ -1006,45 +1009,21 @@
     }
   }
 
-  async function handleMidspansImport(file) {
-    if (!file) return;
-    try {
-      const payload = JSON.parse(await file.text());
-      const plan = global.MidspanJsonImport?.buildPlan?.(payload, S.getState());
-      if (!plan?.ok) throw new Error(plan?.reason || "Midspans JSON import is unavailable.");
-      if (!plan.assignments.length) {
-        if (!plan.hasSourceSpanRecords) {
-          toast("No O-CALC MS updated. The Midspans JSON contains no pole/span records.", "warning");
-          return;
-        }
-        const skipped = plan.unmatched.length + plan.unavailable.length + plan.invalid.length + plan.ambiguous.length;
-        toast(skipped
-          ? `No O-CALC MS updated. ${skipped} Midspans JSON record(s) did not produce a calculator match.`
-          : "No available Midspans JSON values matched calculator spans.", "warning");
-        return;
-      }
+  // An earlier version replaces the open job as one Undo step, in the same file.
+  function installVersion(state, fileName) {
+    const { ocalcApplied, poles } = S.getState();
+    const open = Object.keys(poles || {}).length > 0;
+    const candidate = global.ExcelImport.readJobPayload({ state }, fileName);
+    // The runs already applied stay applied, or O-Calc would replace this MS.
+    if (open && ocalcApplied) candidate.ocalcApplied = ocalcApplied;
+    installJob(candidate, { restored: open });
+  }
 
-      recordUndoSnapshot();
-      plan.assignments.forEach(assignment => {
-        global.Calculations.updateSpanSideField(assignment.spanId, assignment.poleId, "ocalcMS", assignment.value, true);
-      });
-      render();
-      markDirty();
-
-      const skipped = plan.unmatched.length + plan.unavailable.length + plan.invalid.length + plan.ambiguous.length;
-      const details = [];
-      if (plan.unmatched.length) details.push(`${plan.unmatched.length} span(s) not in calculator`);
-      if (plan.unavailable.length) details.push(`${plan.unavailable.length} unavailable`);
-      if (plan.invalid.length) details.push(`${plan.invalid.length} without a valid midspan`);
-      if (plan.ambiguous.length) details.push(`${plan.ambiguous.length} ambiguous match(es)`);
-      toast(
-        `Updated O-CALC MS on ${plan.assignments.length} span(s)${details.length ? `; skipped ${details.join(", ")}` : ""}.`,
-        skipped ? "warning" : "success"
-      );
-    } catch (error) {
-      console.error(error);
-      toast(`Error importing Midspans JSON: ${error.message}`, "error");
-    }
+  // O-Calc can change poles of any view.
+  function renderPoles(poleIds) {
+    const view = S.getState().ui.activeView || "calculator";
+    if (view === "calculator" && !calculatorDirty) return renderAffectedPoles(poleIds);
+    render();
   }
 
   function bindEvents() {
@@ -1052,15 +1031,6 @@
     qs("updateExcelBtn").addEventListener("click", () => els.updateExcelFileInput.click());
     els.excelFileInput.addEventListener("change", event => handleWorkbook(event.target.files[0], false));
     els.updateExcelFileInput.addEventListener("change", event => handleWorkbook(event.target.files[0], true));
-    els.importMidspansBtn.addEventListener("click", () => {
-      if (els.importMidspansBtn.disabled) return;
-      els.midspansFileInput.click();
-    });
-    els.midspansFileInput.addEventListener("change", event => {
-      const file = event.target.files[0];
-      event.target.value = "";
-      withFileOperation(() => handleMidspansImport(file));
-    });
     els.importFiberPlanBtn?.addEventListener("click", () => {
       els.fiberPlanFileInput?.click();
     });
@@ -1068,31 +1038,6 @@
       const file = event.target.files[0];
       withFileOperation(() => fiberTabRenderer?.importPlanFile?.(file));
       event.target.value = "";
-    });
-    els.exportProposedJsonBtn.addEventListener("click", () => {
-      if (els.exportProposedJsonBtn.disabled) return;
-      refreshPendingReview();
-      global.ProjectExport.exportProposedJson();
-    });
-    els.exportAutoExistingBtn?.addEventListener("click", () => {
-      if (els.exportAutoExistingBtn.disabled) return;
-      refreshPendingReview();
-      const result = global.AutoExistingExport?.exportAutoExistingJson?.(S.getState());
-      if (!result?.ok) {
-        toast(result?.reason || "AutoExisting could not be exported.", "warning");
-        return;
-      }
-      if (!result.folderSavePending) toast("AutoExisting JSON exported.", "success");
-    });
-    els.exportAutoMRBtn?.addEventListener("click", () => {
-      if (els.exportAutoMRBtn.disabled) return;
-      refreshPendingReview();
-      const result = global.AutoMRExport?.exportAutoMRJson?.(S.getState());
-      if (!result?.ok) {
-        toast(result?.reason || "AutoMR could not be exported.", "warning");
-        return;
-      }
-      if (!result.folderSavePending) toast("AutoMR JSON exported.", "success");
     });
     els.followProposedBtn.addEventListener("click", () => {
       if (els.followProposedBtn.disabled) return;
@@ -1242,7 +1187,8 @@
     });
     document.addEventListener("input", event => {
       if (textEditor(event.target) && event.target.matches("[data-scope], #jobNameInput, [data-fiber-field]")) {
-        markDirty();
+        // An input reaches the job when it loses the focus; a note does at once.
+        markDirty({ draft: event.target.tagName === "INPUT" });
         if (event.target.matches(".pole-mr-editor, .ug-span-mr-editor")) invalidateReview();
       }
     });
@@ -1295,13 +1241,9 @@
     Object.assign(els, {
       excelFileInput: qs("excelFileInput"),
       updateExcelFileInput: qs("updateExcelFileInput"),
-      importMidspansBtn: qs("importMidspansBtn"),
-      midspansFileInput: qs("midspansFileInput"),
-      exportProposedJsonBtn: qs("exportProposedJsonBtn"),
       followProposedBtn: qs("followProposedBtn"),
       exportDebugJsonBtn: qs("exportDebugJsonBtn"),
-      exportAutoExistingBtn: qs("exportAutoExistingBtn"),
-      exportAutoMRBtn: qs("exportAutoMRBtn"),
+      autoExistingStatus: qs("autoExistingStatus"),
       plaExistingSummary: qs("plaExistingSummary"),
       plaExistingResults: qs("plaExistingResults"),
       autoCalculateBtn: qs("autoCalculateBtn"),
@@ -1313,6 +1255,10 @@
       cancelAutoCalculateBtn: qs("cancelAutoCalculateBtn"),
       saveLocalBtn: qs("saveLocalBtn"),
       loadLocalBtn: qs("loadLocalBtn"),
+      versionsBtn: qs("versionsBtn"),
+      saveStatusState: qs("saveStatusState"),
+      saveStatusDetail: qs("saveStatusDetail"),
+      saveStatusActionBtn: qs("saveStatusActionBtn"),
       themeToggleBtn: qs("themeToggleBtn"),
       projectMeta: qs("projectMeta"),
       jobNameInput: qs("jobNameInput"),
@@ -1355,24 +1301,35 @@
         handleEditableChange({ currentTarget: input });
       }
     });
+    jobSync = global.JobSync.create({
+      S,
+      els,
+      toast,
+      escapeHtml,
+      openAppDialog,
+      recordUndoSnapshot,
+      renderPoles,
+      markDirty,
+      isBusy: () => fileOperation || autoCalculateRunning,
+      runFileOperation: withFileOperation,
+      installVersion
+    });
     persistence = global.AppPersistence.create({
       S,
       Calculations: global.Calculations,
       ProjectExport: global.ProjectExport,
       ExcelImport: global.ExcelImport,
-      ExcelReview: global.ExcelReview,
       els,
-      render,
       installLoadedJob: candidate => installJob(candidate, { fromJson: true }),
       toast,
       confirmFallback: (title, description, confirmLabel) => openAppDialog({
         title,
         description,
         confirmLabel
-      }).then(Boolean)
+      }).then(Boolean),
+      ...jobSync.hooks
     });
-    global.ProjectExport.setJobExportWriter?.((filename, data) =>
-      persistence.exportJsonToJobFolder(filename, data));
+    jobSync.connect(persistence);
     history = global.AppHistory.create({
       S,
       Calculations: global.Calculations,
@@ -1469,7 +1426,8 @@
       setPoleIndexOpen(true);
     }
     updatePoleIndexToggleVisibility();
-    markClean(serializedSavePayload());
+    persistence.markClean();
+    jobSync.start();
   }
 
   document.addEventListener("DOMContentLoaded", init);

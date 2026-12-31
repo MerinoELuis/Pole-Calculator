@@ -31,7 +31,7 @@ The command performs JavaScript syntax checks, JSON parsing, fixture checks and 
 
 - [Project profiles and engineering scope](docs/PROJECT_CONTEXT.md)
 - [Known issues and regression history](docs/KNOWN_ISSUES.md)
-- [AutoExisting](docs/integrations/AutoExisting.md), [AutoProposed](docs/integrations/AutoProposed.md), [Midspans](docs/integrations/Midspans.md)
+- [Job file](docs/integrations/JobFile.md), [AutoExisting](docs/integrations/AutoExisting.md), [AutoProposed](docs/integrations/AutoProposed.md), [Midspans](docs/integrations/Midspans.md)
 
 - Architecture and data flow: `docs/ARCHITECTURE.md`
 - Current file ownership: `docs/FILE_MAP.md`

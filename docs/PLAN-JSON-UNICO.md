@@ -1,6 +1,6 @@
 # Plan: un solo JSON por job
 
-Estado: diseño aprobado el 30/12/2026. Todavía no se programa nada de este plan.
+Estado: diseño aprobado el 30/12/2026. La parte de la página (etapas 1, 2 y 5) está programada en la versión 1.8.337; los plugins y AutoMR siguen su propio repositorio.
 
 ## Objetivo
 

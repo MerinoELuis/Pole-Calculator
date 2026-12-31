@@ -74,7 +74,17 @@ assert.ok(html.indexOf('data-view-tab="plaExisting"') < html.indexOf('data-view-
 assert.ok(html.indexOf('data-view-panel="poleClass"') < html.indexOf('data-view-panel="fiber"'));
 assert.ok(html.indexOf('data-view-panel="fiber"') < html.indexOf('data-view-panel="plaExisting"'));
 assert.ok(html.indexOf('data-view-panel="plaExisting"') < html.indexOf('data-view-panel="excelReview"'));
-assert.match(html, /id="exportAutoMRBtn"[^>]*>Export MR<\/button>/);
+["exportProposedJsonBtn", "exportAutoMRBtn", "exportAutoExistingBtn", "importMidspansBtn", "midspansFileInput"].forEach(id =>
+  assert.equal(html.includes(`id="${id}"`), false, `${id} was replaced by the job file`));
+["saveLocalBtn", "loadLocalBtn", "versionsBtn", "saveStatusState", "saveStatusDetail", "saveStatusActionBtn", "autoExistingStatus",
+  "importFiberPlanBtn", "exportDebugJsonBtn"].forEach(id => assert.ok(html.includes(`id="${id}"`), `${id} is present`));
+assert.ok(position("js/core/job-file.js") < position("js/import/excel-import.js"));
+["compact-autoproposed", "autoexisting-export", "auto-mr-export"].forEach(name =>
+  assert.ok(position(`js/export/${name}.js`) < position("js/export/job-exports.js")));
+["job-file-name", "job-file", "job-handles", "job-versions"].forEach(name =>
+  assert.ok(position(`js/core/${name}.js`) < position("js/core/persistence.js")));
+["js/core/persistence.js", "js/core/autosave.js", "js/ui/job-sync.js", "js/ui/export-status.js"].forEach(file =>
+  assert.ok(position(file) < position("js/ui/app.js")));
 assert.match(packageJson.version, /^\d+\.\d+\.\d+$/, "package version must use numeric semantic versioning");
 assert.match(deploymentVersion, new RegExp(`version:\\s*"${packageJson.version.replace(/\./g, "\\.")}"`));
 assert.match(poleRenderer, /const compassDirections = \["", "N", "NE", "E", "SE", "S", "SW", "W", "NW"\]/);

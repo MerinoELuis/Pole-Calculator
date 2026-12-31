@@ -223,17 +223,4 @@ assert.equal(schema.$defs.pole.properties.hoa.type, "integer");
 assert.equal(schema.$defs.pole.properties.midspan.type, "integer");
 assert.equal(schema.$defs.assignment.additionalProperties, false);
 
-let saved;
-window.ProjectExport = {
-  downloadJobJson(filename, payload) { saved = { filename, payload }; return true; },
-  downloadJson() { assert.fail("job-folder export should not use the browser download fallback when successful"); }
-};
-window.AppPersistence = { safeJobFilePart: value => value.replace(/\s+/g, "_") };
-const exported = window.AutoMRExport.exportAutoMRJson(state);
-assert.equal(exported.ok, true);
-assert.equal(exported.filename, "Wecom-Test_Fiber_Job_AutoMR.json");
-assert.equal(exported.folderSavePending, true);
-assert.equal(saved.payload.format, "AutoMR");
-assert.equal(saved.payload.makeReady.length, 7);
-
 console.log("AutoMR export tests passed");

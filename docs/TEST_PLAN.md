@@ -234,12 +234,18 @@ Exact input and expected-output data belong in `tests/fixtures/` and `tests/expe
 7. 2018+ uses one job-wide Loading Principal selector, default Medium, with Light applying to every 2018+ Collection pole.
 8. Medium adds 250C and Grade C 250D at 30 mph / 0.25-inch ice; Light adds only 250C.
 9. Check 95 and 100 mph select 250C <=100, 100.5 selects >100, and each retains the input. Reject blank or nonpositive speeds.
-10. AutoExisting carries year and loading cases on each pole and downloads separately from AutoProposed.
+10. AutoExisting carries year and loading cases on each pole and travels in its own block, separate from AutoProposed.
 11. Update Data preserves the job-wide principal loading and manually entered per-pole year/wind speed.
 
-## Plugin Midspans JSON Import Cases
+## Job file cases
 
-1. Update O-CALC MS stays disabled until at least one fiber is assigned to a physical span in Fiber Assignment; then it matches plugin Midspans JSON to existing calculator spans by endpoint pair, skips unavailable/unmatched/ambiguous values, and leaves imported values editable.
+Automated: `job-exports`, `job-file`, `job-autosave`, `job-versions` and `ocalc-runs` in tests/. By hand, in Chrome or Edge:
+
+1. Save chooses the file; an edit then reaches it in about two seconds and the header returns to Saved.
+2. Reload: Continue opens the job after one click.
+3. Open the same file in two tabs and edit both: the second one asks which version to keep.
+4. Run AutoProposed with the page open and return to it: the MS appear without any button, and one entered by hand stays until the next run.
+5. Import another Excel: the former file does not change.
 
 ## INTEC Fiber Assignment / AutoMR
 

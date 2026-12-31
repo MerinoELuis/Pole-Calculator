@@ -144,15 +144,11 @@
 
     function render() {
       const state = S.getState();
-      const result = global.AutoExistingExport?.inspect(state) || { canExport: false, reason: "AutoExisting export is unavailable.", plans: [] };
+      const result = global.AutoExistingExport?.inspect(state) || { canExport: false, reason: "AutoExisting is unavailable.", plans: [] };
       const supported = String(state.settings?.projectProfile || "").toUpperCase() === "INTEC";
       const insulators = global.ExistingInsulators?.inspect(state) || { sets: [], pendingCount: 0 };
-      const exportButton = els.exportAutoExistingBtn;
-      if (exportButton) {
-        exportButton.disabled = !supported || !result.canExport;
-        exportButton.title = !supported ? "PLA Existing is available only for INTEC." : (result.reason || "Export existing pole load cases for the O-Calc plugin.");
-        exportButton.classList.toggle("btn-disabled", exportButton.disabled);
-        exportButton.classList.toggle("btn-success", !exportButton.disabled);
+      if (els.autoExistingStatus) {
+        els.autoExistingStatus.innerHTML = global.ExportStatus?.html(["autoExisting"], state, escapeHtml) || "";
       }
       if (els.plaExistingSummary) {
         const ready = result.plans.filter(plan => plan.status === "READY").length;

@@ -231,9 +231,9 @@
 
     let reason = "";
     if (String(state?.settings?.projectProfile || "").toUpperCase() !== "INTEC") {
-      reason = "Export MR is available only for INTEC.";
+      reason = "AutoMR is available only for INTEC.";
     } else if (!poles.length) {
-      reason = "Assign at least one fiber before exporting MR.";
+      reason = "Assign at least one fiber.";
     } else {
       const invalidRows = rows.filter(row => {
         const assignment = assignmentForRow(state || {}, row);
@@ -300,18 +300,5 @@
     return { canExport: !reason, reason, payload, poles, readiness };
   }
 
-  function exportAutoMRJson(state = global.AppStore?.getState?.()) {
-    const result = inspect(state || {});
-    if (!result.canExport) return { ...result, ok: false };
-    if (typeof global.ProjectExport?.downloadJson !== "function") {
-      return { ...result, canExport: false, ok: false, reason: "JSON download is not available." };
-    }
-    const filePart = global.AppPersistence?.safeJobFilePart?.(state?.jobName || state?.importedFileName || "pole_job") || "pole_job";
-    const filename = `${filePart}_AutoMR.json`;
-    const direct = global.ProjectExport.downloadJobJson?.(filename, result.payload) === true;
-    if (!direct) global.ProjectExport.downloadJson(filename, result.payload);
-    return { ...result, ok: true, filename, folderSavePending: direct };
-  }
-
-  global.AutoMRExport = Object.freeze({ assignmentForRow, attachmentSizeForPole, exportAutoMRJson, inspect, poleInstallType, proposedForPole });
+  global.AutoMRExport = Object.freeze({ assignmentForRow, attachmentSizeForPole, inspect, poleInstallType, proposedForPole });
 })(window);

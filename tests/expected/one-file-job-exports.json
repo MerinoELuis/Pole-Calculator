@@ -1,0 +1,191 @@
+{
+  "autoExisting": {
+    "format": "AutoExisting",
+    "version": 1,
+    "project": "INTEC",
+    "job": "Synthetic One File",
+    "loadingPrincipal": "MEDIUM",
+    "singleBoltInline": true,
+    "poles": [
+      {
+        "id": "P1",
+        "yearInstalled": 1998,
+        "loadingProfile": "PRE_2018",
+        "status": "READY",
+        "loadings": [
+          {
+            "caseId": "NESC_23_EXT_WIND_250C_GRADE_C_LE_100_MPH",
+            "name": "NESC 23 Ext Wind (250C) Grade C (<= 100 mph)",
+            "rule": "250C",
+            "grade": "C",
+            "role": "BASE",
+            "radialIceInches": 0,
+            "windSpeedMph": 90
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "yearInstalled": 2020,
+        "loadingProfile": "MEDIUM",
+        "status": "READY",
+        "loadings": [
+          {
+            "caseId": "NESC_MEDIUM_250B_GRADE_C",
+            "name": "NESC Medium (250B) Grade C",
+            "rule": "250B",
+            "grade": "C",
+            "role": "BASE",
+            "windPressurePsf": 4,
+            "radialIceInches": 0.25
+          },
+          {
+            "caseId": "NESC_23_EXT_WIND_250C_GRADE_C_GT_100_MPH",
+            "name": "NESC 23 Ext Wind (250C) Grade C (> 100 mph)",
+            "rule": "250C",
+            "grade": "C",
+            "role": "ADDITIONAL",
+            "radialIceInches": 0,
+            "windSpeedMph": 105
+          },
+          {
+            "caseId": "NESC_23_EXT_WIND_ICE_250D_GRADE_C",
+            "name": "NESC 23 Ext Wind & Ice (250D) Grade C",
+            "rule": "250D",
+            "grade": "C",
+            "role": "ADDITIONAL",
+            "windSpeedMph": 30,
+            "radialIceInches": 0.25
+          }
+        ]
+      },
+      {
+        "id": "P3",
+        "yearInstalled": 2005,
+        "loadingProfile": "PRE_2018",
+        "status": "READY",
+        "loadings": [
+          {
+            "caseId": "NESC_23_EXT_WIND_250C_GRADE_C_LE_100_MPH",
+            "name": "NESC 23 Ext Wind (250C) Grade C (<= 100 mph)",
+            "rule": "250C",
+            "grade": "C",
+            "role": "BASE",
+            "radialIceInches": 0,
+            "windSpeedMph": 90
+          }
+        ]
+      }
+    ]
+  },
+  "autoProposed": {
+    "project": "INTEC",
+    "sizes": {
+      "messenger": 0.25,
+      "fiber": {
+        "24": 0.42,
+        "144": 0.51
+      }
+    },
+    "owner": "Wecom",
+    "poles": [
+      {
+        "id": "P1",
+        "spans": [
+          {
+            "to": "P2",
+            "kind": "F",
+            "bearing": 90,
+            "length": 1440,
+            "hoa": 264,
+            "fiber": 144,
+            "endDrop": -6,
+            "nextHoa": 258
+          }
+        ],
+        "moves": [
+          {
+            "owner": "CTL",
+            "from": 216,
+            "to": 228
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "spans": [
+          {
+            "to": "P3",
+            "kind": "F",
+            "bearing": 92,
+            "length": 1800,
+            "hoa": 258,
+            "fiber": 24
+          }
+        ]
+      }
+    ]
+  },
+  "autoMR": {
+    "format": "AutoMR",
+    "version": 3,
+    "project": "INTEC",
+    "job": "Synthetic One File",
+    "owner": "Wecom",
+    "sizes": {
+      "messenger": {
+        "6.6M": 0.25
+      },
+      "fiber": {
+        "144CT Fiber": 0.51,
+        "24CT Fiber": 0.42
+      }
+    },
+    "makeReady": [
+      {
+        "id": "P1",
+        "text": "At HOA 18' raise CTL to HOA 19'.\nAttach Wecom at HOA 22'."
+      },
+      {
+        "id": "P2",
+        "text": "Attach Wecom at HOA 21'6\"."
+      },
+      {
+        "id": "P3",
+        "text": ""
+      }
+    ],
+    "poles": [
+      {
+        "id": "P1",
+        "messengerSize": "6.6M",
+        "attachmentSize": "6.6M 144CT Fiber (E)",
+        "installType": "NEW",
+        "hoa": 264,
+        "assignments": [
+          {
+            "to": "P2",
+            "direction": "E",
+            "kind": "F",
+            "fiber": 144
+          }
+        ]
+      },
+      {
+        "id": "P2",
+        "messengerSize": "6.6M",
+        "attachmentSize": "6.6M 24CT Fiber (E)",
+        "installType": "NEW",
+        "hoa": 258,
+        "assignments": [
+          {
+            "to": "P3",
+            "direction": "E",
+            "kind": "F",
+            "fiber": 24
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -2,7 +2,9 @@
 
 [Schema](../../schemas/automr.schema.json) · [producer](../../js/export/auto-mr-export.js) · [checks](../../tests/auto-mr-export.test.js)
 
-`AutoMR` version 3 is the separate INTEC export for the generated Make Ready text of every Collection pole plus per-pole messenger/fiber routes and New/Overlash installation. It is not AutoProposed. It adds no span lengths. Each pole in `poles` may carry its Proposed height and Midspan (see below). The AutoProposed payload and its eligibility rules are unchanged.
+It travels in `exports.autoMR` of the [job file](JobFile.md), not in its own file.
+
+`AutoMR` version 3 is the separate INTEC output for the generated Make Ready text of every Collection pole plus per-pole messenger/fiber routes and New/Overlash installation. It is not AutoProposed. It adds no span lengths. Each pole in `poles` may carry its Proposed height and Midspan (see below). The AutoProposed payload and its eligibility rules are unchanged.
 
 The root `makeReady` array contains `{ id, text }` for every real Excel `Collection` pole in natural pole order, including poles with no fiber and poles resolved UG or PCO. `text` is exactly the currently generated Make Ready block shown in the calculator (`state.mr`); it is an empty string if no MR was generated. Generated Unknown endpoints and poles outside Collection are omitted. The exporter does not regenerate or reinterpret MR text.
 

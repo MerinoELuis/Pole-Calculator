@@ -8,5 +8,5 @@
 - MR wording comes from the USS MR App, uppercase with a final period. The Proposed attachment adds no note. Review Notes are a separate field and never enter the Make Ready text. `GROUND STREETLIGHT.` is provisional: the MR App has no equivalent.
 - Not offered: Re-sag, UG, raising a Power Riser, Pole Inset, Transfer. The APS anchor note never applies.
 - Ids are `Sequence Id` (`16 NT`) without a Sequence column or fixed width, so numeric padding is skipped. When an Id repeats on several Collections, each gets the last four characters of its Collection ID (`NT [ab12]`). Different spellings with only a status suffix (`16 NT`, `16 NT RECOLLECT`) remain one pole.
-- Open: wire-sheet owners and insulators have not been checked against a finished workbook. Auto Proposed, Export PLA Proposed and Export MR are not enabled.
+- Open: wire-sheet owners and insulators have not been checked against a finished workbook. Auto Proposed, AutoProposed and AutoMR are not enabled.
 - Evidence: tests/unitil-project.test.js.

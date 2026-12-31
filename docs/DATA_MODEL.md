@@ -1,13 +1,13 @@
 # Data Model
 
-`AppStore` is the single source of truth. The saved JSON stores this complete state under `state` so a job can resume without rebuilding user work from display tables.
+`AppStore` is the single source of truth. The saved JSON stores this complete state under `state` of the [job file](integrations/JobFile.md) so a job can resume without rebuilding user work from display tables.
 
 ## AppState
 
 | Field | Type | Purpose |
 | --- | --- | --- |
 | `version` | string | State format version. |
-| `jobName` | string | User-editable job label used for Save, AutoProposed, and Debug filenames. |
+| `jobName` | string | User-editable job label used for Save and Debug filenames. |
 | `importedFileName` | string | Original source filename retained for traceability. |
 | `importedAt` | ISO string | Last raw import time. |
 | `settings` | object | Editable clearance values and project-profile behavior. |
@@ -23,6 +23,7 @@
 | `poleClassChecks` | array | Pole height/class comparison data. |
 | `mr` | array | Generated Make Ready blocks. |
 | `warnings` | array | Broad validation and data-integrity warnings. |
+| `ocalcApplied` | object | O-Calc runs already applied (`runs`: pole ID in uppercase → `runId`) and the heights behind each MS (`sides`). Not part of Undo. |
 | `updateDiagnostics` | object | Latest Update Data reconciliation summary when available. |
 
 `excelReviewSource` is separate from normalized graph entities because empty Collection IDs, duplicate Span rows, unused Span.Wire rows, and incomplete Anchor rows still matter during auditing. Its `anchors` and `anchorGuys` snapshots stay separate because Anchor completeness and guy/DG rules have different purposes. Review results and timestamps are regenerated from this source and current calculator work. Only the user's ignored-finding keys are saved so accepted exceptions remain inactive after Save, Load, Undo, and Update Data.

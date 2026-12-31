@@ -1267,58 +1267,6 @@
     return errors;
   }
 
-  function safeJobFilePart(value) {
-    const raw = text(value || "pole_job")
-      .replace(/\.(?:json|xlsx?|xlsm|csv)$/i, "")
-      .replace(/_(?:Pole_Calculator|AutoProposed|Debug)$/i, "")
-      .replace(/^excel[_\-\s]*/i, "")
-      .replace(/[_\-\s]*20\d{2}[-_]\d{2}[-_]\d{2}$/i, "")
-      .trim();
-    return (raw || "pole_job")
-      .replace(/[<>:"/\\|?*\u0000-\u001F]+/g, "_")
-      .replace(/\s+/g, "_");
-  }
-
-  function notify(message, type = "warning") {
-    if (global.document) {
-      const host = global.document.getElementById("toastHost");
-      if (host) {
-        const item = global.document.createElement("div");
-        item.className = `toast ${type}`;
-        item.textContent = message;
-        host.appendChild(item);
-        global.setTimeout?.(() => item.remove(), 4200);
-        return;
-      }
-    }
-    global.alert?.(message);
-  }
-
-  function exportCompactProposedJson() {
-    const currentState = S()?.getState?.();
-    if (!isExportProjectSupported(currentState)) {
-      notify("AutoProposed export is currently available for INTEC and Olsson OPPD only.", "warning");
-      return false;
-    }
-    global.Calculations?.recalculateAll?.();
-    const state = S()?.getState?.();
-    const payload = buildCompactPayload(state);
-    const errors = validationErrors(payload, state);
-    if (errors.length) {
-      errors.forEach(error => notify(error, "warning"));
-      return false;
-    }
-    const jobName = safeJobFilePart(state?.jobName || state?.importedFileName || "pole_job");
-    const filename = `${jobName}_AutoProposed.json`;
-    const direct = global.ProjectExport?.downloadJobJson?.(filename, payload) === true;
-    if (!direct) global.ProjectExport?.downloadJson?.(filename, payload);
-    const omitted = omittedFiberRoutes(payload, state);
-    if (omitted.length) {
-      notify(`Exported without ${omitted.length} fiber route${omitted.length === 1 ? "" : "s"}: ${omitted.join(", ")}. Check their Proposed height or, for Overlash, the existing cable.`, "warning");
-    }
-    return true;
-  }
-
   function movementMrLine(candidate, state = null) {
     if (candidate.transfer) return "";
     const from = H()?.formatHeight?.(candidate.from) || String(candidate.from);
@@ -1561,7 +1509,6 @@
   patchStore();
   patchMrLogic();
   applyAttachmentDefaults();
-  if (global.ProjectExport) global.ProjectExport.exportProposedJson = exportCompactProposedJson;
   installUiSync();
 
   global.CompactAutoProposed = {
@@ -1581,7 +1528,7 @@
     movementCandidates,
     compactRiserForPole,
     augmentPoleMakeReady,
-    exportCompactProposedJson,
+    existingJobMessengerHoa,
     isPoleFullyUg,
     isPolePco,
     blocksLocalActions,

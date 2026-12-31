@@ -396,6 +396,16 @@ button:disabled { cursor: not-allowed; }
 }
 .topbar h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.7rem); line-height: 1; letter-spacing: -0.06em; }
 .app-version { margin: 8px 0 0; color: var(--muted); font-size: .76rem; font-weight: 800; letter-spacing: .03em; }
+.save-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; font-size: .84rem; }
+.save-status-text { color: var(--muted); }
+.save-status-state[data-state="saved"] { color: #15803d; }
+.save-status-state[data-state="unsaved"] { color: #b45309; }
+.export-status-list { display: grid; gap: 6px; margin: 10px 0; }
+.export-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: .86rem; }
+.export-status-detail { color: var(--muted); overflow-wrap: anywhere; }
+.ocalc-outdated { display: block; width: max-content; margin-top: 4px; }
+html[data-theme="dark"] .save-status-state[data-state="saved"] { color: #4ade80; }
+html[data-theme="dark"] .save-status-state[data-state="unsaved"] { color: #fbbf24; }
 .subtitle { margin: 10px 0 0; color: var(--muted); max-width: 760px; }
 .eyebrow { margin: 0 0 6px; color: var(--primary); font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; }
 .topbar-actions {

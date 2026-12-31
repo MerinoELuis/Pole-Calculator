@@ -132,6 +132,8 @@ INTEC does not accept Pin 7.5in on any cable. This does not change the shared po
 
 ## DEC-020 — Write plugin exports to a selected job directory
 
+Superseded by DEC-028: there are no separate export files anymore.
+
 The calculator's saved FileSystemFileHandle does not grant access to its parent directory. AutoExisting and AutoProposed therefore ask once for the directory; when a current saved-file handle exists, require the chosen directory to contain that file. Remember the directory handle in IndexedDB and write exports with an explicit replacement confirmation. Do not silently fall back to Downloads after a user cancels the directory picker; use browser download only when folder access is unsupported or fails, and explain the fallback.
 
 ## DEC-021 — Separate INTEC AutoMR from AutoProposed
@@ -163,3 +165,14 @@ IKE Office stores one attachment per pole. When a pole has several proposed span
 ## DEC-027 — Insulator sides travel with AutoExisting
 
 The operator chooses one physical side per insulator type for each set of poles in `PLA Existing`; it is exported in the AutoExisting JSON and applied in the same plugin run as the loadings, not through a separate adjustments file. The calculator stores compass directions only, because Street, Field and the crossarm offset depend on each element's rotation in O-Calc. A Single Bolt that holds spans in several directions is split by the plugin, one per direction. Crossarm merging, bracing and Face are outside this decision.
+
+## DEC-028 — One JSON per job
+
+The job file is the only file between the page, O-Calc and AsistHOA. The page calculates and the plugins only read its `exports`; AutoProposed writes only `ocalc`. [Contract](integrations/JobFile.md).
+
+- Every save rebuilds the three outputs. An output that is not ready has no data, so a plugin can never use an old one.
+- `saveId` identifies the last page save. Before writing, the page reads the file again: an unknown `saveId` or another job name pauses automatic saving and asks. The file is read once more just before it is replaced, so an O-Calc run that ends during a save is kept. The browser offers no lock against other programs; a gap of milliseconds remains between that read and the replacement, and the check after writing finds another page's save.
+- Automatic saving never opens a picker, asks for permission or downloads. Those need a click on Save or Continue.
+- The applied `runId` values are saved in the job but stay out of Undo. Otherwise Undo would remove an MS and the page would apply the same run again.
+- `Outdated` compares the heights in the file that held the run with the current ones. It is calculated, not saved, and does not change the MS.
+- The ten versions live in the browser, not in the job file. Automatic saves within three minutes share one version, so ten versions cover real work and not twenty seconds.

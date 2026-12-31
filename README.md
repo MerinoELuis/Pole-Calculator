@@ -40,7 +40,7 @@ Start with [project context and profile matrix](docs/PROJECT_CONTEXT.md), [modul
 
 ## Saving Work
 
-`Save` writes a full calculator JSON named from the job, for example `JOB_Pole_Calculator.json`. The leading `EXCEL_` label and a trailing import date such as `_2026-07-13` are removed from the suggested name. In browsers that support the File System Access API, the first save of the current page session asks for a file path and later saves overwrite that same file. Reloading the page or importing a new raw Excel clears the active save destination, so the next `Save` asks for a new path instead of overwriting the previous job.
+`Save` writes a full calculator JSON named from the job, for example `JOB_Pole_Calculator.json`. The leading `EXCEL_` label and a trailing import date such as `_2026-07-13` are removed from the suggested name. In browsers that support the File System Access API, the first save asks for a file path; after that the page saves by itself in that same file. After a reload, `Continue` opens it again. Importing a new raw Excel clears the save destination, so the next `Save` asks for a new path instead of overwriting the previous job. This file is also the only one that the O-Calc plugins and AutoMR read: see [Job file](docs/integrations/JobFile.md).
 
 `Load` always opens the `.json` file picker and restores the complete calculator state. When supported by the browser, it starts from the location of the last loaded or saved JSON. A loaded JSON becomes the active destination for later saves during that session.
 
@@ -59,7 +59,7 @@ If there are unsaved changes and the page is closed, the browser shows its nativ
 3. Edit `Low Power`, existing comm heights, or proposed heights by span.
 4. Review recalculated midspans, flagging and clearances.
 5. Review the generated Make Ready for each pole.
-6. Use `Save` to preserve progress or `Export Proposed` for downstream O-Calc work.
+6. Use `Save` once to choose the job file. AutoExisting, AutoProposed and AutoMR read that file.
 7. Use `Load` later to continue from the saved JSON.
 
 ## Excel Review
@@ -170,7 +170,7 @@ Used as imported reference data, not as the final generated Make Ready. The app 
 - Proposed midspan.
 - Reference notes.
 
-The Proposed JSON export preserves the raw attachment size and also breaks it into messenger, fiber and direction fields.
+The AutoProposed data preserves the raw attachment size and also breaks it into messenger, fiber and direction fields.
 
 For INTEC jobs, detected fiber counts such as `12CT`, `24CT`, `72CT` and `144CT` create a `Fiber` configuration section. The user can enter one messenger diameter and a separate fiber diameter for every detected fiber count. These values are saved with the job and exported in the top-level `attachmentSizes` object of the AutoProposed JSON.
 

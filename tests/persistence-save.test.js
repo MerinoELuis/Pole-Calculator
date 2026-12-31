@@ -5,41 +5,30 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const jobFileNameSource = fs.readFileSync(path.join(__dirname, "..", "js", "core", "job-file-name.js"), "utf8");
-const persistenceSource = fs.readFileSync(
-  path.join(__dirname, "..", "js", "core", "persistence.js"),
-  "utf8"
-);
+const { createFile } = require("./helpers/browser-storage.js");
 
-function createPersistence({ showSaveFilePicker, showOpenFilePicker, showDirectoryPicker, indexedDB, writableError, downloadError, confirmFallback } = {}) {
+const sources = ["core/job-file-name", "core/job-file", "core/job-handles", "core/persistence"].map(name =>
+  fs.readFileSync(path.join(__dirname, "..", "js", `${name}.js`), "utf8"));
+
+function createPersistence({ showSaveFilePicker, showOpenFilePicker, indexedDB, writableError, downloadError, confirmFallback } = {}) {
   const state = { jobName: "New Job", importedFileName: "", poles: { P1: {} } };
   const downloads = [];
   const toasts = [];
   const importedFiles = [];
   const saveButton = { textContent: "Save", title: "" };
-  const handle = {
-    name: "New_Job_Pole_Calculator.json",
-    async createWritable() {
-      if (writableError) throw writableError;
-      return {
-        written: "",
-        async write(text) { this.written = text; },
-        async close() {}
-      };
-    }
-  };
+  const handle = createFile({ name: "New_Job_Pole_Calculator.json" });
+  handle.writeError = writableError;
   const window = {
     AppStore: { CURRENT_VERSION: 1, getState: () => state },
     showSaveFilePicker: showSaveFilePicker || (async () => handle),
     showOpenFilePicker,
-    showDirectoryPicker,
     indexedDB,
     document: {
       body: { appendChild() {} },
       createElement() {
         const listeners = {};
         const input = {
-          files: [{ name: "backup.json" }],
+          files: [{ name: "backup.json", text: async () => JSON.stringify({ app: "pole-calculator", state: { jobName: "Backup" } }) }],
           addEventListener(event, callback) { listeners[event] = callback; },
           click() { listeners.change?.(); },
           remove() {}
@@ -47,10 +36,12 @@ function createPersistence({ showSaveFilePicker, showOpenFilePicker, showDirecto
         return input;
       }
     },
+    AppDeploymentVersion: { version: "9.9.9" },
+    JobExports: { build: () => ({}) },
     AppCalculations: { recalculateAll() {} }
   };
   const testConsole = { ...console, warn() {} };
-  vm.runInNewContext(`${jobFileNameSource}\n${persistenceSource}`, { window, console: testConsole, Date, JSON, Promise, queueMicrotask });
+  vm.runInNewContext(sources.join("\n"), { window, console: testConsole, Date, JSON, Promise, queueMicrotask });
   const persistence = window.AppPersistence.create({
     S: window.AppStore,
     Calculations: window.AppCalculations,
@@ -58,11 +49,9 @@ function createPersistence({ showSaveFilePicker, showOpenFilePicker, showDirecto
       if (downloadError) throw downloadError;
       downloads.push(args);
     } },
-    ExcelImport: { importJsonFile: async file => importedFiles.push(file) },
-    ExcelReview: { clearResults() {}, runReview() {} },
+    ExcelImport: { readJobPayload: (payload, name) => ({ ...payload.state, importedFileName: name }) },
     els: { saveLocalBtn: saveButton },
-    render() {},
-    recordUndoSnapshot() {},
+    installLoadedJob: job => importedFiles.push(job),
     toast: (...args) => toasts.push(args),
     confirmFallback
   });
@@ -78,6 +67,8 @@ async function run() {
     assert.equal(downloads.length, 1, "failed direct write should download a JSON backup");
     assert.equal(downloads[0][0], "New_Job_Pole_Calculator.json");
     assert.equal(downloads[0][1].app, "pole-calculator");
+    assert.equal(downloads[0][1].fileVersion, 2);
+    assert.equal(downloads[0][1].appVersion, "9.9.9", "the page version, not the format of the state");
     assert.equal(persistence.hasUnsavedChanges(), false, "fallback download should mark the job saved");
     assert.equal(toasts.at(-1)[1], "warning");
     assert.match(toasts.at(-1)[0], /JSON download was started/);
@@ -139,7 +130,7 @@ async function run() {
     });
     assert.equal(await persistence.loadLocalFile(), true);
     assert.equal(importedFiles.length, 1, "confirmed compatibility chooser should import its selected JSON");
-    assert.equal(importedFiles[0].name, "backup.json");
+    assert.equal(importedFiles[0].importedFileName, "backup.json");
     assert.equal(persistence.getLoadDiagnostics().status, "loaded");
     assert.equal(persistence.getLoadDiagnostics().method, "html-file-input");
     assert.equal(persistence.getLoadDiagnostics().fallbackFrom.name, "AbortError");
@@ -158,134 +149,6 @@ async function run() {
     assert.equal(diagnostics.stage, "fallback_download");
     assert.equal(diagnostics.reason, "Browser blocked the download");
     assert.equal(diagnostics.fallbackFrom.message, "Selected file is read-only");
-  }
-
-  {
-    const values = new Map();
-    const indexedDB = {
-      open() {
-        const db = {
-          transaction() {
-            const transaction = {
-              objectStore() {
-                return {
-                  put(value, key) {
-                    values.set(key, value);
-                    queueMicrotask(() => transaction.oncomplete?.());
-                  },
-                  get(key) {
-                    const request = {};
-                    queueMicrotask(() => {
-                      request.result = values.get(key);
-                      request.onsuccess?.();
-                    });
-                    return request;
-                  },
-                  delete(key) {
-                    values.delete(key);
-                    queueMicrotask(() => transaction.oncomplete?.());
-                  }
-                };
-              },
-              oncomplete: null
-            };
-            return transaction;
-          },
-          close() {}
-        };
-        const request = { result: db };
-        queueMicrotask(() => request.onsuccess?.());
-        return request;
-      }
-    };
-    const writes = [];
-    const fileHandle = {
-      name: "New_Job_Pole_Calculator.json",
-      async createWritable() {
-        return {
-          async write(value) { writes.push(value); },
-          async close() {}
-        };
-      }
-    };
-    let fileExists = false;
-    let pickerCalls = 0;
-    let confirmationCalls = 0;
-    const directoryHandle = {
-      async resolve(handle) {
-        return handle.name === fileHandle.name ? [handle.name] : null;
-      },
-      async queryPermission() { return "granted"; },
-      async getFileHandle(name, options) {
-        assert.equal(name, "New_Job_AutoProposed.json");
-        if (!options && !fileExists) throw new DOMException("Not found", "NotFoundError");
-        if (!options) return { name };
-        fileExists = true;
-        return fileHandle;
-      }
-    };
-    const { persistence, downloads, toasts } = createPersistence({
-      showDirectoryPicker: async options => {
-        pickerCalls++;
-        assert.equal(options.mode, "readwrite");
-        return directoryHandle;
-      },
-      indexedDB,
-      confirmFallback: async () => {
-        confirmationCalls++;
-        return false;
-      }
-    });
-    await persistence.saveLocalFile();
-    const first = await persistence.exportJsonToJobFolder("New_Job_AutoProposed.json", { project: "INTEC" });
-    assert.equal(first.ok, true);
-    assert.equal(first.method, "selected-folder");
-    assert.equal(pickerCalls, 1, "the user selects the export directory only once");
-    assert.equal(downloads.length, 0, "supported direct folder writes must not download a duplicate");
-    assert.equal(JSON.parse(writes[0]).project, "INTEC");
-    assert.match(toasts.at(-1)[0], /beside the Pole Calculator file/);
-
-    const second = await persistence.exportJsonToJobFolder("New_Job_AutoProposed.json", { project: "INTEC", revision: 2 });
-    assert.equal(second.cancelled, true, "an existing export is not silently overwritten");
-    assert.equal(confirmationCalls, 1);
-    assert.equal(writes.length, 1);
-    assert.equal(pickerCalls, 1, "the remembered destination is reused");
-
-    const reloaded = createPersistence({
-      indexedDB,
-      showDirectoryPicker: async () => { throw new Error("remembered folder should be reused"); },
-      confirmFallback: async () => true
-    });
-    await new Promise(resolve => setTimeout(resolve, 0));
-    const afterReload = await reloaded.persistence.exportJsonToJobFolder(
-      "New_Job_AutoProposed.json",
-      { project: "INTEC", revision: 3 }
-    );
-    assert.equal(afterReload.method, "selected-folder", "the directory handle survives an app reload");
-    assert.equal(reloaded.downloads.length, 0);
-  }
-
-  {
-    let savedWrites = 0;
-    const { persistence, toasts } = createPersistence({
-      showDirectoryPicker: async () => ({
-        async resolve() { return null; },
-        async getFileHandle() { savedWrites++; }
-      })
-    });
-    await persistence.saveLocalFile();
-    const result = await persistence.exportJsonToJobFolder("New_Job_AutoExisting.json", {});
-    assert.equal(result.wrongFolder, true);
-    assert.equal(savedWrites, 0, "don't write exports into a folder without the open calculator job");
-    assert.match(toasts.at(-1)[0], /not the folder containing/);
-  }
-
-  {
-    const { persistence, downloads } = createPersistence();
-    // No directory picker support must preserve the established browser-download path.
-    const direct = await persistence.exportJsonToJobFolder("New_Job_AutoExisting.json", { format: "AutoExisting" });
-    assert.equal(direct.method, "browser-download");
-    assert.equal(downloads.length, 1);
   }
 
   console.log("Persistence save fallback tests passed.");

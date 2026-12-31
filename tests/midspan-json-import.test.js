@@ -6,7 +6,6 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const sourcePath = path.join(__dirname, "..", "js", "import", "midspan-json-import.js");
-const indexPath = path.join(__dirname, "..", "index.html");
 const window = {
   AppStore: {
     canonicalPoleIdentity(value) {
@@ -62,11 +61,6 @@ assert.equal(emptyPlan.hasSourceSpanRecords, false, "an empty Poles array has no
 const polesWithoutSpansPlan = importer.buildPlan({ Poles: [{ Pole: "P1", Spans: [] }] }, state);
 assert.equal(polesWithoutSpansPlan.hasSourceSpanRecords, false, "pole entries with empty Spans arrays still have no span records");
 
-const appSource = fs.readFileSync(path.join(__dirname, "..", "js", "ui", "app.js"), "utf8");
-assert.match(appSource, /if \(!plan\.hasSourceSpanRecords\)\s*\{\s*toast\("No O-CALC MS updated\. The Midspans JSON contains no pole\/span records\.", "warning"\);/,
-  "an empty Midspans file should report that nothing was updated because it contains no pole/span records");
-assert.ok(appSource.includes("No O-CALC MS updated. ${skipped} Midspans JSON record(s) did not produce a calculator match."),
-  "files with records that do not map must retain the existing no-match warning");
 
 const fallbackPlan = importer.buildPlan({
   Poles: [{ Pole: "P3", Spans: [{ To: "P4", Ms: "12'7\"", Available: true }] }]
@@ -106,12 +100,5 @@ const noSource = importer.buildPlan({ Poles: [
 assert.equal(noSource.assignments.length, 1);
 assert.equal(noSource.invalid.length, 2);
 assert.match(noSource.invalid[0], /missing source pole/);
-
-const index = fs.readFileSync(indexPath, "utf8");
-const followIndex = index.indexOf('id="followProposedBtn"');
-const updateIndex = index.indexOf('id="importMidspansBtn"');
-const debugIndex = index.indexOf('id="exportDebugJsonBtn"');
-assert.ok(followIndex >= 0 && updateIndex > followIndex && debugIndex > updateIndex, "Update O-CALC MS appears directly after Follow Proposed");
-assert.match(index, /id="midspansFileInput"[^>]*accept="\.json,application\/json"/);
 
 console.log("Midspans JSON import tests passed.");

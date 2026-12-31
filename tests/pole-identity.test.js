@@ -17,6 +17,7 @@ require("../js/core/state-compat.js");
 require("../js/core/store-identity.js");
 require("../js/core/store-records.js");
 require("../js/core/store.js");
+require("../js/core/job-file.js");
 require("../js/import/import-normalizers.js");
 require("../js/import/excel-import.js");
 

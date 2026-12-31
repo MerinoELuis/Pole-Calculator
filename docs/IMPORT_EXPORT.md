@@ -104,7 +104,7 @@ Fiber Assignment keeps the routes saved on poles explicitly resolved as full-pol
 
 The INTEC-only `Fiber Assignment` view lists only poles present in Excel `Collection`, in natural numeric order, including poles without fiber; generated `Unknown-*` endpoints and poles outside Collection are omitted. Full-pole UG poles remain visible but cannot be selected for aerial fiber. Select All, Select None, and Invert Selection act only on eligible poles. The operator selects one or several poles, then a per-pole messenger (`6.6M`, `6M`, or `10M`) and fiber type. Applying the selection creates a separate row for each real physical span connected to each selected pole, with direction computed at that endpoint. No missing or Unknown connection is inferred. The operator can apply another fiber type later, edit individual route/install rows, and retain mixed direction-specific assignments. Messenger choice is stored per pole; global diameter edits are staged until Apply is pressed, together with the optional MST port count for every MST route. A global New/Overlash action writes route-level overrides to current Collection routes and saves the default for new routes; individual rows remain editable. Existing outside-Collection routes remain readable/editable, but the group-add UI does not create them. Existing assignments and saved data are preserved.
 
-`Export MR` produces the separate version 3 [AutoMR contract](integrations/AutoMR.md). Its `makeReady` array includes the generated MR text for every real Collection pole, including UG/PCO and poles with no fiber; text is blank where no MR was generated. Its existing `poles` array remains the aerial fiber plan: selected messenger, synthesized fiber attachment string, one install type, and direction-specific assignments to actual spans. The `sizes` maps include each used messenger/fiber type's positive global diameter once. For example, same-type West/East routes serialize as `6.6M 144CT Fiber (W/E)`; different types serialize separately, such as `6.6M 144CT Fiber (W) / 6.6M 24CT Fiber (E)`. Each aerial pole also carries the Fore Span's Proposed height (`hoa`) and final Midspan (`midspan`) in inches when they exist. Full PCO poles keep fiber and notes without heights. AutoMR does not change AutoProposed.
+The `autoMR` block of the job file is the separate version 3 [AutoMR contract](integrations/AutoMR.md). Its `makeReady` array includes the generated MR text for every real Collection pole, including UG/PCO and poles with no fiber; text is blank where no MR was generated. Its existing `poles` array remains the aerial fiber plan: selected messenger, synthesized fiber attachment string, one install type, and direction-specific assignments to actual spans. The `sizes` maps include each used messenger/fiber type's positive global diameter once. For example, same-type West/East routes serialize as `6.6M 144CT Fiber (W/E)`; different types serialize separately, such as `6.6M 144CT Fiber (W) / 6.6M 24CT Fiber (E)`. Each aerial pole also carries the Fore Span's Proposed height (`hoa`) and final Midspan (`midspan`) in inches when they exist. Full PCO poles keep fiber and notes without heights. AutoMR does not change AutoProposed.
 
 Excel Review reads every valid compass direction in `Attachment Size`, not only the final parenthetical group. For example, `6.6M 24CT Fiber (N) / 6.6M 72CT Fiber (S)` includes both `N` and `S` when checking the proposed span direction.
 
@@ -208,11 +208,9 @@ Every update writes a collapsed `[PoleCalc Update Data]` group to the browser co
 
 ## Compact AutoProposed JSON
 
-`Export PLA Proposed` recalculates first and writes (or, when direct folder access is unavailable, downloads) the compact Web-to-plugin contract defined by `schemas/autoproposed.schema.json` and `AUTOPROPOSED_CONTRACT.md`.
+The `autoProposed` block of the [job file](integrations/JobFile.md) is the compact Web-to-plugin contract defined by `schemas/autoproposed.schema.json` and `AUTOPROPOSED_CONTRACT.md`. The page rebuilds it on every save, together with `autoExisting` and `autoMR`. Fiber Assignment and PLA Existing show `Ready` or what is missing.
 
-AutoProposed, AutoExisting, and AutoMR exports use the explicitly selected job export directory when File System Access is available. On first export, choose the folder containing the Pole Calculator JSON; once remembered, later exports write there directly. When the active calculator file handle is available, the app verifies the folder contains that file; if it is not available, select the same folder manually. Loading a calculator JSON through the compatibility file chooser or starting a new Excel job clears the remembered export destination. Existing same-named exports require confirmation before replacement. If folder access or browser support is unavailable, the app clearly falls back to the standard browser download. A selected folder handle can be remembered in IndexedDB, but write permission may need renewed after reload.
-
-AutoProposed export is enabled for INTEC and Olsson OPPD. MetroNet-family profiles remain disabled until their plugin support is available. Export requires at least one proposed aerial fiber, except in Olsson OPPD `OVERLASH` mode, which can export without adding a new fiber attachment.
+AutoProposed is enabled for INTEC and Olsson OPPD. MetroNet-family profiles remain disabled until their plugin support is available. It requires at least one proposed aerial fiber, except in Olsson OPPD `OVERLASH` mode, which can be ready without adding a new fiber attachment.
 
 All height and span-length values are whole inches. Bearings are decimal degrees.
 
@@ -322,7 +320,7 @@ from the effective ANC/DG value.
 
 ### UG and PCO safety
 
-The safety policy is applied inside `compact-autoproposed.js` before download:
+The safety policy is applied inside `compact-autoproposed.js`:
 
 - A normal pole may export local spans, movements and terminal HOA.
 - A PCO pole removes local movements, terminal HOA and local aerial proposal fields while retaining geometry-only spans without `ug`.
@@ -331,31 +329,36 @@ The safety policy is applied inside `compact-autoproposed.js` before download:
 - A blocked pole with no remaining geometry is omitted.
 - A neighboring normal pole may still keep its own aerial proposal toward a PCO pole.
 
-Filename example:
-
-```text
-EXCEL_Wecom-SUPRAZ1.1_2026-07-13.xlsx
--> Wecom-SUPRAZ1.1_AutoProposed.json
-```
-
 ## AutoExisting JSON
 
-The INTEC-only `PLA Existing` tab exports a separate `AutoExisting.json`; it does not add loading cases to AutoProposed. It lists only poles from Excel's Collection sheet. The contract is defined by `schemas/autoexisting.schema.json`. The job-wide principal profile is recorded once at the top level; each pole entry carries its own installed year, wind speed, status, and exact case list.
+The INTEC-only `PLA Existing` tab prepares the separate `autoExisting` block of the job file; it does not add loading cases to AutoProposed. It lists only poles from Excel's Collection sheet. The contract is defined by `schemas/autoexisting.schema.json`. The job-wide principal profile is recorded once at the top level; each pole entry carries its own installed year, wind speed, status, and exact case list.
 
 - No case is selected for a pole whose year is unknown. The operator can enter the missing year in PLA Existing.
-- Export stays disabled until every pole has a year. For 2018+ poles it also requires a pole-specific wind speed above 0 mph.
+- It is not ready until every pole has a year. For 2018+ poles it also requires a pole-specific wind speed above 0 mph.
 - A year before 2018 gets only the 250C Grade C case at 90 mph.
 - A year from 2018 gets the job-wide Medium or Light Grade C base. Medium adds 250C (<=100 or >100 mph according to the entered speed) and 250D Grade C (30 mph, 0.25-inch radial ice); Light adds only the 250C case.
 - The Grade C 250D definition is explicit in the export because the supplied PPLU/PPLE preset is Grade B or unconfigured and must not be substituted.
 
-## Plugin Midspans JSON
+## Job file and automatic saving
 
-The Calculator toolbar's **Update O-CALC MS** action imports the plugin's Midspans JSON. It is disabled until at least one fiber row in Fiber Assignment is assigned to a physical span. It matches each `Pole` → `To` pair to one physical span already present in the current calculator state and writes that row's `MsFeet` value (rounded to three decimal feet) into the O-CALC MS field for the source pole. If `MsFeet` is absent, it converts the formatted `Ms` value to decimal feet. The fields remain editable after import, and the import can be repeated to apply a refreshed plugin file.
+Save chooses `<job>_Pole_Calculator.json` the first time. After that the page writes it about two seconds after the last change, and at once when the window loses the focus. It does not write while Auto Proposed or an import runs, nor text that is still being typed. A failed write is tried again after 5, 15, 30 and 60 seconds.
 
-- The action never creates a span, infers a connection, or fills a value for a pair not present in both the file and the calculator.
-- `Available: false`, invalid midspan values, unmatched pairs, and ambiguous matches are skipped and included in the result message.
-- The app's current physical span orientation may be reversed; an unambiguous reversed endpoint pair still matches, while the value remains attached to the pole named by `Pole` in the plugin file.
-- A span present in the calculator but absent from the Midspans JSON remains unchanged.
+- Before writing, the page reads the file. If another tab or computer saved it, or it holds another job, saving pauses and the operator chooses the version. The other version stays in Versions.
+- Importing a new Excel releases the file, so the new job never replaces the former one. Update Data keeps it.
+- After a reload, Continue opens the last job of that tab. The browser may ask for permission after the click.
+- Without the File System Access API there is no automatic saving. Save downloads the file.
+- Former files without `fileVersion` open and are saved in the new format.
+
+## O-Calc midspans
+
+AutoProposed writes its results in `ocalc` of the job file. The page reads them when it opens the job, when the window or tab is used again and before each save, and applies only runs it has not applied. Each `Pole` → `To` pair is matched to one physical span and `MsFeet` (rounded to three decimal feet) goes to the O-CALC MS of the source pole. If `MsFeet` is absent, it converts `Ms` to decimal feet. The field remains editable; a manual value stays until a new run on that pole.
+
+- It never creates a span, infers a connection, or fills a value for a pair not present in both.
+- `Available: false`, invalid values, unmatched pairs and ambiguous matches are skipped and included in the message. The current value stays.
+- A renamed pole is found through its former names. A pole that is not found is reported once.
+- `Outdated` appears when the Proposed height, the next pole height or the messenger height changed after the run.
+- The app's current physical span orientation may be reversed; an unambiguous reversed endpoint pair still matches, while the value remains attached to the pole named by the result.
+- A span present in the calculator but absent from the results remains unchanged.
 
 ## Debug JSON
 

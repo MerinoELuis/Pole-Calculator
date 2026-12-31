@@ -22,7 +22,11 @@ This is the quick ownership map for code changes. Detailed behavior remains in t
 | `js/core/state-compat.js` | `StateCompatibility` | Compatibility adapters for older JSON/imported state. |
 | `js/core/store-identity.js` | `AppStoreIdentity` | Canonical pole identity and stable span-side/comm keys. |
 | `js/core/history.js` | `AppHistory` | Up to 100 undo steps with shared unchanged branches. Restore into a detached working copy. Debug traces are independent. |
-| `js/core/persistence.js` | `AppPersistence` | Save/load, file handles, dirty-state tracking, and safe filenames. |
+| `js/core/persistence.js` | `AppPersistence` | Save/load of the open job, its file, revision and dirty state. |
+| `js/core/job-file.js` | `JobFile` | Format of the job file, version checks and the safe read/compare/write cycle. |
+| `js/core/job-handles.js` | `JobHandles` | Remember which file each browser tab uses. |
+| `js/core/job-versions.js` | `JobVersions` | Last ten versions of each job in IndexedDB. |
+| `js/core/autosave.js` | `Autosave` | When to save, retry, pause on conflict and look at the file again. |
 | `js/core/job-file-name.js` | `JobFileName` | Normalize job names into safe filenames for saved jobs and exports. |
 
 ## Domain and rules
@@ -52,16 +56,17 @@ Cable matching lives in `js/domain/cable-matching.js` (CableMatching), including
 | File | Global API | Responsibility |
 | --- | --- | --- |
 | `js/import/import-normalizers.js` | `ImportNormalizers` | Reusable worksheet/header/identifier/cell/height normalization. |
-| `js/import/midspan-json-import.js` | `MidspanJsonImport` | Plan O-CALC MS assignments by physical span and source endpoint. |
+| `js/import/midspan-json-import.js` | `MidspanJsonImport` | Plan O-CALC MS assignments by physical span and source endpoint, select new O-Calc runs and detect outdated MS. |
 | `js/import/excel-import.js` | `ExcelImport` | Convert Excel worksheets and saved JSON into normalized state. |
 | `js/import/excel-review.js` | `ExcelReview` | Read-only workbook audit against calculated state and Make Ready. |
 | `js/import/excel-review-wire-checks.js` | `ExcelReviewWireChecks` | Project-specific wire construction, insulator, and owner/size checks. |
 | `js/import/update-data-reconciler.js` | `UpdateDataReconciler` | Non-destructive merge of refreshed workbook data with operator work. |
 | `js/export/excel-export.js` | `ExcelExport` | Produce workbook downloads. |
-| `js/export/json-export.js` | `ProjectExport` | Produce regular project and diagnostic JSON. |
+| `js/export/json-export.js` | `ProjectExport` | Diagnostic JSON and browser download. |
 | `js/export/compact-autoproposed.js` | `CompactAutoProposed` | Produce compact plugin data and apply UG/PCO export safety. |
 | `js/domain/existing-insulators.js` | `ExistingInsulators` | Group INTEC existing insulators into sets of poles, hold their physical side decisions and lay out their map. |
 | `js/export/autoexisting-export.js` | `AutoExistingExport` | Build separate INTEC per-pole/year NESC loading JSON. |
+| `js/export/job-exports.js` | `JobExports` | Build the `exports` of the job file, each one ready or with its reason. |
 | `js/export/auto-mr-export.js` | `AutoMRExport` | Build INTEC AutoMR v3 with generated MR text for all Collection poles, plus aerial messenger/fiber routes, direction-aware attachment text, global diameters, and New/Overlash; no separate HOA or length fields. |
 
 ## UI
@@ -71,6 +76,8 @@ Cable matching lives in `js/domain/cable-matching.js` (CableMatching), including
 | File | Global API | Responsibility |
 | --- | --- | --- |
 | `js/ui/app.js` | browser coordinator | Initialize modules and coordinate events, history, persistence, dialogs, and refreshes. |
+| `js/ui/job-sync.js` | `JobSync` | Save status, O-Calc results, version choice, Versions and Continue. |
+| `js/ui/export-status.js` | `ExportStatus` | Show `Ready` or what is missing for each output. |
 | `js/ui/auto-calculate-progress.js` | `AutoCalculateProgress` | Render Auto Calculate progress/cancel state independently of the app coordinator. |
 | `js/ui/pole-renderer.js` | `PoleWorkspaceRenderer` | Render pole cards, communications, Proposed tables, review panels, and targeted refreshes. |
 | `js/ui/pole-viewport.js` | `PoleViewport` | Preserve field position, focus, disclosures and table scroll during card replacement. |
